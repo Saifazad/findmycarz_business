@@ -215,19 +215,27 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
         final categoryLeads = vm.leads.where(_matchesCategory).toList();
         final leads = _filterLeads(vm.leads);
 
-        final totalCount = categoryLeads.length;
-        final newCount = categoryLeads.where((l) {
-          final rs = l.rawStatus.toUpperCase();
-          return rs == 'NEW_LEAD' || rs == 'NEW';
-        }).length;
-        final pipelineCount = categoryLeads.where((l) {
-          final rs = l.rawStatus.toUpperCase();
-          return rs != 'NEW_LEAD' && rs != 'NEW' && rs != 'DISBURSED';
-        }).length;
+        final totalCount = vm.summaryTotalLeads;
+        final newCount = vm.summaryNewLeads > 0
+            ? vm.summaryNewLeads
+            : vm.leads.where((l) {
+                final rs = l.rawStatus.toUpperCase();
+                return rs == 'NEW_LEAD' || rs == 'NEW';
+              }).length;
+        final pipelineCount = vm.summaryInPipeline > 0
+            ? vm.summaryInPipeline
+            : categoryLeads.where((l) {
+                final rs = l.rawStatus.toUpperCase();
+                return rs != 'NEW_LEAD' && rs != 'NEW' && rs != 'DISBURSED';
+              }).length;
 
-        final runningLeads = categoryLeads.where(_isRunningRto).toList();
-        final runningCount = runningLeads.length;
-        final unassignedCount = runningLeads.where(_isUnassigned).length;
+        final allRunningLeads = vm.leads.where(_isRunningRto).toList();
+        final runningCount = vm.summaryRunningCases > 0
+            ? vm.summaryRunningCases
+            : allRunningLeads.length;
+        final unassignedCount = vm.summaryUnassignedRunning > 0
+            ? vm.summaryUnassignedRunning
+            : allRunningLeads.where(_isUnassigned).length;
 
         return Scaffold(
           backgroundColor: const Color(0xFFF4F6FA),

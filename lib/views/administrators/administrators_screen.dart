@@ -8,6 +8,7 @@ import '../../viewmodels/administrators_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/custom_back_button.dart';
 import 'add_administrator_screen.dart';
+import 'staff_dashboard_screen.dart';
 
 class AdministratorsScreen extends StatefulWidget {
   const AdministratorsScreen({super.key});
@@ -1082,85 +1083,15 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
     );
   }
 
-  void _showAutoLoginConfirmation(BuildContext context, AdministratorItem admin) {
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> _showAutoLoginConfirmation(
+      BuildContext context, AdministratorItem admin) async {
     final vm = context.read<AdministratorsViewModel>();
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.key_rounded, color: Color(0xFF0284C7), size: 22),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              "Auto Login",
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          "Switch session and log in as ${admin.fullName} (@${admin.username})?\n\nYou can exit this session anytime from the banner at top of the screen.",
-          style: GoogleFonts.poppins(
-            fontSize: 13,
-            color: const Color(0xFF475569),
-            height: 1.4,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              "Cancel",
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
-              ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await vm.autoLogin(admin);
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(
-                    "Switched session to ${admin.fullName} (@${admin.username}) 🔑",
-                    style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
-                  ),
-                  backgroundColor: const Color(0xFF0284C7),
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: Text(
-              "Login as Staff",
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
+    await vm.autoLogin(admin);
+    if (!context.mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => StaffDashboardScreen(admin: admin),
       ),
     );
   }

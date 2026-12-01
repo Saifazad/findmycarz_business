@@ -15,6 +15,10 @@ class LeadsViewModel extends ChangeNotifier {
   String _activeFilter = "All";
   int _summaryTotalLeads = 0;
   int _summaryNewLeads = 0;
+  int _summaryInPipeline = 0;
+  double _summaryDisbursedAmount = 0;
+  int _summaryRunningCases = 0;
+  int _summaryUnassignedRunning = 0;
   int _contactTotal = 0;
 
   bool get isLoading => _isLoading;
@@ -24,6 +28,10 @@ class LeadsViewModel extends ChangeNotifier {
   int get summaryTotalLeads =>
       _summaryTotalLeads > 0 ? _summaryTotalLeads : _leads.length;
   int get summaryNewLeads => _summaryNewLeads;
+  int get summaryInPipeline => _summaryInPipeline;
+  double get summaryDisbursedAmount => _summaryDisbursedAmount;
+  int get summaryRunningCases => _summaryRunningCases;
+  int get summaryUnassignedRunning => _summaryUnassignedRunning;
   int get contactTotal => _contactTotal;
 
   List<CrmLeadModel> get filteredLeads {
@@ -64,6 +72,32 @@ class LeadsViewModel extends ChangeNotifier {
                   int.tryParse(summary['total_leads']?.toString() ?? '0') ?? 0;
               _summaryNewLeads =
                   int.tryParse(summary['new_leads']?.toString() ?? '0') ?? 0;
+              _summaryInPipeline = int.tryParse((summary['in_pipeline'] ??
+                              summary['pipeline'] ??
+                              summary['in_pipeline_leads'])
+                          ?.toString() ??
+                      '0') ??
+                  0;
+              _summaryDisbursedAmount = double.tryParse(
+                      (summary['disbursed_amount'] ??
+                              summary['total_disbursed_amount'] ??
+                              summary['disbursed'])
+                          ?.toString() ??
+                      '0') ??
+                  0;
+              _summaryRunningCases = int.tryParse((summary['running_cases'] ??
+                              summary['all_running_cases'] ??
+                              summary['rto_running'])
+                          ?.toString() ??
+                      '0') ??
+                  0;
+              _summaryUnassignedRunning = int.tryParse(
+                      (summary['unassigned_cases'] ??
+                              summary['unassigned_running'] ??
+                              summary['rto_unassigned'])
+                          ?.toString() ??
+                      '0') ??
+                  0;
             }
             final pagination = body['pagination'];
             if (pagination is Map) {
