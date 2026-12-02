@@ -231,6 +231,7 @@ class CarsStatsModel {
 
 class InventoryVehicle {
   final String id;
+  final String? apiId;
   final String makeModel;
   final String subtitle;
   final String image;
@@ -249,6 +250,7 @@ class InventoryVehicle {
 
   InventoryVehicle({
     required this.id,
+    this.apiId,
     required this.makeModel,
     required this.subtitle,
     required this.image,
@@ -295,6 +297,7 @@ class InventoryVehicle {
 
     return InventoryVehicle(
       id: formattedId,
+      apiId: (json['id'] ?? json['car_id'])?.toString(),
       makeModel: json['make_model']?.toString() ??
           json['car_name']?.toString() ??
           json['title']?.toString() ??

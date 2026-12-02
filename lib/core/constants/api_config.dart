@@ -23,6 +23,7 @@ class ApiConfig {
   static const String insuranceLeads = "/leads/insurance";
   static const String contactLeads = "/leads/contact";
   static const String updateLeadStatus = "/leads/update-status";
+  static const String leadAjaxCars = "$siteUrl/fmc@1357admin/leads/ajax/cars";
 
   // Legacy / Master Fallbacks
   static const String cars = "/cars";
@@ -37,6 +38,13 @@ class ApiConfig {
   static const String masterBrands = "/master/brands";
   static const String masterModels = "/master/models";
   static const String masterCities = "/master/cities";
+  static const String masterColors = "/master/colors";
+  static const String masterBodyTypes = "/master/body-types";
+  static const String masterFeatures = "/master/features";
+  static const String masterRtoRules = "/master/rto-rules";
+  static const String masterTcsRules = "/master/tcs-rules";
+  static const String masterHomeSections = "/master/home-sections";
+  static const String masterPublishingOptions = "/master/publishing-options";
 
   // Timeouts
   static const int connectTimeout = 15000;

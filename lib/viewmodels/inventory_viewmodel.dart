@@ -155,6 +155,403 @@ class InventoryViewModel extends ChangeNotifier {
     return [];
   }
 
+  /// Fetch single car details from GET /cars/{id}
+  Future<Map<String, dynamic>?> fetchCarDetail(String carId) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return null;
+    final response = await _dioClient.get('${ApiConfig.cars}/$cleanId');
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        if (map['data'] is Map) {
+          return Map<String, dynamic>.from(map['data'] as Map);
+        }
+        if (map['car'] is Map) {
+          return Map<String, dynamic>.from(map['car'] as Map);
+        }
+        return map;
+      }
+    }
+    return null;
+  }
+
+  /// Fetch publishing dropdown options from GET /master/publishing-options
+  Future<Map<String, dynamic>?> fetchPublishingOptions() async {
+    final response = await _dioClient.get(ApiConfig.masterPublishingOptions);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        if (map['data'] is Map) {
+          return Map<String, dynamic>.from(map['data'] as Map);
+        }
+        return map;
+      }
+    }
+    return null;
+  }
+
+  /// Fetch master brands/manufacturers with IDs from GET /master/brands
+  Future<List<Map<String, String>>> fetchMasterBrandsWithIds() async {
+    final response = await _dioClient.get(ApiConfig.masterBrands);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      dynamic rawList = body is List ? body : const [];
+      if (body is Map) {
+        for (final key in const ['data', 'brands', 'manufacturers']) {
+          if (body[key] is List) {
+            rawList = body[key];
+            break;
+          }
+        }
+      }
+      if (rawList is List) {
+        final brands = <Map<String, String>>[];
+        final seen = <String>{};
+        for (final item in rawList) {
+          String id = '';
+          String name = '';
+          if (item is String) {
+            name = item.trim();
+          } else if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            id = (map['id'] ?? map['brand_id'] ?? '').toString().trim();
+            name = (map['name'] ??
+                    map['brand_name'] ??
+                    map['manufacturer_name'] ??
+                    map['title'] ??
+                    map['label'] ??
+                    '')
+                .toString()
+                .trim();
+          }
+          if (name.isNotEmpty && seen.add(name.toLowerCase())) {
+            brands.add({'id': id, 'name': name});
+          }
+        }
+        return brands;
+      }
+    }
+    return const [];
+  }
+
+  /// Fetch master brands/manufacturers from GET /master/brands
+  Future<List<String>> fetchMasterBrands() async {
+    final items = await fetchMasterBrandsWithIds();
+    return items.map((e) => e['name'] ?? '').where((e) => e.isNotEmpty).toList();
+  }
+
+  /// Fetch master models for a brand from GET /master/models?brand_id={id}
+  Future<List<String>> fetchMasterModels({required String brandId}) =>
+      _fetchMasterNameList(
+        ApiConfig.masterModels,
+        queryParameters: {'brand_id': brandId.trim()},
+        wrapperKeys: const ['data', 'models'],
+        nameKeys: const ['name', 'model_name', 'title', 'label'],
+      );
+
+  /// Fetch master body types from GET /master/body-types
+  Future<List<String>> fetchMasterBodyTypes() => _fetchMasterNameList(
+        ApiConfig.masterBodyTypes,
+        wrapperKeys: const ['data', 'body_types', 'bodyTypes'],
+        nameKeys: const ['name', 'body_type_name', 'body_type', 'title', 'label'],
+      );
+
+  /// Fetch master vehicle features from GET /master/features
+  Future<List<String>> fetchMasterFeatures() => _fetchMasterNameList(
+        ApiConfig.masterFeatures,
+        wrapperKeys: const ['data', 'features'],
+        nameKeys: const ['name', 'feature_name', 'title', 'label'],
+      );
+
+  Future<List<String>> _fetchMasterNameList(
+    String endpoint, {
+    Map<String, dynamic>? queryParameters,
+    required List<String> wrapperKeys,
+    required List<String> nameKeys,
+  }) async {
+    final response =
+        await _dioClient.get(endpoint, queryParameters: queryParameters);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      dynamic rawList = body is List ? body : const [];
+      if (body is Map) {
+        for (final key in wrapperKeys) {
+          if (body[key] is List) {
+            rawList = body[key];
+            break;
+          }
+        }
+      }
+      if (rawList is List) {
+        final items = <String>[];
+        for (final item in rawList) {
+          String name = '';
+          if (item is String) {
+            name = item.trim();
+          } else if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            for (final key in nameKeys) {
+              final v = map[key]?.toString().trim() ?? '';
+              if (v.isNotEmpty) {
+                name = v;
+                break;
+              }
+            }
+          }
+          if (name.isNotEmpty && !items.contains(name)) {
+            items.add(name);
+          }
+        }
+        return items;
+      }
+    }
+    return const [];
+  }
+
+  /// Fetch master exterior colors from GET /master/colors
+  Future<List<Map<String, String>>> fetchMasterColors() async {
+    final response = await _dioClient.get(ApiConfig.masterColors);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      final rawList = body is List
+          ? body
+          : (body is Map
+              ? (body['data'] ?? body['colors'] ?? const [])
+              : const []);
+      if (rawList is List) {
+        final colors = <Map<String, String>>[];
+        final seen = <String>{};
+        for (final item in rawList) {
+          String name = '';
+          String hex = '';
+          if (item is String) {
+            name = item.trim();
+          } else if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            name = (map['name'] ??
+                    map['color_name'] ??
+                    map['title'] ??
+                    map['label'] ??
+                    '')
+                .toString()
+                .trim();
+            hex = (map['hex_code'] ??
+                    map['hex'] ??
+                    map['color_code'] ??
+                    map['code'] ??
+                    '')
+                .toString()
+                .trim();
+          }
+          if (name.isNotEmpty && seen.add(name.toLowerCase())) {
+            colors.add({'name': name, 'hex': hex});
+          }
+        }
+        return colors;
+      }
+    }
+    return const [];
+  }
+
+  /// Fetch master RTO rules and states from GET /master/rto-rules
+  Future<Map<String, dynamic>> fetchMasterRtoRulesData() async {
+    final response = await _dioClient.get(ApiConfig.masterRtoRules);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      final Map<String, dynamic>? rootMap =
+          body is Map ? Map<String, dynamic>.from(body) : null;
+      final Map<String, dynamic>? dataMap =
+          rootMap != null && rootMap['data'] is Map
+              ? Map<String, dynamic>.from(rootMap['data'] as Map)
+              : null;
+
+      dynamic rawRules = body is List ? body : const [];
+      if (rootMap != null) {
+        if (rootMap['rto_rules'] is List) {
+          rawRules = rootMap['rto_rules'];
+        } else if (rootMap['rules'] is List) {
+          rawRules = rootMap['rules'];
+        } else if (rootMap['data'] is List) {
+          rawRules = rootMap['data'];
+        } else if (dataMap != null) {
+          rawRules = dataMap['rto_rules'] ??
+              dataMap['rules'] ??
+              dataMap['items'] ??
+              const [];
+        }
+      }
+
+      final rules = <Map<String, dynamic>>[];
+      if (rawRules is List) {
+        for (final item in rawRules) {
+          if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            final state = (map['state'] ??
+                    map['state_name'] ??
+                    map['rto_state'] ??
+                    map['name'] ??
+                    '')
+                .toString()
+                .trim();
+            final maxPrice = (map['max_price'] ??
+                    map['maxPrice'] ??
+                    map['max_amount'] ??
+                    map['price_limit'] ??
+                    '0')
+                .toString()
+                .trim();
+            final pct = (map['percentage'] ??
+                    map['rate'] ??
+                    map['tax_percentage'] ??
+                    map['rto_percentage'] ??
+                    '0')
+                .toString()
+                .trim();
+            if (state.isNotEmpty) {
+              rules.add({
+                'state': state,
+                'maxPrice': maxPrice,
+                'percentage': pct,
+              });
+            }
+          }
+        }
+      }
+
+      final dynamic rawStates = rootMap?['states'] ??
+          rootMap?['state_list'] ??
+          dataMap?['states'] ??
+          dataMap?['state_list'];
+      final states = <String>[];
+      if (rawStates is List) {
+        for (final item in rawStates) {
+          String s = '';
+          if (item is String) {
+            s = item.trim();
+          } else if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            s = (map['name'] ??
+                    map['state_name'] ??
+                    map['state'] ??
+                    map['label'] ??
+                    map['title'] ??
+                    '')
+                .toString()
+                .trim();
+          }
+          if (s.isNotEmpty &&
+              !states.any((e) => e.toLowerCase() == s.toLowerCase())) {
+            states.add(s);
+          }
+        }
+      }
+
+      return {'rules': rules, 'states': states};
+    }
+    return const {'rules': <Map<String, dynamic>>[], 'states': <String>[]};
+  }
+
+  /// Fetch master RTO rules from GET /master/rto-rules
+  Future<List<Map<String, dynamic>>> fetchMasterRtoRules() async {
+    final data = await fetchMasterRtoRulesData();
+    return List<Map<String, dynamic>>.from(data['rules'] as List? ?? const []);
+  }
+
+  /// Fetch master TCS rules from GET /master/tcs-rules
+  Future<List<Map<String, dynamic>>> fetchMasterTcsRules() async {
+    final response = await _dioClient.get(ApiConfig.masterTcsRules);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      final rawList = body is List
+          ? body
+          : (body is Map
+              ? (body['data'] ??
+                  body['tcs_rules'] ??
+                  body['rules'] ??
+                  const [])
+              : const []);
+      if (rawList is List) {
+        final rules = <Map<String, dynamic>>[];
+        for (final item in rawList) {
+          if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            final abovePrice = (map['above_price'] ??
+                    map['abovePrice'] ??
+                    map['min_price'] ??
+                    map['threshold'] ??
+                    map['price'] ??
+                    '')
+                .toString()
+                .trim();
+            final pct = (map['percentage'] ??
+                    map['rate'] ??
+                    map['tax_percentage'] ??
+                    map['tcs_percentage'] ??
+                    '0')
+                .toString()
+                .trim();
+            if (abovePrice.isNotEmpty) {
+              rules.add({
+                'abovePrice': abovePrice,
+                'percentage': pct,
+              });
+            }
+          }
+        }
+        return rules;
+      }
+    }
+    return const [];
+  }
+
+  /// Fetch master home sections from GET /master/home-sections
+  Future<List<Map<String, dynamic>>> fetchMasterHomeSections() async {
+    final response = await _dioClient.get(ApiConfig.masterHomeSections);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      final rawList = body is List
+          ? body
+          : (body is Map
+              ? (body['data'] ??
+                  body['home_sections'] ??
+                  body['sections'] ??
+                  const [])
+              : const []);
+      if (rawList is List) {
+        final sections = <Map<String, dynamic>>[];
+        final seen = <String>{};
+        for (final item in rawList) {
+          String name = '';
+          bool hasPriceTabs = false;
+          if (item is String) {
+            name = item.trim();
+          } else if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            name = (map['name'] ??
+                    map['section_name'] ??
+                    map['title'] ??
+                    map['label'] ??
+                    '')
+                .toString()
+                .trim();
+            final rawTabs =
+                map['has_price_tabs'] ?? map['hasPriceTabs'] ?? map['price_tabs'];
+            hasPriceTabs = rawTabs == true ||
+                rawTabs == 1 ||
+                rawTabs?.toString().toLowerCase() == 'true';
+          }
+          if (name.isNotEmpty && seen.add(name.toLowerCase())) {
+            sections.add({'name': name, 'hasPriceTabs': hasPriceTabs});
+          }
+        }
+        return sections;
+      }
+    }
+    return const [];
+  }
+
   /// Add a newly created vehicle to the inventory store
   void addVehicle(InventoryVehicle vehicle) {
     _vehicles.insert(0, vehicle);

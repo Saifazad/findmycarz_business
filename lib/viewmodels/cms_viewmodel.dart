@@ -25,6 +25,47 @@ class CmsViewModel extends ChangeNotifier {
   String? get flashNewsError => _flashNewsError;
   List<FlashNewsItem> get flashNews => List.unmodifiable(_flashNews);
 
+  /// Fetch single blog details from GET /cms/blogs/{id}
+  Future<BlogItem?> fetchBlogDetail(String blogId) async {
+    final cleanId = blogId.trim();
+    if (cleanId.isEmpty) return null;
+    final response = await _dioClient.get('${ApiConfig.cmsBlogs}/$cleanId');
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        final raw = (map['data'] is Map)
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : (map['blog'] is Map)
+                ? Map<String, dynamic>.from(map['blog'] as Map)
+                : map;
+        return BlogItem.fromJson(raw);
+      }
+    }
+    return null;
+  }
+
+  /// Fetch single testimonial details from GET /cms/testimonials/{id}
+  Future<TestimonialItem?> fetchTestimonialDetail(String testimonialId) async {
+    final cleanId = testimonialId.trim();
+    if (cleanId.isEmpty) return null;
+    final response =
+        await _dioClient.get('${ApiConfig.cmsTestimonials}/$cleanId');
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        final raw = (map['data'] is Map)
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : (map['testimonial'] is Map)
+                ? Map<String, dynamic>.from(map['testimonial'] as Map)
+                : map;
+        return TestimonialItem.fromJson(raw);
+      }
+    }
+    return null;
+  }
+
   /// Paginated fetch from GET /cms/blogs
   Future<List<BlogItem>> fetchBlogsPage({
     required int pageKey,
