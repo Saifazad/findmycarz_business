@@ -2,7 +2,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../viewmodels/cms_viewmodel.dart';
+import '../widgets/app_date_picker_theme.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
 import 'blogs_screen.dart';
@@ -47,6 +50,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
   bool _isEditingStatus = false;
   bool _isEditingVisibility = false;
   bool _isEditingPublishDate = false;
+  bool _isLoadingBlog = false;
 
   final List<String> _stepTitles = ["Details", "Media", "Publish"];
   final List<String> _stepSubtitles = [
@@ -76,6 +80,38 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
             widget.blog.imagePath!.trim().isNotEmpty)
         ? [_GalleryMediaItem(path: widget.blog.imagePath!)]
         : [];
+    if (!widget.isAdd && widget.blog.id.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadBlogDetail(widget.blog.id.trim());
+      });
+    }
+  }
+
+  Future<void> _loadBlogDetail(String blogId) async {
+    setState(() => _isLoadingBlog = true);
+    try {
+      final detail = await context.read<CmsViewModel>().fetchBlogDetail(blogId);
+      if (!mounted || detail == null) return;
+      setState(() {
+        if (detail.title.trim().isNotEmpty) _titleCtrl.text = detail.title;
+        if (detail.author.trim().isNotEmpty) _writerCtrl.text = detail.author;
+        if (detail.description != null &&
+            detail.description!.trim().isNotEmpty) {
+          _descCtrl.text = detail.description!;
+        }
+        if (detail.date.trim().isNotEmpty) _dateCtrl.text = detail.date;
+        if (detail.imagePath != null && detail.imagePath!.trim().isNotEmpty) {
+          _imagePathCtrl.text = detail.imagePath!;
+          _mediaGallery = [_GalleryMediaItem(path: detail.imagePath!)];
+        }
+        _publishingStatus = detail.isActive ? "Active" : "Draft";
+        _tempStatus = _publishingStatus;
+      });
+    } catch (_) {
+      // Keep list-passed blog values if detail fetch fails
+    } finally {
+      if (mounted) setState(() => _isLoadingBlog = false);
+    }
   }
 
   @override
@@ -297,9 +333,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.isAdd
-                                ? "Add New Blog"
-                                : "Edit Blog",
+                            widget.isAdd ? "Add New Blog" : "Edit Blog",
                             style: GoogleFonts.poppins(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -360,7 +394,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                                 ? AppColors.primary
                                                 : (isDark
                                                     ? const Color(0xFF334155)
-                                                    : AppColors.stepInactiveBorder)),
+                                                    : AppColors
+                                                        .stepInactiveBorder)),
                                         width: isCurrent ? 2 : 1,
                                       ),
                                       boxShadow: isCurrent
@@ -390,7 +425,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                                     ? Colors.white
                                                     : (isDark
                                                         ? Colors.grey.shade400
-                                                        : AppColors.stepInactiveText),
+                                                        : AppColors
+                                                            .stepInactiveText),
                                               ),
                                             ),
                                     ),
@@ -411,7 +447,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                               ? AppColors.success
                                               : (isDark
                                                   ? Colors.grey.shade400
-                                                  : AppColors.stepInactiveText)),
+                                                  : AppColors
+                                                      .stepInactiveText)),
                                     ),
                                   ),
                                 ],
@@ -429,6 +466,12 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                           ? const Color(0xFF1E293B)
                           : const Color(0xFFF1F5F9),
                     ),
+                    if (_isLoadingBlog)
+                      const LinearProgressIndicator(
+                        minHeight: 2.5,
+                        color: AppColors.primary,
+                        backgroundColor: Color(0xFFE2E8F0),
+                      ),
 
                     // ================= 3. SCROLLABLE FORM BODY =================
                     Expanded(
@@ -550,7 +593,6 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
       children: [
         _buildSectionHeader("Blog details"),
         const SizedBox(height: 14),
-
         _buildFormField(
           label: "Title",
           controller: _titleCtrl,
@@ -558,7 +600,6 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
           isRequired: true,
         ),
         const SizedBox(height: 14),
-
         _buildFormField(
           label: "Writer",
           controller: _writerCtrl,
@@ -566,7 +607,6 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
           isRequired: true,
         ),
         const SizedBox(height: 14),
-
         _buildFormField(
           label: "Description",
           controller: _descCtrl,
@@ -702,7 +742,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: _buildCoverImagePreview(_imagePathCtrl.text, isDark),
+                        child: _buildCoverImagePreview(
+                            _imagePathCtrl.text, isDark),
                       ),
                       Positioned(
                         top: 8,
@@ -834,9 +875,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
             child: CustomPaint(
               painter: _DashedRectPainter(
-                color: isDark
-                    ? const Color(0xFF475569)
-                    : const Color(0xFFCBD5E1),
+                color:
+                    isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
                 dash: 5,
                 gap: 4,
                 radius: 8,
@@ -975,8 +1015,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                                     )),
                                           if (item.isVideo)
                                             Container(
-                                              color: Colors.black.withValues(
-                                                  alpha: 0.25),
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.25),
                                             ),
                                         ],
                                       ),
@@ -990,12 +1030,12 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                             width: 22,
                                             height: 22,
                                             decoration: BoxDecoration(
-                                              color: Colors.black.withValues(
-                                                  alpha: 0.45),
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.45),
                                               shape: BoxShape.circle,
                                               border: Border.all(
-                                                color: Colors.white.withValues(
-                                                    alpha: 0.8),
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.8),
                                                 width: 1,
                                               ),
                                             ),
@@ -1019,8 +1059,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                             _mediaGallery.removeAt(idx);
                                           });
                                         },
-                                        borderRadius:
-                                            BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(10),
                                         child: Container(
                                           width: 18,
                                           height: 18,
@@ -1131,9 +1170,10 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                   },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.primary, width: 1.2),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                    side:
+                        const BorderSide(color: AppColors.primary, width: 1.2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6),
                     ),
@@ -1151,9 +1191,10 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                   onPressed: _showPreviewDialog,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF94A3B8),
-                    side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
+                    side:
+                        const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6),
                     ),
@@ -1187,9 +1228,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     Icon(
                       Icons.vpn_key_outlined,
                       size: 16,
-                      color: isDark
-                          ? Colors.white60
-                          : AppColors.inputIcon,
+                      color: isDark ? Colors.white60 : AppColors.inputIcon,
                     ),
                     const SizedBox(width: 10),
                     Text.rich(
@@ -1197,9 +1236,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                         text: "Status: ",
                         style: GoogleFonts.poppins(
                           fontSize: 13,
-                          color: isDark
-                              ? Colors.white70
-                              : const Color(0xFF475569),
+                          color:
+                              isDark ? Colors.white70 : const Color(0xFF475569),
                         ),
                         children: [
                           TextSpan(
@@ -1243,10 +1281,10 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                 if (_isEditingStatus) ...[
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    initialValue: ["Active", "Draft", "Inactive"]
-                            .contains(_tempStatus)
-                        ? _tempStatus
-                        : "Active",
+                    initialValue:
+                        ["Active", "Draft", "Inactive"].contains(_tempStatus)
+                            ? _tempStatus
+                            : "Active",
                     dropdownColor:
                         isDark ? const Color(0xFF1E293B) : Colors.white,
                     icon: Icon(
@@ -1353,9 +1391,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     Icon(
                       Icons.visibility_outlined,
                       size: 16,
-                      color: isDark
-                          ? Colors.white60
-                          : AppColors.inputIcon,
+                      color: isDark ? Colors.white60 : AppColors.inputIcon,
                     ),
                     const SizedBox(width: 10),
                     Text.rich(
@@ -1363,9 +1399,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                         text: "Visibility: ",
                         style: GoogleFonts.poppins(
                           fontSize: 13,
-                          color: isDark
-                              ? Colors.white70
-                              : const Color(0xFF475569),
+                          color:
+                              isDark ? Colors.white70 : const Color(0xFF475569),
                         ),
                         children: [
                           TextSpan(
@@ -1504,9 +1539,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     Icon(
                       Icons.calendar_today_outlined,
                       size: 16,
-                      color: isDark
-                          ? Colors.white60
-                          : AppColors.inputIcon,
+                      color: isDark ? Colors.white60 : AppColors.inputIcon,
                     ),
                     const SizedBox(width: 10),
                     Text.rich(
@@ -1514,9 +1547,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                         text: "Publish: ",
                         style: GoogleFonts.poppins(
                           fontSize: 13,
-                          color: isDark
-                              ? Colors.white70
-                              : const Color(0xFF475569),
+                          color:
+                              isDark ? Colors.white70 : const Color(0xFF475569),
                         ),
                         children: [
                           TextSpan(
@@ -1670,6 +1702,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
       initialDate: now,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
+      builder: buildAppDatePickerTheme,
     );
     if (pickedDate == null || !mounted) return;
 
@@ -1851,19 +1884,22 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                 ? Icon(suffixIcon, size: 18, color: AppColors.inputIcon)
                 : null,
             filled: true,
-            fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+            fillColor:
+                isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
             ),
             focusedBorder: OutlineInputBorder(
@@ -1879,7 +1915,6 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     );
   }
 }
-
 
 class _DashedRectPainter extends CustomPainter {
   final Color color;
