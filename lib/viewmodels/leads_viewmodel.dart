@@ -20,6 +20,7 @@ class LeadsViewModel extends ChangeNotifier {
   int _summaryRunningCases = 0;
   int _summaryUnassignedRunning = 0;
   int _contactTotal = 0;
+  List<Map<String, String>> _ajaxCars = [];
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -33,6 +34,7 @@ class LeadsViewModel extends ChangeNotifier {
   int get summaryRunningCases => _summaryRunningCases;
   int get summaryUnassignedRunning => _summaryUnassignedRunning;
   int get contactTotal => _contactTotal;
+  List<Map<String, String>> get ajaxCars => List.unmodifiable(_ajaxCars);
 
   List<CrmLeadModel> get filteredLeads {
     if (_activeFilter == "All") return _leads;
@@ -47,6 +49,12 @@ class LeadsViewModel extends ChangeNotifier {
   Future<void> fetchLeads({String? type}) async {
     _isLoading = true;
     _errorMessage = null;
+    _summaryTotalLeads = 0;
+    _summaryNewLeads = 0;
+    _summaryInPipeline = 0;
+    _summaryDisbursedAmount = 0;
+    _summaryRunningCases = 0;
+    _summaryUnassignedRunning = 0;
     notifyListeners();
 
     try {
@@ -312,6 +320,47 @@ class LeadsViewModel extends ChangeNotifier {
   void setFilter(String filter) {
     _activeFilter = filter;
     notifyListeners();
+  }
+
+  /// Fetch cars list for Create Lead from GET /fmc@1357admin/leads/ajax/cars
+  Future<List<Map<String, String>>> fetchLeadAjaxCars() async {
+    try {
+      final response = await _dioClient.get(ApiConfig.leadAjaxCars);
+      if (response.statusCode == 200 && response.data != null) {
+        final body = response.data;
+        final rawList = body is List
+            ? body
+            : (body is Map
+                ? (body['data'] ?? body['cars'] ?? body['results'] ?? const [])
+                : const []);
+        if (rawList is List) {
+          final parsed = <Map<String, String>>[];
+          for (final item in rawList) {
+            if (item is Map) {
+              final map = Map<String, dynamic>.from(item);
+              final id = (map['id'] ?? map['car_id'] ?? '').toString().trim();
+              final name = (map['name'] ??
+                      map['car_name'] ??
+                      map['title'] ??
+                      map['text'] ??
+                      map['label'] ??
+                      '')
+                  .toString()
+                  .trim();
+              if (name.isNotEmpty || id.isNotEmpty) {
+                parsed.add({'id': id, 'name': name});
+              }
+            } else if (item is String && item.trim().isNotEmpty) {
+              parsed.add({'id': '', 'name': item.trim()});
+            }
+          }
+          _ajaxCars = parsed;
+          notifyListeners();
+          return _ajaxCars;
+        }
+      }
+    } catch (_) {}
+    return _ajaxCars;
   }
 
   Future<bool> updateLeadStatus(

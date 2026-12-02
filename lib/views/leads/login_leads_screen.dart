@@ -233,10 +233,12 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
         final categoryLeads = vm.leads.where(_matchesCategory).toList();
         final leads = _filterLeads(vm.leads);
 
-        final totalCount = vm.summaryTotalLeads;
+        final totalCount = vm.summaryTotalLeads > 0
+            ? vm.summaryTotalLeads
+            : categoryLeads.length;
         final newCount = vm.summaryNewLeads > 0
             ? vm.summaryNewLeads
-            : vm.leads.where((l) {
+            : categoryLeads.where((l) {
                 final rs = l.rawStatus.toUpperCase();
                 return rs == 'NEW_LEAD' || rs == 'NEW';
               }).length;

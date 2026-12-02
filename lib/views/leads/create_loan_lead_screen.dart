@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/crm_lead_model.dart';
+import '../../viewmodels/leads_viewmodel.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
 
@@ -171,6 +174,16 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<LeadsViewModel>().fetchLeadAjaxCars();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _scrollController.dispose();
     _nameCtrl.dispose();
@@ -203,6 +216,31 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
         0,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
+      );
+    }
+  }
+
+  Future<void> _pickDocumentImage(Map<String, dynamic> doc) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+      if (!mounted || picked == null) return;
+      setState(() {
+        doc["isUploaded"] = true;
+        doc["fileName"] = picked.name;
+        doc["filePath"] = picked.path;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "Unable to open gallery",
+            style: GoogleFonts.poppins(fontSize: 12),
+          ),
+        ),
       );
     }
   }
@@ -939,14 +977,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           InkWell(
-                            onTap: () {
-                              setState(() {
-                                doc["isUploaded"] = !isUploaded;
-                                doc["fileName"] = !isUploaded
-                                    ? "${title.toLowerCase().replaceAll(' ', '_')}.pdf"
-                                    : "";
-                              });
-                            },
+                            onTap: () => _pickDocumentImage(doc),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               width: double.infinity,
@@ -1037,12 +1068,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           InkWell(
-                            onTap: () {
-                              setState(() {
-                                doc["isUploaded"] = !isUploaded;
-                                doc["fileName"] = !isUploaded ? "document.pdf" : "";
-                              });
-                            },
+                            onTap: () => _pickDocumentImage(doc),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               width: double.infinity,
