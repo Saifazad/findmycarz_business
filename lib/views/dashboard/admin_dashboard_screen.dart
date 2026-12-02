@@ -333,7 +333,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 MaterialPageRoute(builder: (_) => const AdminProfileScreen()),
               );
             },
-            child: const AdminProfileAvatar(),
+            child: const AdminProfileAvatar(radius: 20),
           ),
           const SizedBox(width: 14),
         ],

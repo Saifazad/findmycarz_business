@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_colors.dart';
+import '../widgets/app_date_picker_theme.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
 import 'car_loans_screen.dart';
@@ -161,6 +162,7 @@ class _EditCarLoanScreenState extends State<EditCarLoanScreen> {
       initialDate: now,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
+      builder: buildAppDatePickerTheme,
     );
     if (pickedDate == null || !mounted) return;
 

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/admin_profile_model.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/profile_viewmodel.dart';
+import '../widgets/app_date_picker_theme.dart';
 import '../widgets/custom_back_button.dart';
 
 class AdminProfileScreen extends StatefulWidget {
@@ -234,18 +235,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
       initialDate: initial,
       firstDate: DateTime(1950),
       lastDate: DateTime.now(),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF003366),
-              onPrimary: Colors.white,
-              onSurface: Color(0xFF1E293B),
-            ),
-          ),
-          child: child!,
-        );
-      },
+      builder: buildAppDatePickerTheme,
     );
 
     if (picked != null) {
