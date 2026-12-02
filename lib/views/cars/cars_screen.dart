@@ -1352,6 +1352,7 @@ class _CarsScreenState extends State<CarsScreen> {
       MaterialPageRoute(
         builder: (_) => AddCarScreen(
           carUid: v.id,
+          carApiId: v.apiId,
           isEdit: true,
         ),
       ),

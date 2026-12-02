@@ -1,4 +1,4 @@
-﻿part of 'add_car_screen.dart';
+part of 'add_car_screen.dart';
 
 extension _AddCarBodyColorPart on _AddCarScreenState {
   // ================= BODY TYPE CARD (IMAGE 1) =================
@@ -51,25 +51,6 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       color: const Color(0xFF0F172A),
                     ),
                   ),
-                  if (!_bodyTypeExpanded && _selectedBodyType != "Select") ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3E8FF),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _selectedBodyType,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF7C3AED),
-                        ),
-                      ),
-                    ),
-                  ],
                   const Spacer(),
                   Icon(
                     _bodyTypeExpanded
@@ -1078,26 +1059,6 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       ],
                     ),
                   ),
-                  if (!_exteriorColorExpanded &&
-                      _selectedExteriorColor != "Select") ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _selectedExteriorColor,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF15803D),
-                        ),
-                      ),
-                    ),
-                  ],
                   const Spacer(),
                   Icon(
                     _exteriorColorExpanded
@@ -2623,6 +2584,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     initialDate: DateTime.now(),
                     firstDate: DateTime.now(),
                     lastDate: DateTime.now().add(const Duration(days: 365)),
+                    builder: buildAppDatePickerTheme,
                   );
                   if (picked != null) {
                     setState(() {

@@ -1,4 +1,4 @@
-﻿part of 'add_car_screen.dart';
+part of 'add_car_screen.dart';
 
 extension _AddCarManufacturerModelPart on _AddCarScreenState {
   // ================= MANUFACTURER CARD (IMAGE 2) =================
@@ -65,26 +65,6 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       ],
                     ),
                   ),
-                  if (!_manufacturerExpanded &&
-                      _selectedManufacturer != "Select") ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _selectedManufacturer,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF2563EB),
-                        ),
-                      ),
-                    ),
-                  ],
                   const Spacer(),
                   Icon(
                     _manufacturerExpanded
@@ -424,6 +404,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                 _selectedModel = "Select model";
               }
             });
+            _loadModelsForBrand(mfg);
             onStateChange?.call();
           },
       child: Container(
@@ -1486,8 +1467,9 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
         _selectedManufacturer.isNotEmpty && _selectedManufacturer != "Select";
     final models = hasMfg
         ? (_modelsByManufacturer[_selectedManufacturer] ??
-            _modelsByManufacturer["Hyundai"] ??
-            [])
+            (_loadedModelBrands.contains(_selectedManufacturer.toLowerCase())
+                ? const <String>[]
+                : (_modelsByManufacturer["Hyundai"] ?? const <String>[])))
         : (_isEditMode ? (_modelsByManufacturer["Hyundai"] ?? []) : <String>[]);
     final search = _modelSearchCtrl.text.trim().toLowerCase();
     final filtered =
@@ -1551,27 +1533,6 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       ],
                     ),
                   ),
-                  if (!_modelExpanded &&
-                      _selectedModel != "Select manufacturer first" &&
-                      _selectedModel != "Select model") ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFECFEFF),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _selectedModel,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF0891B2),
-                        ),
-                      ),
-                    ),
-                  ],
                   const Spacer(),
                   Icon(
                     _modelExpanded
