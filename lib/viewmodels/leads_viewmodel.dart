@@ -44,7 +44,7 @@ class LeadsViewModel extends ChangeNotifier {
     }).toList();
   }
 
-  Future<void> fetchLeads() async {
+  Future<void> fetchLeads({String? type}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -60,6 +60,10 @@ class LeadsViewModel extends ChangeNotifier {
           queryParameters: {
             'page': currentPage,
             'per_page': 100,
+            if (type != null &&
+                type.trim().isNotEmpty &&
+                type.toLowerCase() != 'all')
+              'type': type.trim(),
           },
         );
 
@@ -80,10 +84,10 @@ class LeadsViewModel extends ChangeNotifier {
                   0;
               _summaryDisbursedAmount = double.tryParse(
                       (summary['disbursed_amount'] ??
-                              summary['total_disbursed_amount'] ??
-                              summary['disbursed'])
-                          ?.toString() ??
-                      '0') ??
+                                  summary['total_disbursed_amount'] ??
+                                  summary['disbursed'])
+                              ?.toString() ??
+                          '0') ??
                   0;
               _summaryRunningCases = int.tryParse((summary['running_cases'] ??
                               summary['all_running_cases'] ??
@@ -93,10 +97,10 @@ class LeadsViewModel extends ChangeNotifier {
                   0;
               _summaryUnassignedRunning = int.tryParse(
                       (summary['unassigned_cases'] ??
-                              summary['unassigned_running'] ??
-                              summary['rto_unassigned'])
-                          ?.toString() ??
-                      '0') ??
+                                  summary['unassigned_running'] ??
+                                  summary['rto_unassigned'])
+                              ?.toString() ??
+                          '0') ??
                   0;
             }
             final pagination = body['pagination'];
@@ -122,12 +126,87 @@ class LeadsViewModel extends ChangeNotifier {
       } while (currentPage <= lastPage);
 
       _leads = allLeads;
+      await _fetchLeadsStatsInternal(type: type);
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _fetchLeadsStatsInternal({String? type}) async {
+    try {
+      final response = await _dioClient.get(
+        ApiConfig.crmLeadsStats,
+        queryParameters: (type != null &&
+                type.trim().isNotEmpty &&
+                type.toLowerCase() != 'all')
+            ? {'type': type.trim()}
+            : null,
+      );
+      if (response.statusCode == 200 && response.data is Map) {
+        final body = Map<String, dynamic>.from(response.data as Map);
+        final statsMap = (body['data'] is Map)
+            ? Map<String, dynamic>.from(body['data'] as Map)
+            : (body['stats'] is Map)
+                ? Map<String, dynamic>.from(body['stats'] as Map)
+                : (body['summary'] is Map)
+                    ? Map<String, dynamic>.from(body['summary'] as Map)
+                    : body;
+
+        final total = int.tryParse(
+                (statsMap['total_leads'] ?? statsMap['total'])?.toString() ??
+                    '') ??
+            0;
+        if (total > 0) _summaryTotalLeads = total;
+
+        final newVal = int.tryParse(
+                (statsMap['new_leads'] ?? statsMap['new'])?.toString() ?? '') ??
+            0;
+        if (newVal > 0) _summaryNewLeads = newVal;
+
+        final pipelineVal = int.tryParse((statsMap['in_pipeline'] ??
+                    statsMap['pipeline'] ??
+                    statsMap['in_pipeline_leads'] ??
+                    statsMap['pipeline_leads'])
+                ?.toString() ??
+            '');
+        if (pipelineVal != null) _summaryInPipeline = pipelineVal;
+
+        final disbVal = double.tryParse((statsMap['disbursed_amount'] ??
+                    statsMap['total_disbursed_amount'] ??
+                    statsMap['disbursed'])
+                ?.toString() ??
+            '');
+        if (disbVal != null) _summaryDisbursedAmount = disbVal;
+
+        final rtoMap =
+            statsMap['rto'] is Map ? statsMap['rto'] as Map : const {};
+        final runningVal = int.tryParse((statsMap['running_cases'] ??
+                    statsMap['all_running_cases'] ??
+                    statsMap['rto_running'] ??
+                    statsMap['running_rto'] ??
+                    rtoMap['running'])
+                ?.toString() ??
+            '');
+        if (runningVal != null) _summaryRunningCases = runningVal;
+
+        final unassignedVal = int.tryParse((statsMap['unassigned_cases'] ??
+                    statsMap['unassigned_running'] ??
+                    statsMap['rto_unassigned'] ??
+                    statsMap['unassigned'] ??
+                    rtoMap['unassigned'])
+                ?.toString() ??
+            '');
+        if (unassignedVal != null) _summaryUnassignedRunning = unassignedVal;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> fetchLeadsStats({String? type}) async {
+    await _fetchLeadsStatsInternal(type: type);
+    notifyListeners();
   }
 
   Future<List<InsuranceLead>> fetchInsuranceLeadsPage({
@@ -235,7 +314,8 @@ class LeadsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> updateLeadStatus(String leadId, String newStatus, String remarks) async {
+  Future<bool> updateLeadStatus(
+      String leadId, String newStatus, String remarks) async {
     try {
       await _dioClient.post(
         ApiConfig.updateLeadStatus,
@@ -249,7 +329,8 @@ class LeadsViewModel extends ChangeNotifier {
 
     final index = _leads.indexWhere((l) => l.id == leadId);
     if (index != -1) {
-      _leads[index] = _leads[index].copyWith(status: newStatus, remarks: remarks);
+      _leads[index] =
+          _leads[index].copyWith(status: newStatus, remarks: remarks);
       notifyListeners();
       return true;
     }

@@ -26,12 +26,30 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
   String _searchQuery = "";
   String _activeChip = "all"; // "all", "running", "unassigned"
 
+  String? _apiTypeParam(String loanType) {
+    final t = loanType.trim().toLowerCase();
+    if (t.isEmpty || t == "all") return null;
+    if (t.contains("used car")) return "USED_CAR_LOAN";
+    if (t.contains("new car")) return "NEW_CAR_LOAN";
+    if (t.contains("bt") || t.contains("top")) return "BT_TOPUP_LOAN";
+    if (t.contains("refinance")) return "CAR_LOAN_REFINANCE";
+    if (t.contains("personal")) return "PERSONAL_LOAN";
+    if (t.contains("business")) return "BUSINESS_LOAN";
+    if (t.contains("home")) return "HOME_LOAN";
+    if (t.contains("property") || t.contains("lap")) {
+      return "LOAN_AGAINST_PROPERTIES";
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<LeadsViewModel>().fetchLeads();
+        context
+            .read<LeadsViewModel>()
+            .fetchLeads(type: _apiTypeParam(widget.loanType));
       }
     });
   }
@@ -640,14 +658,16 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                   ),
                                   const SizedBox(height: 10),
                                   ElevatedButton(
-                                    onPressed: () => vm.fetchLeads(),
+                                    onPressed: () => vm.fetchLeads(
+                                        type: _apiTypeParam(widget.loanType)),
                                     child: const Text("Retry"),
                                   ),
                                 ],
                               ),
                             )
                           : RefreshIndicator(
-                              onRefresh: () => vm.fetchLeads(),
+                              onRefresh: () => vm.fetchLeads(
+                                  type: _apiTypeParam(widget.loanType)),
                               child: leads.isEmpty
                                   ? ListView(
                                       children: [
@@ -1280,7 +1300,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                     ),
                   );
                   if (updated == true && mounted) {
-                    vm.fetchLeads();
+                    vm.fetchLeads(type: _apiTypeParam(widget.loanType));
                   }
                 },
               ),

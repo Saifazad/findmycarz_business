@@ -19,6 +19,7 @@ class ApiConfig {
   static const String roles = "/roles";
   static const String users = "/users";
   static const String crmLeads = "/leads";
+  static const String crmLeadsStats = "/leads/stats";
   static const String insuranceLeads = "/leads/insurance";
   static const String contactLeads = "/leads/contact";
   static const String updateLeadStatus = "/leads/update-status";
