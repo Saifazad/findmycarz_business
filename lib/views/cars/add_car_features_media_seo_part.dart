@@ -1,4 +1,4 @@
-﻿part of 'add_car_screen.dart';
+part of 'add_car_screen.dart';
 
 extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
   // ================= FEATURES CARD (IMAGE 1) =================
@@ -1210,7 +1210,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
 
           // Upload Box (Dashed / Bordered Area)
           InkWell(
-            onTap: _addMockImage,
+            onTap: _pickGalleryImages,
             borderRadius: BorderRadius.circular(10),
             child: Container(
               width: double.infinity,
@@ -1267,20 +1267,54 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               spacing: 8,
               runSpacing: 8,
               children: List.generate(_uploadedImages.length, (idx) {
+                final path = _uploadedImages[idx];
+                const fallbackIcon =
+                    Icon(Icons.image, color: Color(0xFF64748B), size: 28);
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Container(
-                      width: 70,
-                      height: 70,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE2E8F0),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                    GestureDetector(
+                      onTap: () => showCarImagePreviewDialog(
+                        context,
+                        _uploadedImages,
+                        initialIndex: idx,
                       ),
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.image,
-                          color: Color(0xFF64748B), size: 28),
+                      child: Container(
+                        width: 70,
+                        height: 70,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE2E8F0),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                        ),
+                        alignment: Alignment.center,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(7),
+                          child: path.startsWith('http')
+                              ? Image.network(
+                                  path,
+                                  width: 70,
+                                  height: 70,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => fallbackIcon,
+                                )
+                              : path.startsWith('assets/')
+                                  ? Image.asset(
+                                      path,
+                                      width: 70,
+                                      height: 70,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => fallbackIcon,
+                                    )
+                                  : Image.file(
+                                      File(path),
+                                      width: 70,
+                                      height: 70,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => fallbackIcon,
+                                    ),
+                        ),
+                      ),
                     ),
                     Positioned(
                       top: -4,

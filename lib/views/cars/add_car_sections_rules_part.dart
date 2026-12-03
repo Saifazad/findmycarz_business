@@ -1588,6 +1588,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     selectedOption: displayValue,
                     hintText: "Search state...",
                     emptyText: "No state found",
+                    compactOnKeyboard: true,
                   ),
                 );
                 if (selected != null) {

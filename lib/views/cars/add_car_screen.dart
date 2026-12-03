@@ -1,12 +1,16 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants/api_config.dart';
 import '../../viewmodels/inventory_viewmodel.dart';
 import '../widgets/app_date_picker_theme.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
+import '../widgets/car_image_preview_dialog.dart';
 
 part 'add_car_manufacturer_model_part.dart';
 part 'add_car_body_color_part.dart';
@@ -404,6 +408,25 @@ class _AddCarScreenState extends State<AddCarScreen> {
         if (_carNameCtrl.text.isEmpty) {
           _carNameCtrl.text = "Hyundai ALCAZAR";
         }
+      }
+    }
+  }
+
+  Future<void> _refreshMasterData() async {
+    await Future.wait([
+      _loadPublishingOptions(),
+      _loadMasterBrands(),
+      _loadMasterBodyTypes(),
+      _loadMasterColors(),
+      _loadMasterFeatures(),
+      _loadMasterRtoRules(),
+      _loadMasterTcsRules(),
+      _loadMasterHomeSections(),
+    ]);
+    if (_isEditMode) {
+      final apiId = widget.carApiId?.trim();
+      if (apiId != null && apiId.isNotEmpty) {
+        await _loadCarDetail(apiId);
       }
     }
   }
@@ -1229,6 +1252,53 @@ class _AddCarScreenState extends State<AddCarScreen> {
     if (rto.isNotEmpty) {
       _rtoCode = _matchDropdown(rto, _rtoOptions, _rtoCode);
     }
+
+    // Populate existing car photos into _uploadedImages in Edit mode
+    final resolvedImages = <String>[];
+    void addImageUrl(dynamic raw) {
+      var path = raw?.toString().trim() ?? '';
+      if (path.isEmpty || path.toLowerCase() == 'null') return;
+      if (!path.startsWith('http://') &&
+          !path.startsWith('https://') &&
+          !path.startsWith('assets/')) {
+        if (path.startsWith('/')) path = path.substring(1);
+        path = '${ApiConfig.siteUrl}/$path';
+      }
+      if (!resolvedImages.contains(path) && resolvedImages.length < 20) {
+        resolvedImages.add(path);
+      }
+    }
+
+    final rawGallery =
+        data['images'] ?? data['gallery'] ?? data['galleries'] ?? data['photos'];
+    if (rawGallery is List) {
+      for (final item in rawGallery) {
+        if (item is String) {
+          addImageUrl(item);
+        } else if (item is Map) {
+          addImageUrl(item['image_url'] ??
+              item['image'] ??
+              item['image_path'] ??
+              item['url'] ??
+              item['path'] ??
+              item['image_name']);
+        }
+      }
+    }
+    for (final key in [
+      'thumb_image',
+      'image_url',
+      'cover_image',
+      'thumbnail',
+      'image',
+    ]) {
+      addImageUrl(data[key]);
+    }
+    if (resolvedImages.isNotEmpty) {
+      _uploadedImages
+        ..clear()
+        ..addAll(resolvedImages);
+    }
   }
 
   // Dropdown States
@@ -1461,8 +1531,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
     }
   }
 
-  void _addMockImage() {
-    if (_uploadedImages.length >= 20) {
+  Future<void> _pickGalleryImages() async {
+    final remaining = 20 - _uploadedImages.length;
+    if (remaining <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Maximum 20 images limit reached!"),
@@ -1471,9 +1542,30 @@ class _AddCarScreenState extends State<AddCarScreen> {
       );
       return;
     }
-    setState(() {
-      _uploadedImages.add("assets/images/car1.webp");
-    });
+    try {
+      final picked = await ImagePicker().pickMultiImage(imageQuality: 85);
+      if (!mounted || picked.isEmpty) return;
+      final toAdd = picked.take(remaining).map((x) => x.path).toList();
+      setState(() {
+        _uploadedImages.addAll(toAdd);
+      });
+      if (picked.length > remaining) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Maximum 20 images limit reached!"),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Failed to pick image: $e"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   void _scrollToTop() {
@@ -1608,16 +1700,21 @@ class _AddCarScreenState extends State<AddCarScreen> {
             Expanded(
               child: Form(
                 key: _formKey,
-                child: SingleChildScrollView(
-                  controller: _scrollController,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildStepContent(),
-                      const SizedBox(height: 16),
-                    ],
+                child: RefreshIndicator(
+                  color: const Color(0xFF003366),
+                  onRefresh: _refreshMasterData,
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildStepContent(),
+                        const SizedBox(height: 16),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -2181,12 +2278,16 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 children: [
                   _buildFlexibleField(
                     label: "Seating capacity",
-                    child: _buildDropdown(
+                    child: _buildSearchableDropdownTrigger(
                       value: _seatingCapacity,
-                      items: _seatingOptions,
-                      onChanged: (val) {
-                        if (val != null) setState(() => _seatingCapacity = val);
-                      },
+                      onTap: () => _openSearchableOptionSheet(
+                        options: _seatingOptions,
+                        selectedOption: _seatingCapacity,
+                        hintText: "Search seats...",
+                        emptyText: "No seats found",
+                        onSelected: (val) =>
+                            setState(() => _seatingCapacity = val),
+                      ),
                     ),
                   ),
                   _buildFlexibleField(
@@ -2247,22 +2348,28 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 children: [
                   _buildFlexibleField(
                     label: "RTO code *",
-                    child: _buildDropdown(
+                    child: _buildSearchableDropdownTrigger(
                       value: _rtoCode,
-                      items: _rtoOptions,
-                      onChanged: (val) {
-                        if (val != null) setState(() => _rtoCode = val);
-                      },
+                      onTap: () => _openSearchableOptionSheet(
+                        options: _rtoOptions,
+                        selectedOption: _rtoCode,
+                        hintText: "Search RTO...",
+                        emptyText: "No RTO found",
+                        onSelected: (val) => setState(() => _rtoCode = val),
+                      ),
                     ),
                   ),
                   _buildFlexibleField(
                     label: "RC status",
-                    child: _buildDropdown(
+                    child: _buildSearchableDropdownTrigger(
                       value: _rcStatus,
-                      items: _rcStatusOptions,
-                      onChanged: (val) {
-                        if (val != null) setState(() => _rcStatus = val);
-                      },
+                      onTap: () => _openSearchableOptionSheet(
+                        options: _rcStatusOptions,
+                        selectedOption: _rcStatus,
+                        hintText: "Search status...",
+                        emptyText: "No status found",
+                        onSelected: (val) => setState(() => _rcStatus = val),
+                      ),
                     ),
                   ),
                   _buildFlexibleField(
@@ -2951,6 +3058,73 @@ class _AddCarScreenState extends State<AddCarScreen> {
     );
   }
 
+  Widget _buildSearchableDropdownTrigger({
+    required String value,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFCBD5E1)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                value,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                  fontSize: 12.5,
+                  color: value.startsWith("Select")
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF0F172A),
+                ),
+              ),
+            ),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: Color(0xFF64748B),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSearchableOptionSheet({
+    required List<String> options,
+    required String selectedOption,
+    required String hintText,
+    required String emptyText,
+    required ValueChanged<String> onSelected,
+  }) async {
+    final filteredOptions =
+        options.where((e) => !e.startsWith("Select")).toList();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _SearchableLocationSheet(
+        options: filteredOptions,
+        selectedOption: selectedOption,
+        hintText: hintText,
+        emptyText: emptyText,
+        compactOnKeyboard: true,
+      ),
+    );
+    if (!mounted || selected == null) return;
+    onSelected(selected);
+  }
+
   Future<void> _openSearchableLocationSheet() async {
     final selected = await showModalBottomSheet<String>(
       context: context,
@@ -3108,12 +3282,14 @@ class _SearchableLocationSheet extends StatefulWidget {
   final String selectedOption;
   final String hintText;
   final String emptyText;
+  final bool compactOnKeyboard;
 
   const _SearchableLocationSheet({
     required this.options,
     required this.selectedOption,
     this.hintText = "Search location...",
     this.emptyText = "No location found",
+    this.compactOnKeyboard = false,
   });
 
   @override
@@ -3141,6 +3317,121 @@ class _SearchableLocationSheetState extends State<_SearchableLocationSheet> {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final topPadding = MediaQuery.viewPaddingOf(context).top;
     final screenHeight = MediaQuery.sizeOf(context).height;
+    final sheetContent = Column(
+      children: [
+        const SizedBox(height: 10),
+        Container(
+          width: 40,
+          height: 4,
+          decoration: BoxDecoration(
+            color: const Color(0xFFCBD5E1),
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: TextField(
+            controller: _searchCtrl,
+            onChanged: (val) => setState(() => _query = val.trim()),
+            style: GoogleFonts.poppins(fontSize: 13.5),
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              hintStyle: GoogleFonts.poppins(
+                fontSize: 13,
+                color: const Color(0xFF94A3B8),
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: Color(0xFF64748B),
+              ),
+              suffixIcon: _query.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                    )
+                  : null,
+              isDense: true,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(
+                bottom: widget.compactOnKeyboard ? bottomInset : 0),
+            child: filtered.isEmpty
+                ? Center(
+                    child: Text(
+                      widget.emptyText,
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        color: const Color(0xFF94A3B8),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const Divider(
+                      height: 1,
+                      color: Color(0xFFF1F5F9),
+                    ),
+                    itemBuilder: (_, i) {
+                      final item = filtered[i];
+                      final isSelected = item == widget.selectedOption;
+                      return ListTile(
+                        dense: true,
+                        title: Text(
+                          item,
+                          style: GoogleFonts.poppins(
+                            fontSize: 13.5,
+                            fontWeight:
+                                isSelected ? FontWeight.w600 : FontWeight.w400,
+                            color: isSelected
+                                ? const Color(0xFF2563EB)
+                                : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? const Icon(
+                                Icons.check_circle_rounded,
+                                size: 18,
+                                color: Color(0xFF2563EB),
+                              )
+                            : null,
+                        onTap: () {
+                          FocusScope.of(context).unfocus();
+                          Navigator.pop(context, item);
+                        },
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+
+    if (widget.compactOnKeyboard) {
+      final fixedHeight = (screenHeight * 0.58).clamp(
+          320.0, (screenHeight - topPadding - 96).clamp(320.0, screenHeight));
+      return SafeArea(
+        top: false,
+        child: SizedBox(height: fixedHeight, child: sheetContent),
+      );
+    }
+
     final availableHeight = (screenHeight - bottomInset - topPadding - 96)
         .clamp(220.0, screenHeight);
     final sheetHeight = (screenHeight * 0.52).clamp(220.0, availableHeight);
@@ -3149,111 +3440,7 @@ class _SearchableLocationSheetState extends State<_SearchableLocationSheet> {
       top: false,
       child: Padding(
         padding: EdgeInsets.only(bottom: bottomInset),
-        child: SizedBox(
-          height: sheetHeight,
-          child: Column(
-            children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (val) => setState(() => _query = val.trim()),
-                  style: GoogleFonts.poppins(fontSize: 13.5),
-                  decoration: InputDecoration(
-                    hintText: widget.hintText,
-                    hintStyle: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: const Color(0xFF94A3B8),
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      size: 20,
-                      color: Color(0xFF64748B),
-                    ),
-                    suffixIcon: _query.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close, size: 18),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _query = '');
-                            },
-                          )
-                        : null,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: filtered.isEmpty
-                    ? Center(
-                        child: Text(
-                          widget.emptyText,
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: const Color(0xFF94A3B8),
-                          ),
-                        ),
-                      )
-                    : ListView.separated(
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const Divider(
-                          height: 1,
-                          color: Color(0xFFF1F5F9),
-                        ),
-                        itemBuilder: (_, i) {
-                          final item = filtered[i];
-                          final isSelected = item == widget.selectedOption;
-                          return ListTile(
-                            dense: true,
-                            title: Text(
-                              item,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                color: isSelected
-                                    ? const Color(0xFF2563EB)
-                                    : const Color(0xFF0F172A),
-                              ),
-                            ),
-                            trailing: isSelected
-                                ? const Icon(
-                                    Icons.check_circle_rounded,
-                                    size: 18,
-                                    color: Color(0xFF2563EB),
-                                  )
-                                : null,
-                            onTap: () {
-                              FocusScope.of(context).unfocus();
-                              Navigator.pop(context, item);
-                            },
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
-        ),
+        child: SizedBox(height: sheetHeight, child: sheetContent),
       ),
     );
   }
