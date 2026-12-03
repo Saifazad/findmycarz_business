@@ -27,14 +27,7 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool get _isDarkMode => context.read<ThemeViewModel>().isDarkMode;
-  String _selectedTimeFilter = "All Time (Overall)";
-  final List<String> _timeFilterOptions = [
-    "All Time (Overall)",
-    "Today",
-    "This Week",
-    "This Month",
-    "This Year",
-  ];
+  String _selectedTimeFilter = "";
 
   @override
   void initState() {
@@ -688,88 +681,81 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 physics: const BouncingScrollPhysics(),
                 child: Row(
                   children: [
-                    // All Time (Overall) Dropdown Filter Button (Inline, compact font)
-                    PopupMenuButton<String>(
-                      initialValue: _selectedTimeFilter,
-                      onSelected: (val) {
-                        setState(() {
-                          _selectedTimeFilter = val;
-                        });
-                      },
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      color:
-                          _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-                      itemBuilder: (ctx) => _timeFilterOptions.map((opt) {
-                        final isSelected = opt == _selectedTimeFilter;
-                        return PopupMenuItem<String>(
-                          value: opt,
-                          child: Text(
-                            opt,
-                            style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
-                              color: isSelected
-                                  ? const Color(0xFF2563EB)
-                                  : (_isDarkMode
-                                      ? Colors.white
-                                      : Colors.black87),
+                    // All Time (Overall) / Available Months Searchable Dropdown
+                    Builder(
+                      builder: (context) {
+                        final months = context
+                            .watch<AdminDashboardViewModel>()
+                            .data
+                            .availableMonths;
+                        final entries = <MapEntry<String, String>>[
+                          const MapEntry("", "All Time (Overall)"),
+                          ...months.entries,
+                        ];
+                        final selectedKey =
+                            entries.any((e) => e.key == _selectedTimeFilter)
+                                ? _selectedTimeFilter
+                                : "";
+                        final selectedLabel = entries
+                            .firstWhere((e) => e.key == selectedKey,
+                                orElse: () =>
+                                    const MapEntry("", "All Time (Overall)"))
+                            .value;
+                        return InkWell(
+                          onTap: () =>
+                              _openSearchableMonthSheet(entries, selectedKey),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: _isDarkMode
+                                  ? const Color(0xFF1E293B)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: const Color(0xFF2563EB),
+                                width: 1.1,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF2563EB)
+                                      .withValues(alpha: 0.08),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.calendar_month_outlined,
+                                  size: 14,
+                                  color: Color(0xFF10B981),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  selectedLabel,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: _isDarkMode
+                                        ? Colors.white
+                                        : const Color(0xFF1E293B),
+                                  ),
+                                ),
+                                const SizedBox(width: 3),
+                                const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 16,
+                                  color: Color(0xFF2563EB),
+                                ),
+                              ],
                             ),
                           ),
                         );
-                      }).toList(),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: _isDarkMode
-                              ? const Color(0xFF1E293B)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: const Color(0xFF2563EB),
-                            width: 1.1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF2563EB)
-                                  .withValues(alpha: 0.08),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.calendar_month_outlined,
-                              size: 14,
-                              color: Color(0xFF10B981),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              _selectedTimeFilter,
-                              style: GoogleFonts.poppins(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: _isDarkMode
-                                    ? Colors.white
-                                    : const Color(0xFF1E293B),
-                              ),
-                            ),
-                            const SizedBox(width: 3),
-                            const Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 16,
-                              color: Color(0xFF2563EB),
-                            ),
-                          ],
-                        ),
-                      ),
+                      },
                     ),
                     const SizedBox(width: 6),
 
@@ -1104,6 +1090,203 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               const SizedBox(height: 30),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSearchableMonthSheet(
+    List<MapEntry<String, String>> entries,
+    String selectedKey,
+  ) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _SearchableMonthSheet(
+        entries: entries,
+        selectedKey: selectedKey,
+        isDark: _isDarkMode,
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _selectedTimeFilter = selected;
+    });
+    context
+        .read<AdminDashboardViewModel>()
+        .setMonthFilter(selected.isEmpty ? null : selected);
+  }
+}
+
+class _SearchableMonthSheet extends StatefulWidget {
+  final List<MapEntry<String, String>> entries;
+  final String selectedKey;
+  final bool isDark;
+
+  const _SearchableMonthSheet({
+    required this.entries,
+    required this.selectedKey,
+    required this.isDark,
+  });
+
+  @override
+  State<_SearchableMonthSheet> createState() => _SearchableMonthSheetState();
+}
+
+class _SearchableMonthSheetState extends State<_SearchableMonthSheet> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? widget.entries
+        : widget.entries
+            .where((e) =>
+                e.value.toLowerCase().contains(_query.toLowerCase()) ||
+                e.key.toLowerCase().contains(_query.toLowerCase()))
+            .toList();
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final topPadding = MediaQuery.viewPaddingOf(context).top;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final fixedHeight = (screenHeight * 0.48).clamp(
+        260.0, (screenHeight - topPadding - 96).clamp(260.0, screenHeight));
+
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: fixedHeight,
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: widget.isDark
+                    ? const Color(0xFF475569)
+                    : const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (val) => setState(() => _query = val.trim()),
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+                decoration: InputDecoration(
+                  hintText: "Search month...",
+                  hintStyle: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: const Color(0xFF94A3B8),
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: Color(0xFF64748B),
+                  ),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _query = '');
+                          },
+                        )
+                      : null,
+                  isDense: true,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: widget.isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: widget.isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Text(
+                          "No month found",
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: widget.isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFF1F5F9),
+                        ),
+                        itemBuilder: (_, i) {
+                          final entry = filtered[i];
+                          final isSelected = entry.key == widget.selectedKey;
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              entry.value,
+                              style: GoogleFonts.poppins(
+                                fontSize: 13.5,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: isSelected
+                                    ? const Color(0xFF2563EB)
+                                    : (widget.isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A)),
+                              ),
+                            ),
+                            trailing: isSelected
+                                ? const Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 18,
+                                    color: Color(0xFF2563EB),
+                                  )
+                                : null,
+                            onTap: () {
+                              FocusScope.of(context).unfocus();
+                              Navigator.pop(context, entry.key);
+                            },
+                          );
+                        },
+                      ),
+              ),
+            ),
+          ],
         ),
       ),
     );
