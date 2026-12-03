@@ -155,6 +155,45 @@ class InventoryViewModel extends ChangeNotifier {
     return [];
   }
 
+  /// Fetch car audit logs from GET /cars/{id}/audit
+  Future<List<Map<String, dynamic>>> fetchCarAuditLogs(String carId) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return const [];
+    final response = await _dioClient.get('${ApiConfig.cars}/$cleanId/audit');
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      dynamic rawList;
+      if (body is List) {
+        rawList = body;
+      } else if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        final nested = map['data'];
+        if (nested is List) {
+          rawList = nested;
+        } else if (nested is Map) {
+          rawList = nested['audits'] ??
+              nested['audit_logs'] ??
+              nested['logs'] ??
+              nested['history'] ??
+              nested['data'];
+        } else {
+          rawList = map['audits'] ??
+              map['audit_logs'] ??
+              map['logs'] ??
+              map['history'] ??
+              map['results'];
+        }
+      }
+      if (rawList is List) {
+        return rawList
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    }
+    return const [];
+  }
+
   /// Fetch single car details from GET /cars/{id}
   Future<Map<String, dynamic>?> fetchCarDetail(String carId) async {
     final cleanId = carId.trim();
