@@ -205,21 +205,49 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     );
   }
 
-  void _saveBlog() {
+  Future<void> _saveBlog() async {
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
       _showError("Title is required");
       return;
     }
 
-    widget.blog.title = title;
-    widget.blog.author =
+    final author =
         _writerCtrl.text.trim().isEmpty ? "Admin" : _writerCtrl.text.trim();
-    widget.blog.description = _descCtrl.text.trim();
-    widget.blog.imagePath = _imagePathCtrl.text.trim().isNotEmpty
+    final description = _descCtrl.text.trim();
+    final imagePath = _imagePathCtrl.text.trim().isNotEmpty
         ? _imagePathCtrl.text.trim()
-        : null;
-    widget.blog.isActive = _publishingStatus == "Active";
+        : (_mediaGallery.isNotEmpty ? _mediaGallery.first.path : null);
+    final isActive = _publishingStatus == "Active";
+
+    if (widget.isAdd) {
+      setState(() => _isLoadingBlog = true);
+      try {
+        await context.read<CmsViewModel>().createBlog(
+              title: title,
+              author: author,
+              description: description,
+              isActive: isActive,
+              visibility: _visibility,
+              publishDate: _publishDateStr,
+              imagePath: imagePath,
+            );
+      } catch (e) {
+        if (mounted) {
+          setState(() => _isLoadingBlog = false);
+          _showError(e.toString().replaceFirst('Exception: ', ''));
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _isLoadingBlog = false);
+    }
+
+    widget.blog.title = title;
+    widget.blog.author = author;
+    widget.blog.description = description;
+    widget.blog.imagePath = imagePath;
+    widget.blog.isActive = isActive;
     widget.blog.date = _publishDateStr;
 
     ScaffoldMessenger.of(context).showSnackBar(

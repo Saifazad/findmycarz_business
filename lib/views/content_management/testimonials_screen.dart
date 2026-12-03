@@ -68,7 +68,7 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
       ),
     );
     if (result == true && mounted) {
-      context.read<CmsViewModel>().addTestimonialLocal(newItem);
+      context.read<CmsViewModel>().fetchTestimonials();
     }
   }
 
@@ -98,15 +98,26 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626)),
-            onPressed: () {
-              context.read<CmsViewModel>().removeTestimonialLocal(item.id);
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final vm = context.read<CmsViewModel>();
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("Testimonial deleted successfully!"),
-                  backgroundColor: Color(0xFFDC2626),
-                ),
-              );
+              try {
+                await vm.deleteTestimonial(item.id);
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text("Testimonial deleted successfully!"),
+                    backgroundColor: Color(0xFFDC2626),
+                  ),
+                );
+              } catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(e.toString().replaceFirst('Exception: ', '')),
+                    backgroundColor: const Color(0xFFDC2626),
+                  ),
+                );
+              }
             },
             child: const Text("Delete", style: TextStyle(color: Colors.white)),
           ),
@@ -523,12 +534,20 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                                   children: [
                                     InkWell(
                                       onTap: () async {
+                                        TestimonialItem? detail;
+                                        try {
+                                          detail = await context
+                                              .read<CmsViewModel>()
+                                              .fetchTestimonialDetail(item.id);
+                                        } catch (_) {}
+                                        if (!context.mounted) return;
                                         final updated = await Navigator.push(
                                           context,
                                           MaterialPageRoute(
                                             builder: (context) =>
                                                 EditTestimonialScreen(
-                                                    testimonial: item),
+                                                    testimonial:
+                                                        detail ?? item),
                                           ),
                                         );
                                         if (updated == true) {

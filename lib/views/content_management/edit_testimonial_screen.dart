@@ -212,22 +212,48 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
     );
   }
 
-  void _saveTestimonial() {
+  Future<void> _saveTestimonial() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       _showError("Client name is required");
       return;
     }
 
-    widget.testimonial.name = name;
-    widget.testimonial.designation = _designationCtrl.text.trim().isNotEmpty
+    final designation = _designationCtrl.text.trim().isNotEmpty
         ? _designationCtrl.text.trim()
         : null;
-    widget.testimonial.feedback = _feedbackCtrl.text.trim();
-    widget.testimonial.rating = _rating;
-    widget.testimonial.photoPath = _photoPathCtrl.text.trim().isNotEmpty
+    final feedback = _feedbackCtrl.text.trim();
+    final photoPath = _photoPathCtrl.text.trim().isNotEmpty
         ? _photoPathCtrl.text.trim()
         : null;
+
+    if (widget.isAdd) {
+      setState(() => _isLoadingTestimonial = true);
+      try {
+        await context.read<CmsViewModel>().createTestimonial(
+              name: name,
+              designation: designation,
+              feedback: feedback,
+              rating: _rating,
+              isActive: _isActive,
+              photoPath: photoPath,
+            );
+      } catch (e) {
+        if (mounted) {
+          setState(() => _isLoadingTestimonial = false);
+          _showError(e.toString().replaceFirst('Exception: ', ''));
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _isLoadingTestimonial = false);
+    }
+
+    widget.testimonial.name = name;
+    widget.testimonial.designation = designation;
+    widget.testimonial.feedback = feedback;
+    widget.testimonial.rating = _rating;
+    widget.testimonial.photoPath = photoPath;
     widget.testimonial.isActive = _isActive;
 
     ScaffoldMessenger.of(context).showSnackBar(

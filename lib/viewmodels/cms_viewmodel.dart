@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../core/constants/api_config.dart';
 import '../core/network/dio_client.dart';
@@ -194,9 +196,118 @@ class CmsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Create a new testimonial via POST /cms/testimonials
+  Future<bool> createTestimonial({
+    required String name,
+    String? designation,
+    required String feedback,
+    required int rating,
+    required bool isActive,
+    String? photoPath,
+  }) async {
+    final fields = <String, dynamic>{
+      'full_name': name,
+      'name': name,
+      if (designation != null && designation.trim().isNotEmpty)
+        'designation': designation.trim(),
+      'description': feedback,
+      'stars': rating,
+      'rating': rating,
+      'status': isActive ? '1' : '0',
+      'visibility': 'public',
+    };
+
+    dynamic payload = fields;
+    final cleanPhoto = photoPath?.trim() ?? '';
+    if (cleanPhoto.isNotEmpty &&
+        !cleanPhoto.startsWith('http') &&
+        !cleanPhoto.startsWith('assets/') &&
+        File(cleanPhoto).existsSync()) {
+      final fileName = cleanPhoto.split(Platform.pathSeparator).last;
+      payload = FormData.fromMap({
+        ...fields,
+        'image': await MultipartFile.fromFile(cleanPhoto, filename: fileName),
+      });
+    }
+
+    final response = await _dioClient.post(
+      ApiConfig.cmsTestimonials,
+      data: payload,
+    );
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      await fetchTestimonials();
+      return true;
+    }
+    return false;
+  }
+
   void removeTestimonialLocal(String id) {
     _testimonials.removeWhere((t) => t.id == id);
     notifyListeners();
+  }
+
+  /// Delete a testimonial via DELETE /cms/testimonials/{id}
+  Future<bool> deleteTestimonial(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+    final response =
+        await _dioClient.delete('${ApiConfig.cmsTestimonials}/$cleanId');
+    if (response.statusCode == 200 || response.statusCode == 204) {
+      removeTestimonialLocal(cleanId);
+      return true;
+    }
+    return false;
+  }
+
+  /// Delete a blog via DELETE /cms/blogs/{id}
+  Future<bool> deleteBlog(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+    final response = await _dioClient.delete('${ApiConfig.cmsBlogs}/$cleanId');
+    return response.statusCode == 200 || response.statusCode == 204;
+  }
+
+  /// Create a new blog via POST /cms/blogs
+  Future<bool> createBlog({
+    required String title,
+    required String author,
+    required String description,
+    required bool isActive,
+    String visibility = 'public',
+    String? publishDate,
+    String? imagePath,
+  }) async {
+    final fields = <String, dynamic>{
+      'title': title,
+      'author': author,
+      'author_name': author,
+      'description': description,
+      'content': description,
+      'status': isActive ? '1' : '0',
+      'is_active': isActive ? 1 : 0,
+      'visibility': visibility.toLowerCase(),
+      if (publishDate != null && publishDate.trim().isNotEmpty)
+        'publish_date': publishDate.trim(),
+    };
+
+    dynamic payload = fields;
+    final cleanImage = imagePath?.trim() ?? '';
+    if (cleanImage.isNotEmpty &&
+        !cleanImage.startsWith('http') &&
+        !cleanImage.startsWith('assets/') &&
+        File(cleanImage).existsSync()) {
+      final fileName = cleanImage.split(Platform.pathSeparator).last;
+      payload = FormData.fromMap({
+        ...fields,
+        'image': await MultipartFile.fromFile(cleanImage, filename: fileName),
+      });
+    }
+
+    final response = await _dioClient.post(
+      ApiConfig.cmsBlogs,
+      data: payload,
+    );
+    return response.statusCode == 200 || response.statusCode == 201;
   }
 
   /// Fetch flash news from GET /cms/flash-news
