@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/constants/api_config.dart';
@@ -21,6 +22,10 @@ class LeadsViewModel extends ChangeNotifier {
   int _summaryUnassignedRunning = 0;
   int _contactTotal = 0;
   List<Map<String, String>> _ajaxCars = [];
+  List<Map<String, String>> _ajaxStates = [];
+  List<Map<String, String>> _ajaxCities = [];
+  List<Map<String, String>> _metaCities = [];
+  bool _isLoadingCities = false;
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -35,6 +40,9 @@ class LeadsViewModel extends ChangeNotifier {
   int get summaryUnassignedRunning => _summaryUnassignedRunning;
   int get contactTotal => _contactTotal;
   List<Map<String, String>> get ajaxCars => List.unmodifiable(_ajaxCars);
+  List<Map<String, String>> get ajaxStates => List.unmodifiable(_ajaxStates);
+  List<Map<String, String>> get ajaxCities => List.unmodifiable(_ajaxCities);
+  bool get isLoadingCities => _isLoadingCities;
 
   List<CrmLeadModel> get filteredLeads {
     if (_activeFilter == "All") return _leads;
@@ -361,6 +369,172 @@ class LeadsViewModel extends ChangeNotifier {
       }
     } catch (_) {}
     return _ajaxCars;
+  }
+
+  /// Fetch states list for Create Lead from GET /administrators/meta/options
+  Future<List<Map<String, String>>> fetchLeadStates() async {
+    try {
+      final response = await _dioClient.get(ApiConfig.administratorsMeta);
+      if (response.statusCode == 200 && response.data != null) {
+        final body = _decodeIfJsonString(response.data);
+        final rawList = body is Map
+            ? (body['states'] ??
+                (body['data'] is Map ? body['data']['states'] : null) ??
+                const [])
+            : const [];
+        if (rawList is List) {
+          _ajaxStates = _parseIdNameList(
+            rawList,
+            nameKeys: const ['state_name', 'name', 'title', 'label'],
+            idKeys: const ['id', 'state_id'],
+          );
+        }
+        final rawCities = body is Map
+            ? (body['cities'] ??
+                (body['data'] is Map ? body['data']['cities'] : null) ??
+                const [])
+            : const [];
+        if (rawCities is List) {
+          _metaCities = _parseIdNameList(
+            rawCities,
+            nameKeys: const ['city_name', 'name', 'title', 'text', 'label'],
+            idKeys: const ['id', 'city_id'],
+            extraKey: 'state_id',
+          );
+        }
+        notifyListeners();
+        return _ajaxStates;
+      }
+    } catch (_) {}
+    return _ajaxStates;
+  }
+
+  /// Fetch cities list for selected state from GET /fmc@1357admin/leads/ajax/cities?state_id=...
+  Future<List<Map<String, String>>> fetchLeadAjaxCities(String stateId) async {
+    final cleanId = stateId.trim();
+    if (cleanId.isEmpty) {
+      clearAjaxCities();
+      return _ajaxCities;
+    }
+    _isLoadingCities = true;
+    _ajaxCities = [];
+    notifyListeners();
+    try {
+      // 1. Try primary endpoint: GET /fmc@1357admin/leads/ajax/cities?state_id=...
+      try {
+        final response = await _dioClient.get(
+          ApiConfig.leadAjaxCities,
+          queryParameters: {'state_id': cleanId},
+        );
+        if (response.statusCode == 200 && response.data != null) {
+          _ajaxCities = _extractCityList(response.data);
+        }
+      } catch (_) {}
+
+      // 2. Fallback to /api/admin/master/cities?state_id=... if primary returned non-JSON/empty
+      if (_ajaxCities.isEmpty) {
+        try {
+          final response = await _dioClient.get(
+            ApiConfig.masterCities,
+            queryParameters: {'state_id': cleanId},
+          );
+          if (response.statusCode == 200 && response.data != null) {
+            _ajaxCities = _extractCityList(response.data);
+          }
+        } catch (_) {}
+      }
+
+      // 3. Fallback to cached meta cities filtered by state_id if available
+      if (_ajaxCities.isEmpty && _metaCities.isNotEmpty) {
+        _ajaxCities = _metaCities
+            .where((c) => (c['state_id'] ?? '') == cleanId)
+            .toList();
+      }
+    } finally {
+      _isLoadingCities = false;
+      notifyListeners();
+    }
+    return _ajaxCities;
+  }
+
+  dynamic _decodeIfJsonString(dynamic raw) {
+    if (raw is String) {
+      final trimmed = raw.trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          return jsonDecode(trimmed);
+        } catch (_) {}
+      }
+    }
+    return raw;
+  }
+
+  List<Map<String, String>> _extractCityList(dynamic rawData) {
+    final body = _decodeIfJsonString(rawData);
+    final rawList = body is List
+        ? body
+        : (body is Map
+            ? (body['data'] ??
+                body['cities'] ??
+                body['results'] ??
+                body['items'] ??
+                const [])
+            : const []);
+    if (rawList is List) {
+      return _parseIdNameList(
+        rawList,
+        nameKeys: const ['city_name', 'name', 'title', 'text', 'label'],
+        idKeys: const ['id', 'city_id'],
+      );
+    }
+    return [];
+  }
+
+  void clearAjaxCities() {
+    if (_ajaxCities.isEmpty && !_isLoadingCities) return;
+    _ajaxCities = [];
+    _isLoadingCities = false;
+    notifyListeners();
+  }
+
+  List<Map<String, String>> _parseIdNameList(
+    List rawList, {
+    required List<String> nameKeys,
+    required List<String> idKeys,
+    String? extraKey,
+  }) {
+    final parsed = <Map<String, String>>[];
+    for (final item in rawList) {
+      if (item is Map) {
+        final map = Map<String, dynamic>.from(item);
+        String id = '';
+        for (final k in idKeys) {
+          final v = map[k]?.toString().trim() ?? '';
+          if (v.isNotEmpty) {
+            id = v;
+            break;
+          }
+        }
+        String name = '';
+        for (final k in nameKeys) {
+          final v = map[k]?.toString().trim() ?? '';
+          if (v.isNotEmpty) {
+            name = v;
+            break;
+          }
+        }
+        if (name.isNotEmpty || id.isNotEmpty) {
+          final entry = <String, String>{'id': id, 'name': name};
+          if (extraKey != null) {
+            entry[extraKey] = map[extraKey]?.toString().trim() ?? '';
+          }
+          parsed.add(entry);
+        }
+      } else if (item is String && item.trim().isNotEmpty) {
+        parsed.add({'id': '', 'name': item.trim()});
+      }
+    }
+    return parsed;
   }
 
   Future<bool> updateLeadStatus(

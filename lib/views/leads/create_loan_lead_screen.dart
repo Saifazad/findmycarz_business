@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,6 +9,7 @@ import '../../models/crm_lead_model.dart';
 import '../../viewmodels/leads_viewmodel.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
+import '../widgets/car_image_preview_dialog.dart';
 
 class CreateLoanLeadScreen extends StatefulWidget {
   const CreateLoanLeadScreen({super.key});
@@ -38,10 +40,6 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     "Select an option",
     "Salaried",
     "Self-Employed",
-    "Business Owner",
-    "Professional",
-    "Retired",
-    "Other",
   ];
   final _incomeSourceCtrl = TextEditingController();
   final _existingEmiCtrl = TextEditingController();
@@ -79,20 +77,6 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     "Kerala",
   ];
   String _selectedCity = "Select an option";
-  final List<String> _cities = [
-    "Select an option",
-    "New Delhi",
-    "Dehradun",
-    "Noida",
-    "Ghaziabad",
-    "Gurgaon",
-    "Mumbai",
-    "Ahmedabad",
-    "Bangalore",
-    "Jaipur",
-    "Lucknow",
-    "Other",
-  ];
   final _cityCtrl = TextEditingController();
   final _fullAddressCtrl = TextEditingController();
 
@@ -178,9 +162,17 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<LeadsViewModel>().fetchLeadAjaxCars();
+        _refreshFormData();
       }
     });
+  }
+
+  Future<void> _refreshFormData() async {
+    final vm = context.read<LeadsViewModel>();
+    await Future.wait([
+      vm.fetchLeadAjaxCars(),
+      vm.fetchLeadStates(),
+    ]);
   }
 
   @override
@@ -542,10 +534,15 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
 
                     // ================= 3. SCROLLABLE FORM BODY =================
                     Expanded(
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.all(18),
-                        child: _buildCurrentStepContent(isDark),
+                      child: RefreshIndicator(
+                        color: AppColors.navyStart,
+                        onRefresh: _refreshFormData,
+                        child: SingleChildScrollView(
+                          controller: _scrollController,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(18),
+                          child: _buildCurrentStepContent(isDark),
+                        ),
                       ),
                     ),
 
@@ -624,7 +621,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                                 ),
                               ),
                               child: Text(
-                                _currentStep < 3 ? "Next" : "Create lead",
+                                _currentStep < 3 ? "Next" : "Save lead",
                                 style: GoogleFonts.poppins(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
@@ -898,22 +895,43 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             isDark: isDark,
           ),
           const SizedBox(height: 12),
-          _buildDropdownField(
+          _buildSearchableDropdownField(
             label: "State",
             isRequired: true,
             value: _selectedState,
-            items: _indianStates,
-            onChanged: (val) {
-              if (val != null) setState(() => _selectedState = val);
-            },
             isDark: isDark,
+            onTap: () {
+              final leadsVm = context.read<LeadsViewModel>();
+              final List<String> stateItems;
+              if (leadsVm.ajaxStates.isEmpty) {
+                stateItems = _indianStates
+                    .where((e) => e != "Select an option")
+                    .toList();
+              } else {
+                final set = <String>{};
+                for (final s in leadsVm.ajaxStates) {
+                  final n = s['name']?.trim() ?? '';
+                  if (n.isNotEmpty) set.add(n);
+                }
+                stateItems = set.toList();
+              }
+              _openSearchableStateSheet(stateItems, isDark: isDark);
+            },
           ),
           const SizedBox(height: 12),
           _buildDropdownField(
             label: "City",
             isRequired: true,
             value: _selectedCity,
-            items: _cities,
+            items: () {
+              final leadsVm = context.watch<LeadsViewModel>();
+              final set = <String>{"Select an option"};
+              for (final c in leadsVm.ajaxCities) {
+                final n = c['name']?.trim() ?? '';
+                if (n.isNotEmpty) set.add(n);
+              }
+              return set.toList();
+            }(),
             onChanged: (val) {
               if (val != null) setState(() => _selectedCity = val);
             },
@@ -969,7 +987,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                   ..._documents.map((doc) {
                     final isUploaded = doc["isUploaded"] as bool;
                     final title = doc["title"] as String;
-                    final fileName = doc["fileName"] as String;
+                    final filePath = (doc["filePath"] ?? "") as String;
 
                     return SizedBox(
                       width: itemWidth,
@@ -977,98 +995,10 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           InkWell(
-                            onTap: () => _pickDocumentImage(doc),
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              width: double.infinity,
-                              height: 78,
-                              decoration: BoxDecoration(
-                                color: isUploaded
-                                    ? AppColors.success.withValues(alpha: 0.1)
-                                    : (isDark
-                                        ? const Color(0xFF0B1120)
-                                        : AppColors.formFieldBg),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isUploaded
-                                      ? AppColors.success
-                                      : (isDark
-                                          ? const Color(0xFF334155)
-                                          : AppColors.cardBorder),
-                                  width: 1.2,
-                                ),
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    isUploaded
-                                        ? Icons.check_circle_rounded
-                                        : Icons.cloud_upload_rounded,
-                                    size: 24,
-                                    color: isUploaded
-                                        ? AppColors.success
-                                        : (isDark
-                                            ? const Color(0xFF60A5FA)
-                                            : AppColors.navyStart),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    isUploaded ? "Uploaded" : "Click to upload",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: isUploaded
-                                          ? AppColors.success
-                                          : (isDark
-                                              ? const Color(0xFF94A3B8)
-                                              : AppColors.neutralMuted),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            title,
-                            style: GoogleFonts.poppins(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          if (isUploaded && fileName.isNotEmpty)
-                            Text(
-                              fileName,
-                              style: GoogleFonts.poppins(
-                                fontSize: 10,
-                                color: const Color(0xFF22C55E),
-                                fontStyle: FontStyle.italic,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                            ),
-                        ],
-                      ),
-                    );
-                  }),
-
-                  // 2. Extra Documents matching Image 1
-                  ..._extraDocuments.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final doc = entry.value;
-                    final isUploaded = doc["isUploaded"] as bool;
-                    final ctrl = doc["controller"] as TextEditingController;
-
-                    return SizedBox(
-                      width: itemWidth,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          InkWell(
-                            onTap: () => _pickDocumentImage(doc),
+                            onTap: isUploaded && filePath.isNotEmpty
+                                ? () => showCarImagePreviewDialog(
+                                    context, [filePath])
+                                : () => _pickDocumentImage(doc),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               width: double.infinity,
@@ -1091,38 +1021,181 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                               ),
                               child: Stack(
                                 children: [
-                                  Center(
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          isUploaded
-                                              ? Icons.check_circle_rounded
-                                              : Icons.cloud_upload_outlined,
-                                          size: 26,
-                                          color: isUploaded
-                                              ? AppColors.success
-                                              : (isDark
-                                                  ? const Color(0xFF60A5FA)
-                                                  : AppColors.navyStart),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          isUploaded ? "UPLOADED" : "UPLOAD",
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.bold,
+                                  if (isUploaded && filePath.isNotEmpty)
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(9),
+                                      child: Image.file(
+                                        File(filePath),
+                                        width: double.infinity,
+                                        height: 78,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    )
+                                  else
+                                    Center(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            isUploaded
+                                                ? Icons.check_circle_rounded
+                                                : Icons.cloud_upload_rounded,
+                                            size: 24,
                                             color: isUploaded
                                                 ? AppColors.success
                                                 : (isDark
-                                                    ? const Color(0xFF94A3B8)
-                                                    : AppColors.neutralMuted),
-                                            letterSpacing: 0.5,
+                                                    ? const Color(0xFF60A5FA)
+                                                    : AppColors.navyStart),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            isUploaded
+                                                ? "Uploaded"
+                                                : "Click to upload",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                              color: isUploaded
+                                                  ? AppColors.success
+                                                  : (isDark
+                                                      ? const Color(0xFF94A3B8)
+                                                      : AppColors.neutralMuted),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (isUploaded)
+                                    Positioned(
+                                      top: 5,
+                                      right: 5,
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            doc["isUploaded"] = false;
+                                            doc["fileName"] = "";
+                                            doc["filePath"] = "";
+                                          });
+                                        },
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: Container(
+                                          width: 20,
+                                          height: 20,
+                                          decoration: const BoxDecoration(
+                                            color: AppColors.paletteRed,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.close,
+                                            size: 13,
+                                            color: Colors.white,
                                           ),
                                         ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            title,
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+
+                  // 2. Extra Documents matching Image 1
+                  ..._extraDocuments.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final doc = entry.value;
+                    final isUploaded = doc["isUploaded"] as bool;
+                    final filePath = (doc["filePath"] ?? "") as String;
+                    final ctrl = doc["controller"] as TextEditingController;
+
+                    return SizedBox(
+                      width: itemWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          InkWell(
+                            onTap: isUploaded && filePath.isNotEmpty
+                                ? () => showCarImagePreviewDialog(
+                                    context, [filePath])
+                                : () => _pickDocumentImage(doc),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              width: double.infinity,
+                              height: 78,
+                              decoration: BoxDecoration(
+                                color: isUploaded
+                                    ? AppColors.success.withValues(alpha: 0.1)
+                                    : (isDark
+                                        ? const Color(0xFF0B1120)
+                                        : AppColors.formFieldBg),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: isUploaded
+                                      ? AppColors.success
+                                      : (isDark
+                                          ? const Color(0xFF334155)
+                                          : AppColors.cardBorder),
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Stack(
+                                children: [
+                                  if (isUploaded && filePath.isNotEmpty)
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(9),
+                                      child: Image.file(
+                                        File(filePath),
+                                        width: double.infinity,
+                                        height: 78,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    )
+                                  else
+                                    Center(
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            isUploaded
+                                                ? Icons.check_circle_rounded
+                                                : Icons.cloud_upload_outlined,
+                                            size: 26,
+                                            color: isUploaded
+                                                ? AppColors.success
+                                                : (isDark
+                                                    ? const Color(0xFF60A5FA)
+                                                    : AppColors.navyStart),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            isUploaded ? "UPLOADED" : "UPLOAD",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: isUploaded
+                                                  ? AppColors.success
+                                                  : (isDark
+                                                      ? const Color(0xFF94A3B8)
+                                                      : AppColors.neutralMuted),
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   Positioned(
                                     top: 5,
                                     right: 5,
@@ -1453,6 +1526,287 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSearchableDropdownField({
+    required String label,
+    bool isRequired = false,
+    required String value,
+    required VoidCallback onTap,
+    required bool isDark,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RichText(
+          text: TextSpan(
+            children: [
+              TextSpan(
+                text: label,
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFFE2E8F0)
+                      : AppColors.formLabel,
+                ),
+              ),
+              if (isRequired)
+                const TextSpan(
+                  text: " *",
+                  style: TextStyle(
+                    color: AppColors.paletteRed,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 5),
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0B1120) : AppColors.formFieldBg,
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF334155)
+                    : AppColors.formFieldBorder,
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    value,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.arrow_drop_down,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openSearchableStateSheet(
+    List<String> options, {
+    required bool isDark,
+  }) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _SearchableStateSheet(
+        options: options,
+        selectedOption: _selectedState,
+        isDark: isDark,
+      ),
+    );
+    if (!mounted || selected == null) return;
+    final leadsVm = context.read<LeadsViewModel>();
+    setState(() {
+      _selectedState = selected;
+      _selectedCity = "Select an option";
+    });
+    final match = leadsVm.ajaxStates.firstWhere(
+      (s) => (s['name'] ?? '').toLowerCase() == selected.toLowerCase(),
+      orElse: () => const {},
+    );
+    final stateId = match['id'] ?? '';
+    if (stateId.isNotEmpty) {
+      leadsVm.fetchLeadAjaxCities(stateId);
+    } else {
+      leadsVm.clearAjaxCities();
+    }
+  }
+}
+
+class _SearchableStateSheet extends StatefulWidget {
+  final List<String> options;
+  final String selectedOption;
+  final bool isDark;
+
+  const _SearchableStateSheet({
+    required this.options,
+    required this.selectedOption,
+    required this.isDark,
+  });
+
+  @override
+  State<_SearchableStateSheet> createState() => _SearchableStateSheetState();
+}
+
+class _SearchableStateSheetState extends State<_SearchableStateSheet> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? widget.options
+        : widget.options
+            .where((o) => o.toLowerCase().contains(_query.toLowerCase()))
+            .toList();
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final topPadding = MediaQuery.viewPaddingOf(context).top;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final fixedHeight = (screenHeight * 0.58).clamp(
+        320.0, (screenHeight - topPadding - 96).clamp(320.0, screenHeight));
+
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: fixedHeight,
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: widget.isDark
+                    ? const Color(0xFF475569)
+                    : const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (val) => setState(() => _query = val.trim()),
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+                decoration: InputDecoration(
+                  hintText: "Search state...",
+                  hintStyle: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: const Color(0xFF94A3B8),
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: Color(0xFF64748B),
+                  ),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _query = '');
+                          },
+                        )
+                      : null,
+                  isDense: true,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: widget.isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: widget.isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Text(
+                          "No state found",
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: widget.isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFF1F5F9),
+                        ),
+                        itemBuilder: (_, i) {
+                          final item = filtered[i];
+                          final isSelected = item == widget.selectedOption;
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              item,
+                              style: GoogleFonts.poppins(
+                                fontSize: 13.5,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: isSelected
+                                    ? const Color(0xFF2563EB)
+                                    : (widget.isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A)),
+                              ),
+                            ),
+                            trailing: isSelected
+                                ? const Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 18,
+                                    color: Color(0xFF2563EB),
+                                  )
+                                : null,
+                            onTap: () {
+                              FocusScope.of(context).unfocus();
+                              Navigator.pop(context, item);
+                            },
+                          );
+                        },
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
