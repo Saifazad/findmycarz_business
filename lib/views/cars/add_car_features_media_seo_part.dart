@@ -1304,14 +1304,16 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                                       width: 70,
                                       height: 70,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => fallbackIcon,
+                                      errorBuilder: (_, __, ___) =>
+                                          fallbackIcon,
                                     )
                                   : Image.file(
                                       File(path),
                                       width: 70,
                                       height: 70,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => fallbackIcon,
+                                      errorBuilder: (_, __, ___) =>
+                                          fallbackIcon,
                                     ),
                         ),
                       ),
@@ -1651,25 +1653,89 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
         child: DropdownButton<String>(
           value: items.contains(value) ? value : items.first,
           isExpanded: true,
+          borderRadius: BorderRadius.circular(12),
+          elevation: 6,
+          dropdownColor: Colors.white,
           icon: const Icon(Icons.keyboard_arrow_down_rounded,
               color: Color(0xFF64748B)),
           style: GoogleFonts.poppins(
             fontSize: 12.5,
             color: const Color(0xFF0F172A),
           ),
+          selectedItemBuilder: (context) {
+            return items.map((item) {
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  item,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12.5,
+                    color: item.startsWith("Select")
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF0F172A),
+                  ),
+                ),
+              );
+            }).toList();
+          },
           onChanged: onChanged,
           items: items.map((item) {
+            final currentValue = items.contains(value) ? value : items.first;
+            final isSelected = item == currentValue;
+            final lower = item.toLowerCase();
+            final IconData iconData;
+            if (item.startsWith("Select")) {
+              iconData = Icons.list_alt_rounded;
+            } else if (lower.contains("yes") ||
+                lower.contains("enable") ||
+                lower.contains("active")) {
+              iconData = Icons.check_circle_outline_rounded;
+            } else if (lower.contains("no") ||
+                lower.contains("disable") ||
+                lower.contains("inactive")) {
+              iconData = Icons.cancel_outlined;
+            } else {
+              iconData = Icons.label_outline_rounded;
+            }
+
             return DropdownMenuItem<String>(
               value: item,
-              child: Text(
-                item,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
-                  fontSize: 12.5,
-                  color: item.startsWith("Select")
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
-                ),
+              child: Row(
+                children: [
+                  Icon(
+                    iconData,
+                    size: 17,
+                    color: isSelected
+                        ? AppColors.primary
+                        : (item.startsWith("Select")
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      item,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w400,
+                        color: isSelected
+                            ? AppColors.primary
+                            : (item.startsWith("Select")
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF0F172A)),
+                      ),
+                    ),
+                  ),
+                  if (isSelected)
+                    const Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                ],
               ),
             );
           }).toList(),

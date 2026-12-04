@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../core/constants/api_config.dart';
 import '../core/network/dio_client.dart';
@@ -601,6 +602,45 @@ class InventoryViewModel extends ChangeNotifier {
   void deleteVehicle(String id) {
     _vehicles.removeWhere((v) => v.id == id);
     notifyListeners();
+  }
+
+  /// Update an existing vehicle via POST /fmc@1357admin/cars/{id}
+  Future<bool> updateVehicle({
+    required String carId,
+    required Map<String, dynamic> fields,
+    List<String> imagePaths = const [],
+  }) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return false;
+
+    final formMap = <String, dynamic>{};
+    fields.forEach((key, value) {
+      if (value != null && value.toString().trim().isNotEmpty) {
+        formMap[key] = value.toString().trim();
+      }
+    });
+
+    if (imagePaths.isNotEmpty) {
+      final files = <MultipartFile>[];
+      for (final path in imagePaths) {
+        final cleanPath = path.trim();
+        if (cleanPath.isEmpty || cleanPath.startsWith('http')) continue;
+        final fileName = cleanPath.split(RegExp(r'[/\\]')).last;
+        files.add(await MultipartFile.fromFile(cleanPath, filename: fileName));
+      }
+      if (files.isNotEmpty) {
+        formMap['images[]'] = files;
+      }
+    }
+
+    final response = await _dioClient.post(
+      '${ApiConfig.siteUrl}/fmc@1357admin/cars/$cleanId',
+      data: FormData.fromMap(formMap),
+    );
+
+    return response.statusCode == 200 ||
+        response.statusCode == 201 ||
+        response.statusCode == 302;
   }
 
   /// Delete an owner-listed car from the local list

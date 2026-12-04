@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/api_config.dart';
+import '../../core/theme/app_colors.dart';
 import '../../viewmodels/inventory_viewmodel.dart';
 import '../widgets/app_date_picker_theme.dart';
 import '../widgets/custom_back_button.dart';
@@ -48,6 +49,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
   // Publishing State (Image 1 & 2)
   bool _publishingExpanded = true;
+  bool _isSubmitting = false;
   String _publishingStatus = "Published";
   String _location = "";
   String _homepageVisibility = "Show";
@@ -1269,8 +1271,10 @@ class _AddCarScreenState extends State<AddCarScreen> {
       }
     }
 
-    final rawGallery =
-        data['images'] ?? data['gallery'] ?? data['galleries'] ?? data['photos'];
+    final rawGallery = data['images'] ??
+        data['gallery'] ??
+        data['galleries'] ??
+        data['photos'];
     if (rawGallery is List) {
       for (final item in rawGallery) {
         if (item is String) {
@@ -1439,59 +1443,23 @@ class _AddCarScreenState extends State<AddCarScreen> {
     super.dispose();
   }
 
-  // RC Auto-Fill Simulation
   void _fetchRcDetails() {
     final rc = _rcNumberCtrl.text.trim();
     if (rc.isEmpty) {
-      _rcNumberCtrl.text = "DL01CA1234";
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please enter a registration number first."),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
     }
-
-    setState(() {
-      _carNameCtrl.text = "Maruti Suzuki Swift VXI";
-      _ownerNameCtrl.text = "Ramesh Kumar Gupta";
-      _rtoCode = "DL-01 (Delhi North)";
-      _seatingCapacity = "5 Seater";
-      _engineCcCtrl.text = "1197";
-      _grossWeightCtrl.text = "1335";
-      _unladenWeightCtrl.text = "875";
-      _cylindersCtrl.text = "4";
-      _rcStatus = "Active";
-      _registrationDateCtrl.text = "15-08-2022";
-      _fitnessValidUptoCtrl.text = "14-08-2037";
-      _insuranceExpiryCtrl.text = "10-09-2026";
-      _insuranceCompanyCtrl.text = "HDFC ERGO General Insurance";
-      _policyNumberCtrl.text = "POL-23094821";
-      _engineNumberCtrl.text = "K12M9823411";
-      _chassisNumberCtrl.text = "MA3EJEB1S00918234";
-      _financerCtrl.text = "HDFC Bank Ltd.";
-      _puccValidUptoCtrl.text = "22-12-2026";
-      _ownership = "1st Owner";
-      _makeYearCtrl.text = "2022";
-      _fuelType = "Petrol";
-      _transmission = "Manual";
-      _mileageCtrl.text = "22.5";
-      _kmDrivenCtrl.text = "38,500";
-      _askingPriceCtrl.text = "6,45,000";
-      _discountCtrl.text = "5";
-      _descriptionCtrl.text =
-          "Single owner, certified vehicle with zero accidental record. Complete service history at authorized service center. Mint condition.";
-      _selectedManufacturer = "Maruti Suzuki";
-      _selectedModel = "Swift";
-      _selectedBodyType = "Hatchback";
-      _selectedExteriorColor = "White";
-      _selectedFeatures = [
-        "Airbags (Driver & Passenger)",
-        "Anti-Lock Braking System (ABS) with EBD",
-        "Power Windows (Front & Rear)",
-        "Steering Mounted Audio Controls",
-      ];
-    });
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content:
-            Text("RC Details fetched and fields auto-filled successfully!"),
-        backgroundColor: Color(0xFF008844),
+        content: Text("RC verification API is not integrated yet."),
+        backgroundColor: Color(0xFF0EA5E9),
         duration: Duration(seconds: 2),
       ),
     );
@@ -1608,7 +1576,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
     }
   }
 
-  void _submitForm() {
+  Future<void> _submitForm() async {
+    if (_isSubmitting) return;
     if (_carNameCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1619,18 +1588,104 @@ class _AddCarScreenState extends State<AddCarScreen> {
       return;
     }
 
+    if (_isEditMode) {
+      final rawApiId = (widget.carApiId ?? '').trim();
+      final targetId = rawApiId.isNotEmpty
+          ? rawApiId
+          : widget.carUid.replaceAll(RegExp(r'[^0-9]'), '');
+      if (targetId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Vehicle ID missing for update."),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      setState(() => _isSubmitting = true);
+      try {
+        final fields = <String, dynamic>{
+          'car_name': _carNameCtrl.text.trim(),
+          'title': _carNameCtrl.text.trim(),
+          if (_selectedManufacturer != "Select") 'brand': _selectedManufacturer,
+          if (_selectedModel != "Select" && _selectedModel != "Select Model")
+            'model': _selectedModel,
+          'rc_number': _rcNumberCtrl.text.trim(),
+          'owner_name': _ownerNameCtrl.text.trim(),
+          'make_year': _makeYearCtrl.text.trim(),
+          'asking_price': _askingPriceCtrl.text.trim(),
+          'discount': _discountCtrl.text.trim(),
+          'mileage': _mileageCtrl.text.trim(),
+          'km_driven': _kmDrivenCtrl.text.trim(),
+          'description': _descriptionCtrl.text.trim(),
+          'engine_cc': _engineCcCtrl.text.trim(),
+          'gross_weight': _grossWeightCtrl.text.trim(),
+          'unladen_weight': _unladenWtCtrlOrEmpty(),
+          'cylinders': _cylindersCtrl.text.trim(),
+          'insurance_company': _insuranceCompanyCtrl.text.trim(),
+          'policy_number': _policyNumberCtrl.text.trim(),
+          'engine_number': _engineNumberCtrl.text.trim(),
+          'chassis_number': _chassisNumberCtrl.text.trim(),
+          'financer': _financerCtrl.text.trim(),
+          'fitness_valid_upto': _fitnessValidUptoCtrl.text.trim(),
+          'registration_date': _registrationDateCtrl.text.trim(),
+          'insurance_expiry': _insuranceExpiryCtrl.text.trim(),
+          'pucc_valid_upto': _puccValidUptoCtrl.text.trim(),
+          'meta_title': _metaTitleCtrl.text.trim(),
+          'slug': _permanentUrlSlugCtrl.text.trim(),
+          'meta_keywords': _metaKeywordsCtrl.text.trim(),
+          'meta_description': _metaDescriptionCtrl.text.trim(),
+          'status': _publishingStatus.toLowerCase(),
+          'homepage_visibility': _homepageVisibility.toLowerCase(),
+          if (_carLocationId.isNotEmpty) 'location_id': _carLocationId,
+        };
+
+        final ok = await context.read<InventoryViewModel>().updateVehicle(
+              carId: targetId,
+              fields: fields,
+            );
+        if (!mounted) return;
+        if (ok) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Vehicle ${widget.carUid} updated successfully!"),
+              backgroundColor: const Color(0xFF008844),
+            ),
+          );
+          Navigator.pop(context, true);
+        } else {
+          setState(() => _isSubmitting = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Failed to update vehicle."),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return;
+    }
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          _isEditMode
-              ? "Vehicle ${widget.carUid} updated successfully!"
-              : "Vehicle ${widget.carUid} added successfully!",
-        ),
+        content: Text("Vehicle ${widget.carUid} added successfully!"),
         backgroundColor: const Color(0xFF008844),
       ),
     );
     Navigator.pop(context);
   }
+
+  String _unladenWtCtrlOrEmpty() => _unladenWeightCtrl.text.trim();
 
   @override
   Widget build(BuildContext context) {
@@ -1985,7 +2040,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
             Expanded(
               flex: 2,
               child: ElevatedButton.icon(
-                onPressed: _currentStep < 6 ? _nextStep : _submitForm,
+                onPressed: _isSubmitting
+                    ? null
+                    : (_currentStep < 6 ? _nextStep : _submitForm),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF003366),
                   foregroundColor: Colors.white,
@@ -3029,7 +3086,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     ElevatedButton(
-                      onPressed: _submitForm,
+                      onPressed: _isSubmitting ? null : _submitForm,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF0EA5E9),
                         foregroundColor: Colors.white,
@@ -3218,6 +3275,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
         child: DropdownButton<String>(
           value: items.contains(value) ? value : items.first,
           isExpanded: true,
+          borderRadius: BorderRadius.circular(12),
+          elevation: 6,
+          dropdownColor: Colors.white,
           icon: const Padding(
             padding: EdgeInsets.only(right: 10),
             child:
@@ -3229,16 +3289,74 @@ class _AddCarScreenState extends State<AddCarScreen> {
             fontWeight: FontWeight.normal,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12),
+          selectedItemBuilder: (context) {
+            return items.map((opt) {
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  opt,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: const Color(0xFF1E293B),
+                  ),
+                ),
+              );
+            }).toList();
+          },
           items: items.map((opt) {
+            final currentValue = items.contains(value) ? value : items.first;
+            final isSelected = opt == currentValue;
+            final lower = opt.toLowerCase();
+            final IconData iconData;
+            if (lower.contains("publish") ||
+                lower.contains("active") ||
+                lower.contains("live") ||
+                lower.contains("public")) {
+              iconData = Icons.check_circle_outline_rounded;
+            } else if (lower.contains("draft") ||
+                lower.contains("inactive") ||
+                lower.contains("private")) {
+              iconData = Icons.pause_circle_outline_rounded;
+            } else if (lower.contains("sold")) {
+              iconData = Icons.sell_outlined;
+            } else {
+              iconData = Icons.tune_rounded;
+            }
+
             return DropdownMenuItem<String>(
               value: opt,
-              child: Text(
-                opt,
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: const Color(0xFF1E293B),
-                ),
-                overflow: TextOverflow.ellipsis,
+              child: Row(
+                children: [
+                  Icon(
+                    iconData,
+                    size: 17,
+                    color: isSelected
+                        ? AppColors.primary
+                        : const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      opt,
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w400,
+                        color: isSelected
+                            ? AppColors.primary
+                            : const Color(0xFF1E293B),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (isSelected)
+                    const Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                ],
               ),
             );
           }).toList(),

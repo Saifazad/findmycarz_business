@@ -2299,15 +2299,64 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       child: DropdownButton<String>(
                         value: targetMfg,
                         isExpanded: true,
+                        borderRadius: BorderRadius.circular(12),
+                        elevation: 6,
+                        dropdownColor: Colors.white,
+                        icon: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: Color(0xFF64748B),
+                        ),
+                        selectedItemBuilder: (context) {
+                          return _manufacturers.map((m) {
+                            return Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                m,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  color: const Color(0xFF0F172A),
+                                ),
+                              ),
+                            );
+                          }).toList();
+                        },
                         items: _manufacturers.map((m) {
+                          final isSelected = m == targetMfg;
                           return DropdownMenuItem(
                             value: m,
-                            child: Text(
-                              m,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: const Color(0xFF0F172A),
-                              ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.directions_car_outlined,
+                                  size: 17,
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : const Color(0xFF64748B),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    m,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      color: isSelected
+                                          ? AppColors.primary
+                                          : const Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                ),
+                                if (isSelected)
+                                  const Icon(
+                                    Icons.check_rounded,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  ),
+                              ],
                             ),
                           );
                         }).toList(),
@@ -2400,5 +2449,4 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
       },
     );
   }
-
 }

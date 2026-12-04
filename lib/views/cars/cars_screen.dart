@@ -191,20 +191,79 @@ class _CarsScreenState extends State<CarsScreen> {
                                     child: DropdownButton<String>(
                                       value: condition,
                                       isExpanded: true,
+                                      borderRadius: BorderRadius.circular(12),
+                                      elevation: 6,
                                       dropdownColor: _isDarkMode
                                           ? const Color(0xFF1E293B)
                                           : Colors.white,
+                                      icon: const Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        color: Color(0xFF64748B),
+                                        size: 20,
+                                      ),
+                                      selectedItemBuilder: (context) {
+                                        return ["Used", "New"].map((c) {
+                                          return Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: Text(
+                                              c,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 13,
+                                                color: _isDarkMode
+                                                    ? Colors.white
+                                                    : Colors.black87,
+                                              ),
+                                            ),
+                                          );
+                                        }).toList();
+                                      },
                                       items: ["Used", "New"].map((c) {
+                                        final isSelected = c == condition;
                                         return DropdownMenuItem(
                                           value: c,
-                                          child: Text(
-                                            c,
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 13,
-                                              color: _isDarkMode
-                                                  ? Colors.white
-                                                  : Colors.black87,
-                                            ),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                c == "New"
+                                                    ? Icons
+                                                        .directions_car_filled_outlined
+                                                    : Icons
+                                                        .directions_car_outlined,
+                                                size: 17,
+                                                color: isSelected
+                                                    ? AppColors.primary
+                                                    : (_isDarkMode
+                                                        ? Colors.white60
+                                                        : const Color(
+                                                            0xFF64748B)),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  c,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: GoogleFonts.poppins(
+                                                    fontSize: 13,
+                                                    fontWeight: isSelected
+                                                        ? FontWeight.w600
+                                                        : FontWeight.w400,
+                                                    color: isSelected
+                                                        ? AppColors.primary
+                                                        : (_isDarkMode
+                                                            ? Colors.white
+                                                            : Colors.black87),
+                                                  ),
+                                                ),
+                                              ),
+                                              if (isSelected)
+                                                const Icon(
+                                                  Icons.check_rounded,
+                                                  size: 16,
+                                                  color: AppColors.primary,
+                                                ),
+                                            ],
                                           ),
                                         );
                                       }).toList(),
@@ -1346,8 +1405,8 @@ class _CarsScreenState extends State<CarsScreen> {
     );
   }
 
-  void _editVehicle(InventoryVehicle v) {
-    Navigator.push(
+  Future<void> _editVehicle(InventoryVehicle v) async {
+    final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => AddCarScreen(
@@ -1357,6 +1416,9 @@ class _CarsScreenState extends State<CarsScreen> {
         ),
       ),
     );
+    if (result == true && mounted) {
+      _pagingController.refresh();
+    }
   }
 
   void _deleteVehicle(InventoryVehicle v) {
@@ -1684,12 +1746,15 @@ class _CarsScreenState extends State<CarsScreen> {
                         }
                         return Column(
                           children: logs.map((log) {
-                            final action = _pickAuditField(log, const [
-                              'action',
-                              'event',
-                              'title',
-                              'type',
-                            ], fallback: 'Update');
+                            final action = _pickAuditField(
+                                log,
+                                const [
+                                  'action',
+                                  'event',
+                                  'title',
+                                  'type',
+                                ],
+                                fallback: 'Update');
                             final actor = _pickAuditActor(log);
                             final ip = _pickAuditField(log, const [
                               'ip_address',
@@ -1697,7 +1762,8 @@ class _CarsScreenState extends State<CarsScreen> {
                               'client_ip',
                               'user_ip',
                             ]);
-                            final date = _formatAuditDate(_pickAuditField(log, const [
+                            final date =
+                                _formatAuditDate(_pickAuditField(log, const [
                               'created_at',
                               'logged_at',
                               'performed_at',
@@ -1942,12 +2008,10 @@ class _CarsScreenState extends State<CarsScreen> {
     for (final nestedKey in const ['user', 'admin', 'causer']) {
       final nested = log[nestedKey];
       if (nested is Map) {
-        final name = (nested['name'] ??
-                nested['full_name'] ??
-                nested['username'] ??
-                '')
-            .toString()
-            .trim();
+        final name =
+            (nested['name'] ?? nested['full_name'] ?? nested['username'] ?? '')
+                .toString()
+                .trim();
         if (name.isNotEmpty && name.toLowerCase() != 'null') return name;
       }
     }
