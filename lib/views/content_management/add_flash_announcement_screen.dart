@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../viewmodels/cms_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
@@ -28,6 +29,7 @@ class _AddFlashAnnouncementScreenState
   String _contentType = "Plain Text (No link)";
   String _status = "Active (Show on Website)";
   bool _openInNewTab = true;
+  bool _isSaving = false;
 
   final List<String> _contentTypes = [
     "Plain Text (No link)",
@@ -74,7 +76,8 @@ class _AddFlashAnnouncementScreenState
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (_isSaving) return;
     final title = _titleController.text.trim();
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -90,30 +93,67 @@ class _AddFlashAnnouncementScreenState
     final isActive = _status.startsWith("Active");
     final linkTarget = _openInNewTab ? "New Tab" : "Same Tab";
 
-    String itemType = "Link";
+    String apiType = "text";
     if (_contentType.contains("PDF")) {
-      itemType = "PDF";
+      apiType = "pdf";
     } else if (_contentType.contains("Image")) {
-      itemType = "Image";
-    } else if (_contentType.contains("Text Only") ||
-        _contentType.contains("Plain")) {
-      itemType = "Text Only";
+      apiType = "image";
+    } else if (_contentType.contains("Link")) {
+      apiType = "link";
     }
 
-    final newItem = FlashNewsItem(
-      id: widget.existingItem?.id ??
-          "FLASH-${DateTime.now().millisecondsSinceEpoch}",
-      text: title,
-      order: order,
-      type: itemType,
-      isActive: isActive,
-      linkTarget: linkTarget,
-      url: _urlController.text.trim().isEmpty
-          ? null
-          : _urlController.text.trim(),
-    );
+    final url = _urlController.text.trim().isEmpty
+        ? null
+        : _urlController.text.trim();
+    final isEdit = widget.existingItem != null;
 
-    Navigator.pop(context, newItem);
+    setState(() => _isSaving = true);
+    try {
+      final vm = context.read<CmsViewModel>();
+      final ok = isEdit
+          ? await vm.updateFlashNews(
+              id: widget.existingItem!.id,
+              text: title,
+              type: apiType,
+              order: order,
+              isActive: isActive,
+              linkTarget: linkTarget,
+              url: url,
+            )
+          : await vm.createFlashNews(
+              text: title,
+              type: apiType,
+              order: order,
+              isActive: isActive,
+              linkTarget: linkTarget,
+              url: url,
+            );
+      if (!mounted) return;
+      if (ok) {
+        Navigator.pop(context, true);
+      } else {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isEdit
+                  ? "Failed to update flash announcement."
+                  : "Failed to save flash announcement.",
+            ),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
   }
 
   @override
@@ -225,19 +265,79 @@ class _AddFlashAnnouncementScreenState
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     initialValue: _contentType,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(12),
+                    elevation: 6,
                     dropdownColor:
                         _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+                    selectedItemBuilder: (context) {
+                      return _contentTypes.map((type) {
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            type,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              color: _isDarkMode
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                          ),
+                        );
+                      }).toList();
+                    },
                     items: _contentTypes.map((type) {
+                      final isSelected = type == _contentType;
+                      final IconData iconData;
+                      if (type.contains("Link")) {
+                        iconData = Icons.link_rounded;
+                      } else if (type.contains("PDF")) {
+                        iconData = Icons.picture_as_pdf_outlined;
+                      } else if (type.contains("Image")) {
+                        iconData = Icons.image_outlined;
+                      } else {
+                        iconData = Icons.text_fields_rounded;
+                      }
+
                       return DropdownMenuItem(
                         value: type,
-                        child: Text(
-                          type,
-                          style: GoogleFonts.poppins(
-                            fontSize: 12.5,
-                            color: _isDarkMode
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
-                          ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              iconData,
+                              size: 18,
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : (_isDarkMode
+                                      ? Colors.white60
+                                      : const Color(0xFF64748B)),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                type,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12.5,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : (_isDarkMode
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A)),
+                                ),
+                              ),
+                            ),
+                            if (isSelected)
+                              const Icon(
+                                Icons.check_rounded,
+                                size: 16,
+                                color: AppColors.primary,
+                              ),
+                          ],
                         ),
                       );
                     }).toList(),
@@ -351,19 +451,73 @@ class _AddFlashAnnouncementScreenState
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     initialValue: _status,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(12),
+                    elevation: 6,
                     dropdownColor:
                         _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+                    selectedItemBuilder: (context) {
+                      return _statuses.map((s) {
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            s,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              color: _isDarkMode
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                          ),
+                        );
+                      }).toList();
+                    },
                     items: _statuses.map((s) {
+                      final isSelected = s == _status;
+                      final isActiveOption = s.startsWith("Active");
                       return DropdownMenuItem(
                         value: s,
-                        child: Text(
-                          s,
-                          style: GoogleFonts.poppins(
-                            fontSize: 12.5,
-                            color: _isDarkMode
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
-                          ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isActiveOption
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.pause_circle_outline_rounded,
+                              size: 18,
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : (isActiveOption
+                                      ? const Color(0xFF16A34A)
+                                      : (_isDarkMode
+                                          ? Colors.white60
+                                          : const Color(0xFF64748B))),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                s,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12.5,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : (_isDarkMode
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A)),
+                                ),
+                              ),
+                            ),
+                            if (isSelected)
+                              const Icon(
+                                Icons.check_rounded,
+                                size: 16,
+                                color: AppColors.primary,
+                              ),
+                          ],
                         ),
                       );
                     }).toList(),
@@ -441,7 +595,7 @@ class _AddFlashAnnouncementScreenState
                       const SizedBox(width: 10),
                       Expanded(
                         child: ElevatedButton(
-                          onPressed: _save,
+                          onPressed: _isSaving ? null : _save,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,

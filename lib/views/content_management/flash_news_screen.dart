@@ -33,15 +33,22 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
   }
 
   Future<void> _navigateToAdd() async {
-    final newItem = await Navigator.push<FlashNewsItem>(
+    final result = await Navigator.push<dynamic>(
       context,
       MaterialPageRoute(
         builder: (_) => const AddFlashAnnouncementScreen(),
       ),
     );
 
-    if (newItem != null && mounted) {
-      context.read<CmsViewModel>().addFlashNewsLocal(newItem);
+    if (result == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Flash announcement saved successfully!"),
+          backgroundColor: Color(0xFF0F766E),
+        ),
+      );
+    } else if (result is FlashNewsItem && mounted) {
+      context.read<CmsViewModel>().addFlashNewsLocal(result);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Flash announcement saved successfully!"),
@@ -52,21 +59,28 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
   }
 
   Future<void> _navigateToEdit(FlashNewsItem item) async {
-    final updatedItem = await Navigator.push<FlashNewsItem>(
+    final result = await Navigator.push<dynamic>(
       context,
       MaterialPageRoute(
         builder: (_) => AddFlashAnnouncementScreen(existingItem: item),
       ),
     );
 
-    if (updatedItem != null) {
+    if (result == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Flash announcement updated successfully!"),
+          backgroundColor: Color(0xFF1E6FD9),
+        ),
+      );
+    } else if (result is FlashNewsItem) {
       setState(() {
-        item.text = updatedItem.text;
-        item.order = updatedItem.order;
-        item.type = updatedItem.type;
-        item.linkTarget = updatedItem.linkTarget;
-        item.isActive = updatedItem.isActive;
-        item.url = updatedItem.url;
+        item.text = result.text;
+        item.order = result.order;
+        item.type = result.type;
+        item.linkTarget = result.linkTarget;
+        item.isActive = result.isActive;
+        item.url = result.url;
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -157,17 +171,27 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                       ),
                       const SizedBox(width: 10),
                       ElevatedButton(
-                        onPressed: () {
-                          context
-                              .read<CmsViewModel>()
-                              .removeFlashNewsLocal(item.id);
+                        onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final vm = context.read<CmsViewModel>();
                           Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text("Flash item deleted successfully!"),
-                              backgroundColor: Color(0xFFDC2626),
-                            ),
-                          );
+                          try {
+                            await vm.deleteFlashNews(item.id);
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                content: Text("Flash item deleted successfully!"),
+                                backgroundColor: Color(0xFFDC2626),
+                              ),
+                            );
+                          } catch (e) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                    e.toString().replaceFirst('Exception: ', '')),
+                                backgroundColor: const Color(0xFFDC2626),
+                              ),
+                            );
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFEF4444),
