@@ -33,6 +33,9 @@ class _GalleryMediaItem {
 
 class _EditBlogScreenState extends State<EditBlogScreen> {
   final ScrollController _scrollController = ScrollController();
+  final _step1FormKey = GlobalKey<FormState>();
+  bool _step1Submitted = false;
+  bool _step2Submitted = false;
   int _currentStep = 0;
 
   late TextEditingController _titleCtrl;
@@ -162,12 +165,13 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
 
   void _nextStep() {
     if (_currentStep == 0) {
-      if (_titleCtrl.text.trim().isEmpty) {
-        _showError("Title is required");
+      setState(() => _step1Submitted = true);
+      if (!(_step1FormKey.currentState?.validate() ?? false)) {
         return;
       }
-      if (_writerCtrl.text.trim().isEmpty) {
-        _showError("Writer is required");
+    } else if (_currentStep == 1) {
+      setState(() => _step2Submitted = true);
+      if (_imagePathCtrl.text.trim().isEmpty) {
         return;
       }
     }
@@ -217,31 +221,43 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     final description = _descCtrl.text.trim();
     final imagePath = _imagePathCtrl.text.trim().isNotEmpty
         ? _imagePathCtrl.text.trim()
-        : (_mediaGallery.isNotEmpty ? _mediaGallery.first.path : null);
+        : null;
     final isActive = _publishingStatus == "Active";
 
-    if (widget.isAdd) {
-      setState(() => _isLoadingBlog = true);
-      try {
-        await context.read<CmsViewModel>().createBlog(
-              title: title,
-              author: author,
-              description: description,
-              isActive: isActive,
-              visibility: _visibility,
-              publishDate: _publishDateStr,
-              imagePath: imagePath,
-            );
-      } catch (e) {
-        if (mounted) {
-          setState(() => _isLoadingBlog = false);
-          _showError(e.toString().replaceFirst('Exception: ', ''));
-        }
-        return;
+    setState(() => _isLoadingBlog = true);
+    try {
+      final vm = context.read<CmsViewModel>();
+      if (widget.isAdd) {
+        await vm.createBlog(
+          title: title,
+          author: author,
+          description: description,
+          isActive: isActive,
+          visibility: _visibility,
+          publishDate: _publishDateStr,
+          imagePath: imagePath,
+        );
+      } else {
+        await vm.updateBlog(
+          id: widget.blog.id,
+          title: title,
+          author: author,
+          description: description,
+          isActive: isActive,
+          visibility: _visibility,
+          publishDate: _publishDateStr,
+          imagePath: imagePath,
+        );
       }
-      if (!mounted) return;
-      setState(() => _isLoadingBlog = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingBlog = false);
+        _showError(e.toString().replaceFirst('Exception: ', ''));
+      }
+      return;
     }
+    if (!mounted) return;
+    setState(() => _isLoadingBlog = false);
 
     widget.blog.title = title;
     widget.blog.author = author;
@@ -392,6 +408,21 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
 
                           return InkWell(
                             onTap: () {
+                              if (_currentStep == 0 && index > 0) {
+                                setState(() => _step1Submitted = true);
+                                if (!(_step1FormKey.currentState?.validate() ??
+                                    false)) {
+                                  return;
+                                }
+                              }
+                              if (index > 1 &&
+                                  _imagePathCtrl.text.trim().isEmpty) {
+                                setState(() {
+                                  _step2Submitted = true;
+                                  if (_currentStep == 0) _currentStep = 1;
+                                });
+                                return;
+                              }
                               setState(() => _currentStep = index);
                               _scrollToTop();
                             },
@@ -616,34 +647,49 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
 
   // ================= STEP 1: DETAILS =================
   Widget _buildDetailsStep(bool isDark) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader("Blog details"),
-        const SizedBox(height: 14),
-        _buildFormField(
-          label: "Title",
-          controller: _titleCtrl,
-          hint: "Enter blog title...",
-          isRequired: true,
-        ),
-        const SizedBox(height: 14),
-        _buildFormField(
-          label: "Writer",
-          controller: _writerCtrl,
-          hint: "Enter writer name...",
-          isRequired: true,
-        ),
-        const SizedBox(height: 14),
-        _buildFormField(
-          label: "Description",
-          controller: _descCtrl,
-          hint: "Write the blog here",
-          isRequired: true,
-          maxLines: 7,
-          minLines: 5,
-        ),
-      ],
+    return Form(
+      key: _step1FormKey,
+      autovalidateMode: _step1Submitted
+          ? AutovalidateMode.onUserInteraction
+          : AutovalidateMode.disabled,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader("Blog details"),
+          const SizedBox(height: 14),
+          _buildFormField(
+            label: "Title",
+            controller: _titleCtrl,
+            hint: "Enter blog title...",
+            isRequired: true,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? "Please enter blog title"
+                : null,
+          ),
+          const SizedBox(height: 14),
+          _buildFormField(
+            label: "Writer",
+            controller: _writerCtrl,
+            hint: "Enter writer name...",
+            isRequired: true,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? "Please enter writer name"
+                : null,
+          ),
+          const SizedBox(height: 14),
+          _buildFormField(
+            label: "Description",
+            controller: _descCtrl,
+            hint: "Write the blog here",
+            isRequired: true,
+            maxLines: 7,
+            minLines: 5,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? "Please enter blog description"
+                : null,
+          ),
+        ],
+      ),
     );
   }
 
@@ -744,16 +790,28 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: "Cover Image"
+          // Header: "Cover Image *"
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Text(
-              "Cover Image",
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-              ),
+            child: Row(
+              children: [
+                Text(
+                  "Cover Image",
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                Text(
+                  " *",
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFFEF4444),
+                  ),
+                ),
+              ],
             ),
           ),
           Divider(
@@ -801,34 +859,51 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                       ),
                     ],
                   )
-                : InkWell(
-                    onTap: _pickCoverImage,
-                    borderRadius: BorderRadius.circular(8),
-                    child: CustomPaint(
-                      painter: _DashedRectPainter(
-                        color: isDark
-                            ? const Color(0xFF475569)
-                            : const Color(0xFFCBD5E1),
-                        dash: 5,
-                        gap: 4,
-                        radius: 8,
-                      ),
-                      child: Container(
-                        width: double.infinity,
-                        height: 120,
-                        alignment: Alignment.center,
-                        child: Text(
-                          "Drag & drop or click to upload",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: isDark
-                                ? Colors.grey.shade400
-                                : const Color(0xFF64748B),
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InkWell(
+                        onTap: _pickCoverImage,
+                        borderRadius: BorderRadius.circular(8),
+                        child: CustomPaint(
+                          painter: _DashedRectPainter(
+                            color: _step2Submitted
+                                ? const Color(0xFFEF4444)
+                                : (isDark
+                                    ? const Color(0xFF475569)
+                                    : const Color(0xFFCBD5E1)),
+                            dash: 5,
+                            gap: 4,
+                            radius: 8,
+                          ),
+                          child: Container(
+                            width: double.infinity,
+                            height: 120,
+                            alignment: Alignment.center,
+                            child: Text(
+                              "Drag & drop or click to upload",
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: isDark
+                                    ? Colors.grey.shade400
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                      if (_step2Submitted) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          "Please upload cover image",
+                          style: GoogleFonts.poppins(
+                            fontSize: 11.5,
+                            color: const Color(0xFFEF4444),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
           ),
         ],
@@ -1865,8 +1940,11 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     int maxLines = 1,
     IconData? suffixIcon,
     ValueChanged<String>? onChanged,
+    String? Function(String?)? validator,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showErrorIcon =
+        _step1Submitted && isRequired && controller.text.trim().isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1897,7 +1975,11 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
           controller: controller,
           minLines: minLines,
           maxLines: maxLines,
-          onChanged: onChanged,
+          validator: validator,
+          onChanged: (val) {
+            if (_step1Submitted) setState(() {});
+            onChanged?.call(val);
+          },
           style: GoogleFonts.poppins(
             fontSize: 13,
             color: isDark ? Colors.white : Colors.black87,
@@ -1908,9 +1990,19 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
               fontSize: 12.5,
               color: isDark ? Colors.white38 : Colors.grey.shade400,
             ),
-            suffixIcon: suffixIcon != null
-                ? Icon(suffixIcon, size: 18, color: AppColors.inputIcon)
-                : null,
+            errorStyle: GoogleFonts.poppins(
+              fontSize: 11.5,
+              color: const Color(0xFFEF4444),
+            ),
+            suffixIcon: showErrorIcon
+                ? const Icon(
+                    Icons.error_outline,
+                    size: 18,
+                    color: Color(0xFFEF4444),
+                  )
+                : (suffixIcon != null
+                    ? Icon(suffixIcon, size: 18, color: AppColors.inputIcon)
+                    : null),
             filled: true,
             fillColor:
                 isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
@@ -1934,6 +2026,20 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(
                 color: AppColors.primary,
+                width: 1.5,
+              ),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(
+                color: Color(0xFFEF4444),
+                width: 1.2,
+              ),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(
+                color: Color(0xFFEF4444),
                 width: 1.5,
               ),
             ),

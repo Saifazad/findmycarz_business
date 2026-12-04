@@ -64,7 +64,7 @@ class _BlogsScreenState extends State<BlogsScreen> {
     final newBlog = BlogItem(
       id: "BLOG-${DateTime.now().millisecondsSinceEpoch}",
       title: "",
-      author: "Admin",
+      author: "",
       date: "01 Sep, 2026",
       isActive: true,
       description: "",

@@ -227,27 +227,38 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
         ? _photoPathCtrl.text.trim()
         : null;
 
-    if (widget.isAdd) {
-      setState(() => _isLoadingTestimonial = true);
-      try {
-        await context.read<CmsViewModel>().createTestimonial(
-              name: name,
-              designation: designation,
-              feedback: feedback,
-              rating: _rating,
-              isActive: _isActive,
-              photoPath: photoPath,
-            );
-      } catch (e) {
-        if (mounted) {
-          setState(() => _isLoadingTestimonial = false);
-          _showError(e.toString().replaceFirst('Exception: ', ''));
-        }
-        return;
+    setState(() => _isLoadingTestimonial = true);
+    try {
+      final vm = context.read<CmsViewModel>();
+      if (widget.isAdd) {
+        await vm.createTestimonial(
+          name: name,
+          designation: designation,
+          feedback: feedback,
+          rating: _rating,
+          isActive: _isActive,
+          photoPath: photoPath,
+        );
+      } else {
+        await vm.updateTestimonial(
+          id: widget.testimonial.id,
+          name: name,
+          designation: designation,
+          feedback: feedback,
+          rating: _rating,
+          isActive: _isActive,
+          photoPath: photoPath,
+        );
       }
-      if (!mounted) return;
-      setState(() => _isLoadingTestimonial = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingTestimonial = false);
+        _showError(e.toString().replaceFirst('Exception: ', ''));
+      }
+      return;
     }
+    if (!mounted) return;
+    setState(() => _isLoadingTestimonial = false);
 
     widget.testimonial.name = name;
     widget.testimonial.designation = designation;

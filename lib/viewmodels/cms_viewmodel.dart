@@ -204,6 +204,49 @@ class CmsViewModel extends ChangeNotifier {
     required int rating,
     required bool isActive,
     String? photoPath,
+  }) {
+    return _submitTestimonial(
+      endpoint: ApiConfig.cmsTestimonials,
+      name: name,
+      designation: designation,
+      feedback: feedback,
+      rating: rating,
+      isActive: isActive,
+      photoPath: photoPath,
+    );
+  }
+
+  /// Update an existing testimonial via POST /cms/testimonials/{id}
+  Future<bool> updateTestimonial({
+    required String id,
+    required String name,
+    String? designation,
+    required String feedback,
+    required int rating,
+    required bool isActive,
+    String? photoPath,
+  }) {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return Future.value(false);
+    return _submitTestimonial(
+      endpoint: '${ApiConfig.cmsTestimonials}/$cleanId',
+      name: name,
+      designation: designation,
+      feedback: feedback,
+      rating: rating,
+      isActive: isActive,
+      photoPath: photoPath,
+    );
+  }
+
+  Future<bool> _submitTestimonial({
+    required String endpoint,
+    required String name,
+    String? designation,
+    required String feedback,
+    required int rating,
+    required bool isActive,
+    String? photoPath,
   }) async {
     final fields = <String, dynamic>{
       'full_name': name,
@@ -226,12 +269,16 @@ class CmsViewModel extends ChangeNotifier {
       final fileName = cleanPhoto.split(Platform.pathSeparator).last;
       payload = FormData.fromMap({
         ...fields,
-        'image': await MultipartFile.fromFile(cleanPhoto, filename: fileName),
+        'image': await MultipartFile.fromFile(
+          cleanPhoto,
+          filename: fileName,
+          contentType: _imageMediaType(fileName),
+        ),
       });
     }
 
     final response = await _dioClient.post(
-      ApiConfig.cmsTestimonials,
+      endpoint,
       data: payload,
     );
     if (response.statusCode == 200 || response.statusCode == 201) {
@@ -276,9 +323,57 @@ class CmsViewModel extends ChangeNotifier {
     String visibility = 'public',
     String? publishDate,
     String? imagePath,
+  }) {
+    return _submitBlog(
+      endpoint: ApiConfig.cmsBlogs,
+      title: title,
+      author: author,
+      description: description,
+      isActive: isActive,
+      visibility: visibility,
+      publishDate: publishDate,
+      imagePath: imagePath,
+    );
+  }
+
+  /// Update an existing blog via POST /cms/blogs/{id}
+  Future<bool> updateBlog({
+    required String id,
+    required String title,
+    required String author,
+    required String description,
+    required bool isActive,
+    String visibility = 'public',
+    String? publishDate,
+    String? imagePath,
+  }) {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return Future.value(false);
+    return _submitBlog(
+      endpoint: '${ApiConfig.cmsBlogs}/$cleanId',
+      title: title,
+      author: author,
+      description: description,
+      isActive: isActive,
+      visibility: visibility,
+      publishDate: publishDate,
+      imagePath: imagePath,
+    );
+  }
+
+  Future<bool> _submitBlog({
+    required String endpoint,
+    required String title,
+    required String author,
+    required String description,
+    required bool isActive,
+    String visibility = 'public',
+    String? publishDate,
+    String? imagePath,
   }) async {
     final fields = <String, dynamic>{
       'title': title,
+      'writer': author,
       'author': author,
       'author_name': author,
       'description': description,
@@ -297,17 +392,39 @@ class CmsViewModel extends ChangeNotifier {
         !cleanImage.startsWith('assets/') &&
         File(cleanImage).existsSync()) {
       final fileName = cleanImage.split(Platform.pathSeparator).last;
+      final mediaType = _imageMediaType(fileName);
+      final file = await MultipartFile.fromFile(
+        cleanImage,
+        filename: fileName,
+        contentType: mediaType,
+      );
+      debugPrint(
+          '[CMS_UPLOAD] attaching image=$fileName size=${file.length} type=$mediaType');
       payload = FormData.fromMap({
         ...fields,
-        'image': await MultipartFile.fromFile(cleanImage, filename: fileName),
+        'image': file,
       });
     }
 
     final response = await _dioClient.post(
-      ApiConfig.cmsBlogs,
+      endpoint,
       data: payload,
     );
     return response.statusCode == 200 || response.statusCode == 201;
+  }
+
+  DioMediaType _imageMediaType(String fileName) {
+    final ext = fileName.split('.').last.toLowerCase();
+    switch (ext) {
+      case 'png':
+        return DioMediaType('image', 'png');
+      case 'webp':
+        return DioMediaType('image', 'webp');
+      case 'gif':
+        return DioMediaType('image', 'gif');
+      default:
+        return DioMediaType('image', 'jpeg');
+    }
   }
 
   /// Fetch flash news from GET /cms/flash-news
@@ -388,6 +505,92 @@ class CmsViewModel extends ChangeNotifier {
   void removeFlashNewsLocal(String id) {
     _flashNews.removeWhere((f) => f.id == id);
     notifyListeners();
+  }
+
+  /// Delete a flash news item via DELETE /cms/flash-news/{id}
+  Future<bool> deleteFlashNews(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+    final response =
+        await _dioClient.delete('${ApiConfig.cmsFlashNews}/$cleanId');
+    if (response.statusCode == 200 || response.statusCode == 204) {
+      removeFlashNewsLocal(cleanId);
+      return true;
+    }
+    return false;
+  }
+
+  /// Create a new flash news item via POST /cms/flash-news
+  Future<bool> createFlashNews({
+    required String text,
+    required String type,
+    required int order,
+    required bool isActive,
+    required String linkTarget,
+    String? url,
+  }) {
+    return _submitFlashNews(
+      endpoint: ApiConfig.cmsFlashNews,
+      text: text,
+      type: type,
+      order: order,
+      isActive: isActive,
+      linkTarget: linkTarget,
+      url: url,
+    );
+  }
+
+  /// Update an existing flash news item via POST /cms/flash-news/{id}
+  Future<bool> updateFlashNews({
+    required String id,
+    required String text,
+    required String type,
+    required int order,
+    required bool isActive,
+    required String linkTarget,
+    String? url,
+  }) {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return Future.value(false);
+    return _submitFlashNews(
+      endpoint: '${ApiConfig.cmsFlashNews}/$cleanId',
+      text: text,
+      type: type,
+      order: order,
+      isActive: isActive,
+      linkTarget: linkTarget,
+      url: url,
+    );
+  }
+
+  Future<bool> _submitFlashNews({
+    required String endpoint,
+    required String text,
+    required String type,
+    required int order,
+    required bool isActive,
+    required String linkTarget,
+    String? url,
+  }) async {
+    final payload = <String, dynamic>{
+      'title': text.trim(),
+      'type': type,
+      'order': order,
+      'status': isActive ? '1' : '0',
+      'link_target': linkTarget,
+      if (url != null && url.trim().isNotEmpty) 'url': url.trim(),
+    };
+
+    final response = await _dioClient.post(
+      endpoint,
+      data: payload,
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      await fetchFlashNews();
+      return true;
+    }
+    return false;
   }
 
   /// Paginated fetch from GET /cms/car-loans
