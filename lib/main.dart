@@ -59,6 +59,17 @@ class FindMyCarzBusinessApp extends StatelessWidget {
   static final GlobalKey<NavigatorState> _navigatorKey =
       GlobalKey<NavigatorState>();
 
+  static final SnackBarThemeData _snackBarTheme = SnackBarThemeData(
+    backgroundColor: const Color(0xFF10B981),
+    behavior: SnackBarBehavior.floating,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    contentTextStyle: GoogleFonts.poppins(
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      color: Colors.white,
+    ),
+  );
+
   static final ThemeData _lightTheme = ThemeData(
     useMaterial3: true,
     primaryColor: const Color(0xFF003366),
@@ -75,6 +86,7 @@ class FindMyCarzBusinessApp extends StatelessWidget {
       foregroundColor: Colors.black87,
       elevation: 0.5,
     ),
+    snackBarTheme: _snackBarTheme,
   );
 
   static final ThemeData _darkTheme = ThemeData(
@@ -95,6 +107,7 @@ class FindMyCarzBusinessApp extends StatelessWidget {
       foregroundColor: Colors.white,
       elevation: 0.5,
     ),
+    snackBarTheme: _snackBarTheme,
   );
 
   @override
