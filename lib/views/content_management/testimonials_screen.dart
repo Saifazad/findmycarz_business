@@ -1,30 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../models/testimonial_item_model.dart';
+import '../../viewmodels/cms_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
 import 'edit_testimonial_screen.dart';
 
-class TestimonialItem {
-  final String id;
-  String name;
-  int rating;
-  bool isActive;
-  String feedback;
-  String? designation;
-  String? photoPath;
-
-  TestimonialItem({
-    required this.id,
-    required this.name,
-    required this.rating,
-    required this.isActive,
-    this.feedback = "",
-    this.designation,
-    this.photoPath,
-  });
-}
+export '../../models/testimonial_item_model.dart';
 
 class TestimonialsScreen extends StatefulWidget {
   const TestimonialsScreen({super.key});
@@ -34,27 +20,20 @@ class TestimonialsScreen extends StatefulWidget {
 }
 
 class _TestimonialsScreenState extends State<TestimonialsScreen> {
-  bool _isDarkMode = false;
+  bool get _isDarkMode => context.watch<ThemeViewModel>().isDarkMode;
   String _searchQuery = "";
 
   final TextEditingController _searchController = TextEditingController();
 
-  final List<TestimonialItem> _testimonials = [
-    TestimonialItem(
-      id: "TEST-001",
-      name: "Sameer Chaudhary",
-      rating: 5,
-      isActive: true,
-      feedback: "Great service and seamless car purchase experience!",
-    ),
-    TestimonialItem(
-      id: "TEST-002",
-      name: "Saurabh",
-      rating: 5,
-      isActive: true,
-      feedback: "Quick loan approval and very helpful staff.",
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<CmsViewModel>().fetchTestimonials();
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -62,10 +41,10 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
     super.dispose();
   }
 
-  List<TestimonialItem> get _filteredList {
-    if (_searchQuery.trim().isEmpty) return _testimonials;
+  List<TestimonialItem> _filterList(List<TestimonialItem> items) {
+    if (_searchQuery.trim().isEmpty) return items;
     final q = _searchQuery.toLowerCase();
-    return _testimonials.where((item) {
+    return items.where((item) {
       return item.name.toLowerCase().contains(q) ||
           item.feedback.toLowerCase().contains(q);
     }).toList();
@@ -88,62 +67,128 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
         ),
       ),
     );
-    if (result == true) {
-      setState(() {
-        _testimonials.insert(0, newItem);
-      });
+    if (result == true && mounted) {
+      context.read<CmsViewModel>().fetchTestimonials();
     }
   }
 
   void _deleteTestimonial(TestimonialItem item) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Dialog(
         backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-        title: Text(
-          "Delete Testimonial",
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            color: _isDarkMode ? Colors.white : Colors.black87,
-          ),
-        ),
-        content: Text(
-          "Are you sure you want to delete testimonial by '${item.name}'?",
-          style: GoogleFonts.poppins(
-            color: _isDarkMode ? Colors.white70 : Colors.black54,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626)),
-            onPressed: () {
-              setState(() {
-                _testimonials.removeWhere((t) => t.id == item.id);
-              });
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("Testimonial deleted successfully!"),
-                  backgroundColor: Color(0xFFDC2626),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: const Color(0xFFEF4D56),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "Confirm Delete?",
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => Navigator.pop(ctx),
+                    child: const Icon(Icons.close, color: Colors.white, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+              child: Text(
+                "This action cannot be undone. Checks for dependencies will be performed.",
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: _isDarkMode ? Colors.white70 : const Color(0xFF4A5568),
+                  height: 1.4,
                 ),
-              );
-            },
-            child: const Text("Delete", style: TextStyle(color: Colors.white)),
-          ),
-        ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF95A0C5),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(
+                      "Cancel",
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF4D56),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    ),
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final vm = context.read<CmsViewModel>();
+                      Navigator.pop(ctx);
+                      try {
+                        await vm.deleteTestimonial(item.id);
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text("Testimonial deleted successfully!"),
+                            backgroundColor: Color(0xFFDC2626),
+                          ),
+                        );
+                      } catch (e) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(e.toString().replaceFirst('Exception: ', '')),
+                            backgroundColor: const Color(0xFFDC2626),
+                          ),
+                        );
+                      }
+                    },
+                    child: Text(
+                      "Delete",
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _filteredList;
-    final displayedList = filtered;
+    final vm = context.watch<CmsViewModel>();
+    final displayedList = _filterList(vm.testimonials);
 
     return Scaffold(
       backgroundColor:
@@ -162,29 +207,6 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
           ),
         ),
         actions: [
-          IconButton(
-            tooltip:
-                _isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode",
-            icon: Icon(
-              _isDarkMode ? Icons.light_mode_rounded : Icons.dark_mode_outlined,
-              color: _isDarkMode
-                  ? const Color(0xFFFBBF24)
-                  : const Color(0xFF334155),
-            ),
-            onPressed: () {
-              setState(() {
-                _isDarkMode = !_isDarkMode;
-              });
-            },
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.notifications_none_rounded,
-              color: _isDarkMode ? Colors.white : const Color(0xFF334155),
-            ),
-            onPressed: () {},
-          ),
-          const SizedBox(width: 4),
           const AdminProfileAvatar(),
           const SizedBox(width: 14),
         ],
@@ -322,38 +344,83 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
 
           // 3. Testimonial Cards List
           Expanded(
-            child: displayedList.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.chat_bubble_outline_rounded,
-                            size: 44,
-                            color: _isDarkMode
-                                ? Colors.grey.shade600
-                                : Colors.grey.shade400,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            "No Testimonials Found",
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: _isDarkMode
-                                  ? Colors.grey.shade400
-                                  : Colors.grey.shade600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+            child: vm.isTestimonialsLoading && vm.testimonials.isEmpty
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                    itemCount: displayedList.length,
-                    itemBuilder: (ctx, index) {
+                : vm.testimonialsError != null && vm.testimonials.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                size: 42,
+                                color: Color(0xFFDC2626),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                vm.testimonialsError!,
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  color: _isDarkMode
+                                      ? Colors.white70
+                                      : const Color(0xFF334155),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              ElevatedButton.icon(
+                                onPressed: vm.fetchTestimonials,
+                                icon: const Icon(Icons.refresh, size: 16),
+                                label: const Text("Retry"),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : displayedList.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 40),
+                            child: Center(
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    Icons.chat_bubble_outline_rounded,
+                                    size: 44,
+                                    color: _isDarkMode
+                                        ? Colors.grey.shade600
+                                        : Colors.grey.shade400,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    "No Testimonials Found",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: _isDarkMode
+                                          ? Colors.grey.shade400
+                                          : Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : RefreshIndicator(
+                            color: AppColors.primary,
+                            onRefresh: vm.fetchTestimonials,
+                            child: ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                              itemCount: displayedList.length,
+                              itemBuilder: (ctx, index) {
                       final item = displayedList[index];
 
                       return Container(
@@ -385,24 +452,57 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Circular Avatar with First Letter
-                                CircleAvatar(
-                                  radius: 22,
-                                  backgroundColor: _isDarkMode
-                                      ? const Color(0xFF334155)
-                                      : const Color(0xFFE2E8F0),
-                                  child: Text(
-                                    item.name.isNotEmpty
-                                        ? item.name[0].toUpperCase()
-                                        : "S",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                      color: _isDarkMode
-                                          ? Colors.white70
-                                          : const Color(0xFF475569),
-                                    ),
-                                  ),
+                                // Circular Avatar (Photo or First Letter Fallback)
+                                Builder(
+                                  builder: (_) {
+                                    final letter = Text(
+                                      item.name.isNotEmpty
+                                          ? item.name[0].toUpperCase()
+                                          : "S",
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                        color: _isDarkMode
+                                            ? Colors.white70
+                                            : const Color(0xFF475569),
+                                      ),
+                                    );
+                                    final photo = item.photoPath?.trim() ?? '';
+                                    return Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: _isDarkMode
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFE2E8F0),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: photo.isNotEmpty
+                                          ? ClipOval(
+                                              child: photo.startsWith('http')
+                                                  ? Image.network(
+                                                      photo,
+                                                      width: 44,
+                                                      height: 44,
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder:
+                                                          (_, __, ___) =>
+                                                              letter,
+                                                    )
+                                                  : Image.asset(
+                                                      photo,
+                                                      width: 44,
+                                                      height: 44,
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder:
+                                                          (_, __, ___) =>
+                                                              letter,
+                                                    ),
+                                            )
+                                          : letter,
+                                    );
+                                  },
                                 ),
                                 const SizedBox(width: 12),
 
@@ -526,12 +626,20 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                                   children: [
                                     InkWell(
                                       onTap: () async {
+                                        TestimonialItem? detail;
+                                        try {
+                                          detail = await context
+                                              .read<CmsViewModel>()
+                                              .fetchTestimonialDetail(item.id);
+                                        } catch (_) {}
+                                        if (!context.mounted) return;
                                         final updated = await Navigator.push(
                                           context,
                                           MaterialPageRoute(
                                             builder: (context) =>
                                                 EditTestimonialScreen(
-                                                    testimonial: item),
+                                                    testimonial:
+                                                        detail ?? item),
                                           ),
                                         );
                                         if (updated == true) {
@@ -570,8 +678,9 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                           ],
                         ),
                       );
-                    },
-                  ),
+                              },
+                            ),
+                          ),
           ),
         ],
       ),

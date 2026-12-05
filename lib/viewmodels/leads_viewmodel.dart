@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/constants/api_config.dart';
 import '../core/network/dio_client.dart';
+import '../models/contact_enquiry_model.dart';
 import '../models/crm_lead_model.dart';
+import '../models/insurance_lead_model.dart';
 
 class LeadsViewModel extends ChangeNotifier {
   final DioClient _dioClient = DioClient();
@@ -11,10 +14,35 @@ class LeadsViewModel extends ChangeNotifier {
   String? _errorMessage;
   List<CrmLeadModel> _leads = [];
   String _activeFilter = "All";
+  int _summaryTotalLeads = 0;
+  int _summaryNewLeads = 0;
+  int _summaryInPipeline = 0;
+  double _summaryDisbursedAmount = 0;
+  int _summaryRunningCases = 0;
+  int _summaryUnassignedRunning = 0;
+  int _contactTotal = 0;
+  List<Map<String, String>> _ajaxCars = [];
+  List<Map<String, String>> _ajaxStates = [];
+  List<Map<String, String>> _ajaxCities = [];
+  List<Map<String, String>> _metaCities = [];
+  bool _isLoadingCities = false;
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   String get activeFilter => _activeFilter;
+  List<CrmLeadModel> get leads => List.unmodifiable(_leads);
+  int get summaryTotalLeads =>
+      _summaryTotalLeads > 0 ? _summaryTotalLeads : _leads.length;
+  int get summaryNewLeads => _summaryNewLeads;
+  int get summaryInPipeline => _summaryInPipeline;
+  double get summaryDisbursedAmount => _summaryDisbursedAmount;
+  int get summaryRunningCases => _summaryRunningCases;
+  int get summaryUnassignedRunning => _summaryUnassignedRunning;
+  int get contactTotal => _contactTotal;
+  List<Map<String, String>> get ajaxCars => List.unmodifiable(_ajaxCars);
+  List<Map<String, String>> get ajaxStates => List.unmodifiable(_ajaxStates);
+  List<Map<String, String>> get ajaxCities => List.unmodifiable(_ajaxCities);
+  bool get isLoadingCities => _isLoadingCities;
 
   List<CrmLeadModel> get filteredLeads {
     if (_activeFilter == "All") return _leads;
@@ -26,42 +54,312 @@ class LeadsViewModel extends ChangeNotifier {
     }).toList();
   }
 
-  Future<void> fetchLeads() async {
+  Future<void> fetchLeads({String? type}) async {
     _isLoading = true;
     _errorMessage = null;
+    _summaryTotalLeads = 0;
+    _summaryNewLeads = 0;
+    _summaryInPipeline = 0;
+    _summaryDisbursedAmount = 0;
+    _summaryRunningCases = 0;
+    _summaryUnassignedRunning = 0;
     notifyListeners();
 
     try {
-      // First try /dashboard which includes the comprehensive leads array
-      final response = await _dioClient.get(ApiConfig.dashboard);
-      if (response.statusCode == 200 && response.data != null) {
-        final data = response.data['data'] ?? response.data;
-        final list = data['leads'] ?? data['data'] ?? [];
-        if (list is List && list.isNotEmpty) {
-          _leads = list.map((e) => CrmLeadModel.fromJson(e as Map<String, dynamic>)).toList();
-          _isLoading = false;
-          notifyListeners();
-          return;
-        }
-      }
-    } catch (_) {}
+      final allLeads = <CrmLeadModel>[];
+      int currentPage = 1;
+      int lastPage = 1;
 
+      do {
+        final response = await _dioClient.get(
+          ApiConfig.crmLeads,
+          queryParameters: {
+            'page': currentPage,
+            'per_page': 100,
+            if (type != null &&
+                type.trim().isNotEmpty &&
+                type.toLowerCase() != 'all')
+              'type': type.trim(),
+          },
+        );
+
+        if (response.statusCode == 200 && response.data != null) {
+          final body = response.data;
+          if (body is Map) {
+            final summary = body['summary'];
+            final rtoAgentStats = currentPage == 1
+                ? (body['rto_agent_stats'] is Map
+                    ? body['rto_agent_stats'] as Map
+                    : (summary is Map && summary['rto_agent_stats'] is Map
+                        ? summary['rto_agent_stats'] as Map
+                        : null))
+                : null;
+            if (summary is Map && currentPage == 1) {
+              _summaryTotalLeads =
+                  int.tryParse(summary['total_leads']?.toString() ?? '0') ?? 0;
+              _summaryNewLeads =
+                  int.tryParse(summary['new_leads']?.toString() ?? '0') ?? 0;
+              _summaryInPipeline = int.tryParse((summary['in_process'] ??
+                              summary['in_process_leads'] ??
+                              summary['in process'] ??
+                              summary['inProcess'] ??
+                              summary['in_pipeline'] ??
+                              summary['pipeline'] ??
+                              summary['in_pipeline_leads'])
+                          ?.toString() ??
+                      '0') ??
+                  0;
+              _summaryDisbursedAmount = double.tryParse(
+                      (summary['disbursed_amount'] ??
+                                  summary['total_disbursed_amount'] ??
+                                  summary['disbursed'])
+                              ?.toString() ??
+                          '0') ??
+                  0;
+              final summaryRto =
+                  summary['rto'] is Map ? summary['rto'] as Map : const {};
+              _summaryRunningCases = int.tryParse((rtoAgentStats?['total_running'] ??
+                              summary['running_cases'] ??
+                              summary['all_running_cases'] ??
+                              summary['rto_running'] ??
+                              summary['running_rto'] ??
+                              summary['running'] ??
+                              summaryRto['running'])
+                          ?.toString() ??
+                      '0') ??
+                  0;
+              _summaryUnassignedRunning = int.tryParse(
+                      (rtoAgentStats?['unassigned'] ??
+                                  summary['unassigned_cases'] ??
+                                  summary['unassigned_running'] ??
+                                  summary['rto_unassigned'] ??
+                                  summary['unassigned_leads'] ??
+                                  summary['unassigned'] ??
+                                  summaryRto['unassigned'])
+                              ?.toString() ??
+                          '0') ??
+                  0;
+            } else if (rtoAgentStats != null && currentPage == 1) {
+              _summaryRunningCases = int.tryParse(
+                      rtoAgentStats['total_running']?.toString() ?? '0') ??
+                  _summaryRunningCases;
+              _summaryUnassignedRunning = int.tryParse(
+                      rtoAgentStats['unassigned']?.toString() ?? '0') ??
+                  _summaryUnassignedRunning;
+            }
+            final pagination = body['pagination'];
+            if (pagination is Map) {
+              lastPage =
+                  int.tryParse(pagination['last_page']?.toString() ?? '1') ?? 1;
+            }
+          }
+
+          final rawList = body is Map
+              ? (body['data'] ?? body['leads'] ?? const [])
+              : (body is List ? body : const []);
+          if (rawList is List) {
+            for (final item in rawList) {
+              if (item is Map) {
+                allLeads.add(
+                    CrmLeadModel.fromJson(Map<String, dynamic>.from(item)));
+              }
+            }
+          }
+        }
+        currentPage++;
+      } while (currentPage <= lastPage);
+
+      _leads = allLeads;
+      await _fetchLeadsStatsInternal(type: type);
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _fetchLeadsStatsInternal({String? type}) async {
     try {
-      // Secondary fallback to /leads if separate endpoint
-      final response = await _dioClient.get(ApiConfig.crmLeads);
-      if (response.statusCode == 200 && response.data != null) {
-        final list = response.data['data'] ?? response.data['leads'] ?? [];
-        if (list is List) {
-          _leads = list.map((e) => CrmLeadModel.fromJson(e as Map<String, dynamic>)).toList();
-          _isLoading = false;
-          notifyListeners();
-          return;
-        }
+      final response = await _dioClient.get(
+        ApiConfig.crmLeadsStats,
+        queryParameters: (type != null &&
+                type.trim().isNotEmpty &&
+                type.toLowerCase() != 'all')
+            ? {'type': type.trim()}
+            : null,
+      );
+      if (response.statusCode == 200 && response.data is Map) {
+        final body = Map<String, dynamic>.from(response.data as Map);
+        final statsMap = (body['data'] is Map)
+            ? Map<String, dynamic>.from(body['data'] as Map)
+            : (body['stats'] is Map)
+                ? Map<String, dynamic>.from(body['stats'] as Map)
+                : (body['summary'] is Map)
+                    ? Map<String, dynamic>.from(body['summary'] as Map)
+                    : body;
+
+        final total = int.tryParse(
+                (statsMap['total_leads'] ?? statsMap['total'])?.toString() ??
+                    '') ??
+            0;
+        if (total > 0) _summaryTotalLeads = total;
+
+        final newVal = int.tryParse(
+                (statsMap['new_leads'] ?? statsMap['new'])?.toString() ?? '') ??
+            0;
+        if (newVal > 0) _summaryNewLeads = newVal;
+
+        final pipelineVal = int.tryParse((statsMap['in_process'] ??
+                    statsMap['in_process_leads'] ??
+                    statsMap['in process'] ??
+                    statsMap['inProcess'] ??
+                    statsMap['in_pipeline'] ??
+                    statsMap['pipeline'] ??
+                    statsMap['in_pipeline_leads'] ??
+                    statsMap['pipeline_leads'])
+                ?.toString() ??
+            '');
+        if (pipelineVal != null) _summaryInPipeline = pipelineVal;
+
+        final disbVal = double.tryParse((statsMap['disbursed_amount'] ??
+                    statsMap['total_disbursed_amount'] ??
+                    statsMap['disbursed'])
+                ?.toString() ??
+            '');
+        if (disbVal != null) _summaryDisbursedAmount = disbVal;
+
+        final rtoMap =
+            statsMap['rto'] is Map ? statsMap['rto'] as Map : const {};
+        final rtoAgentStats = statsMap['rto_agent_stats'] is Map
+            ? statsMap['rto_agent_stats'] as Map
+            : const {};
+        final runningVal = int.tryParse((rtoAgentStats['total_running'] ??
+                    statsMap['running_cases'] ??
+                    statsMap['all_running_cases'] ??
+                    statsMap['rto_running'] ??
+                    statsMap['running_rto'] ??
+                    rtoMap['running'])
+                ?.toString() ??
+            '');
+        if (runningVal != null) _summaryRunningCases = runningVal;
+
+        final unassignedVal = int.tryParse((rtoAgentStats['unassigned'] ??
+                    statsMap['unassigned_cases'] ??
+                    statsMap['unassigned_running'] ??
+                    statsMap['rto_unassigned'] ??
+                    statsMap['unassigned'] ??
+                    rtoMap['unassigned'])
+                ?.toString() ??
+            '');
+        if (unassignedVal != null) _summaryUnassignedRunning = unassignedVal;
       }
     } catch (_) {}
+  }
 
-    _isLoading = false;
+  Future<void> fetchLeadsStats({String? type}) async {
+    await _fetchLeadsStatsInternal(type: type);
     notifyListeners();
+  }
+
+  Future<List<InsuranceLead>> fetchInsuranceLeadsPage({
+    required int pageKey,
+    required int pageSize,
+    String searchQuery = "",
+  }) async {
+    final response = await _dioClient.get(
+      ApiConfig.insuranceLeads,
+      queryParameters: {
+        'page': pageKey,
+        'per_page': pageSize,
+        if (searchQuery.trim().isNotEmpty) 'search': searchQuery.trim(),
+      },
+    );
+
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      final rawList = body is Map
+          ? (body['data'] ?? body['leads'] ?? const [])
+          : (body is List ? body : const []);
+
+      if (rawList is List) {
+        final parsed = rawList
+            .whereType<Map>()
+            .map((e) => InsuranceLead.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+
+        if (searchQuery.trim().isNotEmpty) {
+          final q = searchQuery.trim().toLowerCase();
+          return parsed.where((lead) {
+            return lead.id.toLowerCase().contains(q) ||
+                lead.ownerName.toLowerCase().contains(q) ||
+                lead.regNumber.toLowerCase().contains(q) ||
+                lead.phone.toLowerCase().contains(q) ||
+                lead.email.toLowerCase().contains(q) ||
+                lead.city.toLowerCase().contains(q) ||
+                lead.status.toLowerCase().contains(q);
+          }).toList();
+        }
+        return parsed;
+      }
+    }
+    return [];
+  }
+
+  Future<List<ContactEnquiry>> fetchContactEnquiriesPage({
+    required int pageKey,
+    required int pageSize,
+    String searchQuery = "",
+  }) async {
+    final response = await _dioClient.get(
+      ApiConfig.contactLeads,
+      queryParameters: {
+        'page': pageKey,
+        'per_page': pageSize,
+        if (searchQuery.trim().isNotEmpty) 'search': searchQuery.trim(),
+      },
+    );
+
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      if (body is Map) {
+        final pagination = body['pagination'];
+        final summary = body['summary'];
+        if (pagination is Map && pagination['total'] != null) {
+          _contactTotal =
+              int.tryParse(pagination['total'].toString()) ?? _contactTotal;
+        } else if (summary is Map &&
+            (summary['total_leads'] ?? summary['total']) != null) {
+          _contactTotal = int.tryParse(
+                  (summary['total_leads'] ?? summary['total']).toString()) ??
+              _contactTotal;
+        }
+      }
+
+      final rawList = body is Map
+          ? (body['data'] ?? body['enquiries'] ?? body['leads'] ?? const [])
+          : (body is List ? body : const []);
+
+      if (rawList is List) {
+        final parsed = rawList
+            .whereType<Map>()
+            .map((e) => ContactEnquiry.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+
+        if (searchQuery.trim().isNotEmpty) {
+          final q = searchQuery.trim().toLowerCase();
+          return parsed.where((item) {
+            return item.name.toLowerCase().contains(q) ||
+                item.phone.toLowerCase().contains(q) ||
+                item.email.toLowerCase().contains(q) ||
+                item.city.toLowerCase().contains(q) ||
+                item.message.toLowerCase().contains(q);
+          }).toList();
+        }
+        return parsed;
+      }
+    }
+    return [];
   }
 
   void setFilter(String filter) {
@@ -69,7 +367,215 @@ class LeadsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> updateLeadStatus(String leadId, String newStatus, String remarks) async {
+  /// Fetch cars list for Create Lead from GET /fmc@1357admin/leads/ajax/cars
+  Future<List<Map<String, String>>> fetchLeadAjaxCars() async {
+    try {
+      final response = await _dioClient.get(ApiConfig.leadAjaxCars);
+      if (response.statusCode == 200 && response.data != null) {
+        final body = response.data;
+        final rawList = body is List
+            ? body
+            : (body is Map
+                ? (body['data'] ?? body['cars'] ?? body['results'] ?? const [])
+                : const []);
+        if (rawList is List) {
+          final parsed = <Map<String, String>>[];
+          for (final item in rawList) {
+            if (item is Map) {
+              final map = Map<String, dynamic>.from(item);
+              final id = (map['id'] ?? map['car_id'] ?? '').toString().trim();
+              final name = (map['name'] ??
+                      map['car_name'] ??
+                      map['title'] ??
+                      map['text'] ??
+                      map['label'] ??
+                      '')
+                  .toString()
+                  .trim();
+              if (name.isNotEmpty || id.isNotEmpty) {
+                parsed.add({'id': id, 'name': name});
+              }
+            } else if (item is String && item.trim().isNotEmpty) {
+              parsed.add({'id': '', 'name': item.trim()});
+            }
+          }
+          _ajaxCars = parsed;
+          notifyListeners();
+          return _ajaxCars;
+        }
+      }
+    } catch (_) {}
+    return _ajaxCars;
+  }
+
+  /// Fetch states list for Create Lead from GET /administrators/meta/options
+  Future<List<Map<String, String>>> fetchLeadStates() async {
+    try {
+      final response = await _dioClient.get(ApiConfig.administratorsMeta);
+      if (response.statusCode == 200 && response.data != null) {
+        final body = _decodeIfJsonString(response.data);
+        final rawList = body is Map
+            ? (body['states'] ??
+                (body['data'] is Map ? body['data']['states'] : null) ??
+                const [])
+            : const [];
+        if (rawList is List) {
+          _ajaxStates = _parseIdNameList(
+            rawList,
+            nameKeys: const ['state_name', 'name', 'title', 'label'],
+            idKeys: const ['id', 'state_id'],
+          );
+        }
+        final rawCities = body is Map
+            ? (body['cities'] ??
+                (body['data'] is Map ? body['data']['cities'] : null) ??
+                const [])
+            : const [];
+        if (rawCities is List) {
+          _metaCities = _parseIdNameList(
+            rawCities,
+            nameKeys: const ['city_name', 'name', 'title', 'text', 'label'],
+            idKeys: const ['id', 'city_id'],
+            extraKey: 'state_id',
+          );
+        }
+        notifyListeners();
+        return _ajaxStates;
+      }
+    } catch (_) {}
+    return _ajaxStates;
+  }
+
+  /// Fetch cities list for selected state from GET /fmc@1357admin/leads/ajax/cities?state_id=...
+  Future<List<Map<String, String>>> fetchLeadAjaxCities(String stateId) async {
+    final cleanId = stateId.trim();
+    if (cleanId.isEmpty) {
+      clearAjaxCities();
+      return _ajaxCities;
+    }
+    _isLoadingCities = true;
+    _ajaxCities = [];
+    notifyListeners();
+    try {
+      // 1. Try primary endpoint: GET /fmc@1357admin/leads/ajax/cities?state_id=...
+      try {
+        final response = await _dioClient.get(
+          ApiConfig.leadAjaxCities,
+          queryParameters: {'state_id': cleanId},
+        );
+        if (response.statusCode == 200 && response.data != null) {
+          _ajaxCities = _extractCityList(response.data);
+        }
+      } catch (_) {}
+
+      // 2. Fallback to /api/admin/master/cities?state_id=... if primary returned non-JSON/empty
+      if (_ajaxCities.isEmpty) {
+        try {
+          final response = await _dioClient.get(
+            ApiConfig.masterCities,
+            queryParameters: {'state_id': cleanId},
+          );
+          if (response.statusCode == 200 && response.data != null) {
+            _ajaxCities = _extractCityList(response.data);
+          }
+        } catch (_) {}
+      }
+
+      // 3. Fallback to cached meta cities filtered by state_id if available
+      if (_ajaxCities.isEmpty && _metaCities.isNotEmpty) {
+        _ajaxCities = _metaCities
+            .where((c) => (c['state_id'] ?? '') == cleanId)
+            .toList();
+      }
+    } finally {
+      _isLoadingCities = false;
+      notifyListeners();
+    }
+    return _ajaxCities;
+  }
+
+  dynamic _decodeIfJsonString(dynamic raw) {
+    if (raw is String) {
+      final trimmed = raw.trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          return jsonDecode(trimmed);
+        } catch (_) {}
+      }
+    }
+    return raw;
+  }
+
+  List<Map<String, String>> _extractCityList(dynamic rawData) {
+    final body = _decodeIfJsonString(rawData);
+    final rawList = body is List
+        ? body
+        : (body is Map
+            ? (body['data'] ??
+                body['cities'] ??
+                body['results'] ??
+                body['items'] ??
+                const [])
+            : const []);
+    if (rawList is List) {
+      return _parseIdNameList(
+        rawList,
+        nameKeys: const ['city_name', 'name', 'title', 'text', 'label'],
+        idKeys: const ['id', 'city_id'],
+      );
+    }
+    return [];
+  }
+
+  void clearAjaxCities() {
+    if (_ajaxCities.isEmpty && !_isLoadingCities) return;
+    _ajaxCities = [];
+    _isLoadingCities = false;
+    notifyListeners();
+  }
+
+  List<Map<String, String>> _parseIdNameList(
+    List rawList, {
+    required List<String> nameKeys,
+    required List<String> idKeys,
+    String? extraKey,
+  }) {
+    final parsed = <Map<String, String>>[];
+    for (final item in rawList) {
+      if (item is Map) {
+        final map = Map<String, dynamic>.from(item);
+        String id = '';
+        for (final k in idKeys) {
+          final v = map[k]?.toString().trim() ?? '';
+          if (v.isNotEmpty) {
+            id = v;
+            break;
+          }
+        }
+        String name = '';
+        for (final k in nameKeys) {
+          final v = map[k]?.toString().trim() ?? '';
+          if (v.isNotEmpty) {
+            name = v;
+            break;
+          }
+        }
+        if (name.isNotEmpty || id.isNotEmpty) {
+          final entry = <String, String>{'id': id, 'name': name};
+          if (extraKey != null) {
+            entry[extraKey] = map[extraKey]?.toString().trim() ?? '';
+          }
+          parsed.add(entry);
+        }
+      } else if (item is String && item.trim().isNotEmpty) {
+        parsed.add({'id': '', 'name': item.trim()});
+      }
+    }
+    return parsed;
+  }
+
+  Future<bool> updateLeadStatus(
+      String leadId, String newStatus, String remarks) async {
     try {
       await _dioClient.post(
         ApiConfig.updateLeadStatus,
@@ -83,7 +589,8 @@ class LeadsViewModel extends ChangeNotifier {
 
     final index = _leads.indexWhere((l) => l.id == leadId);
     if (index != -1) {
-      _leads[index] = _leads[index].copyWith(status: newStatus, remarks: remarks);
+      _leads[index] =
+          _leads[index].copyWith(status: newStatus, remarks: remarks);
       notifyListeners();
       return true;
     }

@@ -1,157 +1,774 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../core/constants/api_config.dart';
+import '../core/network/dio_client.dart';
 import '../models/inventory_vehicle_model.dart';
-// Note: Uncomment when connecting future REST API:
-// import '../core/constants/api_config.dart';
-// import '../core/network/dio_client.dart';
 
-/// ViewModel managing Inventory pagination and data state.
-/// Decouples pagination logic from UI, allowing seamless future REST API integration.
+/// ViewModel managing Inventory KPI stats, pagination, and data state.
 class InventoryViewModel extends ChangeNotifier {
-  // Uncomment when connecting future REST API:
-  // final DioClient _dioClient = DioClient();
+  final DioClient _dioClient = DioClient();
 
-  // -------------------------------------------------------------
-  // Existing local/static data store (KISS/YAGNI compliant)
-  // -------------------------------------------------------------
-  final List<InventoryVehicle> _vehicles = [
-    InventoryVehicle(
-      id: "#CARUID0978",
-      makeModel: "TOYOTA KIRLOSKAR MOTOR PVT LTD | FORTUNER",
-      subtitle: "TOYOTA KIRLOSKAR MOTOR PVT LTD FORTUNER",
-      image: "assets/images/car1.webp",
-      condition: "Used",
-      year: "2013",
-      availability: "Available",
-      company: "Find My Car",
-      agent: "Auto Care Mohammad Sajid",
-      phone: "9897323603",
-      location: "Dehradun, Uttaranchal",
-      date: "17 Nov 2026",
-      status: "Inactive",
-      visibility: "Public",
-    ),
-    InventoryVehicle(
-      id: "#CARUID0977",
-      makeModel: "HYUNDAI | XCENT",
-      subtitle: "2015 HYUNDAI MOTOR XCENT CRDI S",
-      image: "assets/images/car.webp",
-      condition: "Used",
-      year: "2015",
-      availability: "Available",
-      company: "Owner",
-      agent: "VAAHAN BAZA – NITIN KHATRI",
-      phone: "9314651357",
-      location: "Bikaner, Rajasthan",
-      date: "16 Nov 2026",
-      status: "Published",
-      visibility: "Public",
-    ),
-    InventoryVehicle(
-      id: "#CARUID0976",
-      makeModel: "MARUTI SUZUKI | BREZZA",
-      subtitle: "2020 MARUTI SUZUKI VITARA BREZZA ZXI",
-      image: "assets/images/car1.webp",
-      condition: "Used",
-      year: "2020",
-      availability: "Available",
-      company: "Find My Car",
-      agent: "MANOJ NEGI",
-      phone: "9876543210",
-      location: "Dehradun, Uttarakhand",
-      date: "14 Nov 2026",
-      status: "Published",
-      visibility: "Public",
-    ),
-    InventoryVehicle(
-      id: "#CARUID0975",
-      makeModel: "MAHINDRA | THAR ROXX",
-      subtitle: "2024 MAHINDRA THAR ROXX AX7L 4WD",
-      image: "assets/images/car.webp",
-      condition: "New",
-      year: "2024",
-      availability: "Available",
-      company: "Dealership",
-      agent: "KARAN",
-      phone: "9811234567",
-      location: "Haridwar, Uttarakhand",
-      date: "12 Nov 2026",
-      status: "Published",
-      visibility: "Public",
-    ),
-  ];
+  CarsStatsModel _stats = const CarsStatsModel();
+  bool _isStatsLoading = false;
+  String? _statsError;
 
+  final List<InventoryVehicle> _vehicles = [];
+  final List<OwnerListedCar> _ownerListedCars = [];
+  int _ownerListedTotal = 0;
+
+  CarsStatsModel get stats => _stats;
+  bool get isStatsLoading => _isStatsLoading;
+  String? get statsError => _statsError;
   List<InventoryVehicle> get vehicles => List.unmodifiable(_vehicles);
+  List<OwnerListedCar> get ownerListedCars =>
+      List.unmodifiable(_ownerListedCars);
+  int get ownerListedTotal => _ownerListedTotal;
 
-  /// Paginated fetch method called by Infinite Scroll Pagination.
-  /// Decouples data source from UI.
-  /// When REST API is ready, simply uncomment the network call below.
+  /// Fetch KPI stats from GET /cars/stats
+  Future<void> fetchStats() async {
+    _isStatsLoading = true;
+    _statsError = null;
+    notifyListeners();
+
+    try {
+      final response = await _dioClient.get(ApiConfig.carsStats);
+      if (response.statusCode == 200 && response.data != null) {
+        _stats = CarsStatsModel.fromJson(response.data);
+      } else {
+        _statsError = "Failed to load stats (${response.statusCode})";
+      }
+    } catch (e) {
+      _statsError = e.toString().replaceFirst("Exception: ", "");
+    } finally {
+      _isStatsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Paginated fetch from GET /cars or GET /cars/my-inventory
   Future<List<InventoryVehicle>> fetchVehiclesPage({
     required int pageKey,
     required int pageSize,
     String activeTab = "All Cars",
     String searchQuery = "",
+    String endpoint = ApiConfig.cars,
   }) async {
-    // -------------------------------------------------------------------------
-    // FUTURE REST API PAGINATION IMPLEMENTATION:
-    // -------------------------------------------------------------------------
-    // try {
-    //   final response = await _dioClient.get(
-    //     ApiConfig.cars,
-    //     queryParameters: {
-    //       'page': pageKey,
-    //       'per_page': pageSize,
-    //       if (activeTab != "All Cars") 'condition': activeTab.replaceAll(" Cars", ""),
-    //       if (searchQuery.isNotEmpty) 'search': searchQuery,
-    //     },
-    //   );
-    //   if (response.statusCode == 200 && response.data != null) {
-    //     final items = (response.data['data'] as List? ?? [])
-    //         .map((json) => InventoryVehicle.fromJson(json as Map<String, dynamic>))
-    //         .toList();
-    //     return items;
-    //   }
-    //   return [];
-    // } catch (e) {
-    //   rethrow;
-    // }
-    // -------------------------------------------------------------------------
+    final response = await _dioClient.get(
+      endpoint,
+      queryParameters: {
+        'page': pageKey,
+        'per_page': pageSize,
+        if (activeTab != "All Cars")
+          'condition': activeTab.replaceAll(" Cars", ""),
+        if (searchQuery.trim().isNotEmpty) 'search': searchQuery.trim(),
+      },
+    );
 
-    // LOCAL/STATIC PAGINATION (Current State, zero API/dummy data):
-    await Future.delayed(const Duration(milliseconds: 100)); // Natural smooth async transition
+    if (response.statusCode == 200 && response.data != null) {
+      final rawList = _extractList(response.data);
 
-    final filtered = _vehicles.where((v) {
-      if (activeTab == "New Cars" && v.condition.toLowerCase() != "new") {
-        return false;
+      final parsed = rawList
+          .whereType<Map>()
+          .map((json) => InventoryVehicle.fromJson(
+              Map<String, dynamic>.from(json)))
+          .toList();
+
+      final items = parsed.where((v) {
+        if (activeTab == "New Cars") {
+          return v.condition.toLowerCase() == "new";
+        }
+        if (activeTab == "Used Cars") {
+          return v.condition.toLowerCase() == "used";
+        }
+        return true;
+      }).toList();
+
+      if (pageKey == 1) {
+        _vehicles.clear();
       }
-      if (activeTab == "Used Cars" && v.condition.toLowerCase() != "used") {
-        return false;
-      }
-
-      if (searchQuery.isNotEmpty) {
-        final q = searchQuery.toLowerCase();
-        final match = v.id.toLowerCase().contains(q) ||
-            v.makeModel.toLowerCase().contains(q) ||
-            v.subtitle.toLowerCase().contains(q) ||
-            v.phone.contains(q) ||
-            v.location.toLowerCase().contains(q) ||
-            v.agent.toLowerCase().contains(q) ||
-            v.company.toLowerCase().contains(q);
-        if (!match) return false;
-      }
-
-      return true;
-    }).toList();
-
-    final startIndex = (pageKey - 1) * pageSize;
-    if (startIndex >= filtered.length) {
-      return [];
+      _vehicles.addAll(items);
+      notifyListeners();
+      return items;
     }
 
-    final endIndex = (startIndex + pageSize) > filtered.length
-        ? filtered.length
-        : (startIndex + pageSize);
+    throw Exception("Failed to load cars (${response.statusCode})");
+  }
 
-    return filtered.sublist(startIndex, endIndex);
+  /// Paginated fetch from GET /cars/owner-listed
+  Future<List<OwnerListedCar>> fetchOwnerListedCarsPage({
+    required int pageKey,
+    required int pageSize,
+    String searchQuery = "",
+  }) async {
+    final response = await _dioClient.get(
+      ApiConfig.carsOwnerListed,
+      queryParameters: {
+        'page': pageKey,
+        'per_page': pageSize,
+        if (searchQuery.trim().isNotEmpty) 'search': searchQuery.trim(),
+      },
+    );
+
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      final rawList = _extractList(body);
+
+      final items = rawList
+          .whereType<Map>()
+          .map((json) =>
+              OwnerListedCar.fromJson(Map<String, dynamic>.from(json)))
+          .toList();
+
+      if (pageKey == 1) {
+        _ownerListedCars.clear();
+      }
+      _ownerListedCars.addAll(items);
+
+      int? total;
+      if (body is Map) {
+        final rawTotal = body['total'] ??
+            (body['pagination'] is Map ? body['pagination']['total'] : null) ??
+            (body['meta'] is Map ? body['meta']['total'] : null) ??
+            (body['summary'] is Map ? body['summary']['total_cars'] : null) ??
+            (body['data'] is Map ? body['data']['total'] : null);
+        if (rawTotal != null) {
+          total = int.tryParse(rawTotal.toString());
+        }
+      }
+      _ownerListedTotal = total ?? _ownerListedCars.length;
+      notifyListeners();
+      return items;
+    }
+
+    throw Exception("Failed to load owner listed cars (${response.statusCode})");
+  }
+
+  List<dynamic> _extractList(dynamic body) {
+    if (body is List) return body;
+    if (body is Map) {
+      final inner = body['data'];
+      if (inner is List) return inner;
+      if (inner is Map && inner['data'] is List) {
+        return inner['data'] as List;
+      }
+      if (body['cars'] is List) return body['cars'] as List;
+    }
+    return [];
+  }
+
+  /// Fetch car audit logs from GET /cars/{id}/audit
+  Future<List<Map<String, dynamic>>> fetchCarAuditLogs(String carId) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return const [];
+    final response = await _dioClient.get('${ApiConfig.cars}/$cleanId/audit');
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      dynamic rawList;
+      if (body is List) {
+        rawList = body;
+      } else if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        final nested = map['data'];
+        if (nested is List) {
+          rawList = nested;
+        } else if (nested is Map) {
+          rawList = nested['audits'] ??
+              nested['audit_logs'] ??
+              nested['logs'] ??
+              nested['history'] ??
+              nested['data'];
+        } else {
+          rawList = map['audits'] ??
+              map['audit_logs'] ??
+              map['logs'] ??
+              map['history'] ??
+              map['results'];
+        }
+      }
+      if (rawList is List) {
+        return rawList
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    }
+    return const [];
+  }
+
+  /// Fetch single car details from GET /cars/{id}
+  Future<Map<String, dynamic>?> fetchCarDetail(String carId) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return null;
+    final response = await _dioClient.get('${ApiConfig.cars}/$cleanId');
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        if (map['data'] is Map) {
+          return Map<String, dynamic>.from(map['data'] as Map);
+        }
+        if (map['car'] is Map) {
+          return Map<String, dynamic>.from(map['car'] as Map);
+        }
+        return map;
+      }
+    }
+    return null;
+  }
+
+  /// Fetch publishing dropdown options from GET /master/publishing-options
+  Future<Map<String, dynamic>?> fetchPublishingOptions() async {
+    final response = await _dioClient.get(ApiConfig.masterPublishingOptions);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        if (map['data'] is Map) {
+          return Map<String, dynamic>.from(map['data'] as Map);
+        }
+        return map;
+      }
+    }
+    return null;
+  }
+
+  String _normalizeMasterImageUrl(String rawImg) {
+    final trimmed = rawImg.trim();
+    if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return '';
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    final cleaned = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
+    return '${ApiConfig.siteUrl}/$cleaned';
+  }
+
+  Future<List<Map<String, String>>> _fetchMasterItemsWithImages(
+    String endpoint, {
+    required List<String> wrapperKeys,
+    required List<String> idKeys,
+    required List<String> nameKeys,
+  }) async {
+    final response = await _dioClient.get(endpoint);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      dynamic rawList = body is List ? body : const [];
+      if (body is Map) {
+        for (final key in wrapperKeys) {
+          if (body[key] is List) {
+            rawList = body[key];
+            break;
+          }
+        }
+      }
+      if (rawList is List) {
+        final items = <Map<String, String>>[];
+        final seen = <String>{};
+        for (final item in rawList) {
+          String id = '';
+          String name = '';
+          String image = '';
+          if (item is String) {
+            name = item.trim();
+          } else if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            for (final k in idKeys) {
+              final rawId = (map[k] ?? '').toString().trim();
+              if (rawId.isNotEmpty && rawId.toLowerCase() != 'null') {
+                id = rawId;
+                break;
+              }
+            }
+            for (final k in nameKeys) {
+              final rawName = (map[k] ?? '').toString().trim();
+              if (rawName.isNotEmpty && rawName.toLowerCase() != 'null') {
+                name = rawName;
+                break;
+              }
+            }
+            for (final key in const [
+              'image_url',
+              'logo_url',
+              'icon_url',
+              'image',
+              'logo',
+              'icon',
+              'thumb',
+            ]) {
+              image = _normalizeMasterImageUrl((map[key] ?? '').toString());
+              if (image.isNotEmpty) break;
+            }
+          }
+          if (name.isNotEmpty && seen.add(name.toLowerCase())) {
+            items.add({'id': id, 'name': name, 'image': image});
+          }
+        }
+        return items;
+      }
+    }
+    return const [];
+  }
+
+  /// Create a master data item via POST /fmc@1357admin/api/master-data/store
+  Future<bool> _createMasterDataItem({
+    required String type,
+    required String name,
+    String? imagePath,
+    Map<String, dynamic>? extraFields,
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return false;
+
+    final formMap = <String, dynamic>{
+      'type': type,
+      'name': cleanName,
+    };
+
+    if (extraFields != null) {
+      extraFields.forEach((key, value) {
+        if (value != null && value.toString().trim().isNotEmpty) {
+          formMap[key] = value.toString().trim();
+        }
+      });
+    }
+
+    final cleanPath = (imagePath ?? '').trim();
+    if (cleanPath.isNotEmpty &&
+        !cleanPath.startsWith('http') &&
+        cleanPath != 'logo.png' &&
+        cleanPath != 'body_type.png' &&
+        cleanPath != 'swatch.png') {
+      final fileName = cleanPath.split(RegExp(r'[/\\]')).last;
+      formMap['image'] =
+          await MultipartFile.fromFile(cleanPath, filename: fileName);
+    }
+
+    final response = await _dioClient.post(
+      '${ApiConfig.siteUrl}/fmc@1357admin/api/master-data/store',
+      data: FormData.fromMap(formMap),
+    );
+
+    return response.statusCode == 200 || response.statusCode == 201;
+  }
+
+  /// Create a new brand/manufacturer via POST /fmc@1357admin/api/master-data/store
+  Future<bool> createMasterBrand({
+    required String name,
+    String? imagePath,
+  }) =>
+      _createMasterDataItem(
+        type: 'brand',
+        name: name,
+        imagePath: imagePath,
+      );
+
+  /// Create a new body type via POST /fmc@1357admin/api/master-data/store
+  Future<bool> createMasterBodyType({
+    required String name,
+    String? imagePath,
+  }) =>
+      _createMasterDataItem(
+        type: 'body_type',
+        name: name,
+        imagePath: imagePath,
+      );
+
+  /// Create a new exterior color via POST /fmc@1357admin/api/master-data/store
+  Future<bool> createMasterColor({
+    required String name,
+    String? colorCode,
+    String? imagePath,
+  }) =>
+      _createMasterDataItem(
+        type: 'color',
+        name: name,
+        imagePath: imagePath,
+        extraFields: {
+          if (colorCode != null && colorCode.trim().isNotEmpty)
+            'color_code': colorCode.trim(),
+        },
+      );
+
+  /// Create a new feature via POST /fmc@1357admin/api/master-data/store
+  Future<bool> createMasterFeature({required String name}) =>
+      _createMasterDataItem(
+        type: 'feature',
+        name: name,
+      );
+
+  /// Delete a master data item via POST /fmc@1357admin/api/master-data/delete
+  Future<bool> _deleteMasterDataItem({
+    required String type,
+    required String id,
+  }) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+
+    final response = await _dioClient.post(
+      '${ApiConfig.siteUrl}/fmc@1357admin/api/master-data/delete',
+      data: FormData.fromMap({
+        'type': type,
+        'id': cleanId,
+      }),
+    );
+
+    return response.statusCode == 200 || response.statusCode == 204;
+  }
+
+  /// Delete a body type via POST /fmc@1357admin/api/master-data/delete
+  Future<bool> deleteMasterBodyType(String id) =>
+      _deleteMasterDataItem(type: 'body_type', id: id);
+
+  /// Delete a feature via POST /fmc@1357admin/api/master-data/delete
+  Future<bool> deleteMasterFeature(String id) =>
+      _deleteMasterDataItem(type: 'feature', id: id);
+
+  /// Fetch master brands/manufacturers with IDs from GET /master/brands
+  Future<List<Map<String, String>>> fetchMasterBrandsWithIds() =>
+      _fetchMasterItemsWithImages(
+        ApiConfig.masterBrands,
+        wrapperKeys: const ['data', 'brands', 'manufacturers'],
+        idKeys: const ['id', 'brand_id'],
+        nameKeys: const [
+          'name',
+          'brand_name',
+          'manufacturer_name',
+          'title',
+          'label',
+        ],
+      );
+
+  /// Fetch master brands/manufacturers from GET /master/brands
+  Future<List<String>> fetchMasterBrands() async {
+    final items = await fetchMasterBrandsWithIds();
+    return items.map((e) => e['name'] ?? '').where((e) => e.isNotEmpty).toList();
+  }
+
+  /// Fetch master models for a brand from GET /master/models?brand_id={id}
+  Future<List<String>> fetchMasterModels({required String brandId}) =>
+      _fetchMasterNameList(
+        ApiConfig.masterModels,
+        queryParameters: {'brand_id': brandId.trim()},
+        wrapperKeys: const ['data', 'models'],
+        nameKeys: const ['name', 'model_name', 'title', 'label'],
+      );
+
+  /// Fetch master body types with images from GET /master/body-types
+  Future<List<Map<String, String>>> fetchMasterBodyTypesWithImages() =>
+      _fetchMasterItemsWithImages(
+        ApiConfig.masterBodyTypes,
+        wrapperKeys: const ['data', 'body_types', 'bodyTypes'],
+        idKeys: const ['id', 'body_type_id'],
+        nameKeys: const ['name', 'body_type_name', 'body_type', 'title', 'label'],
+      );
+
+  /// Fetch master body types from GET /master/body-types
+  Future<List<String>> fetchMasterBodyTypes() => _fetchMasterNameList(
+        ApiConfig.masterBodyTypes,
+        wrapperKeys: const ['data', 'body_types', 'bodyTypes'],
+        nameKeys: const ['name', 'body_type_name', 'body_type', 'title', 'label'],
+      );
+
+  /// Fetch master vehicle features with IDs from GET /master/features
+  Future<List<Map<String, String>>> fetchMasterFeaturesWithIds() =>
+      _fetchMasterItemsWithImages(
+        ApiConfig.masterFeatures,
+        wrapperKeys: const ['data', 'features'],
+        idKeys: const ['id', 'feature_id'],
+        nameKeys: const ['name', 'feature_name', 'title', 'label'],
+      );
+
+  /// Fetch master vehicle features from GET /master/features
+  Future<List<String>> fetchMasterFeatures() => _fetchMasterNameList(
+        ApiConfig.masterFeatures,
+        wrapperKeys: const ['data', 'features'],
+        nameKeys: const ['name', 'feature_name', 'title', 'label'],
+      );
+
+  Future<List<String>> _fetchMasterNameList(
+    String endpoint, {
+    Map<String, dynamic>? queryParameters,
+    required List<String> wrapperKeys,
+    required List<String> nameKeys,
+  }) async {
+    final response =
+        await _dioClient.get(endpoint, queryParameters: queryParameters);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      dynamic rawList = body is List ? body : const [];
+      if (body is Map) {
+        for (final key in wrapperKeys) {
+          if (body[key] is List) {
+            rawList = body[key];
+            break;
+          }
+        }
+      }
+      if (rawList is List) {
+        final items = <String>[];
+        for (final item in rawList) {
+          String name = '';
+          if (item is String) {
+            name = item.trim();
+          } else if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            for (final key in nameKeys) {
+              final v = map[key]?.toString().trim() ?? '';
+              if (v.isNotEmpty) {
+                name = v;
+                break;
+              }
+            }
+          }
+          if (name.isNotEmpty && !items.contains(name)) {
+            items.add(name);
+          }
+        }
+        return items;
+      }
+    }
+    return const [];
+  }
+
+  /// Fetch master exterior colors from GET /master/colors
+  Future<List<Map<String, String>>> fetchMasterColors() async {
+    final response = await _dioClient.get(ApiConfig.masterColors);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      final rawList = body is List
+          ? body
+          : (body is Map
+              ? (body['data'] ?? body['colors'] ?? const [])
+              : const []);
+      if (rawList is List) {
+        final colors = <Map<String, String>>[];
+        final seen = <String>{};
+        for (final item in rawList) {
+          String name = '';
+          String hex = '';
+          if (item is String) {
+            name = item.trim();
+          } else if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            name = (map['name'] ??
+                    map['color_name'] ??
+                    map['title'] ??
+                    map['label'] ??
+                    '')
+                .toString()
+                .trim();
+            hex = (map['hex_code'] ??
+                    map['hex'] ??
+                    map['color_code'] ??
+                    map['code'] ??
+                    '')
+                .toString()
+                .trim();
+          }
+          if (name.isNotEmpty && seen.add(name.toLowerCase())) {
+            colors.add({'name': name, 'hex': hex});
+          }
+        }
+        return colors;
+      }
+    }
+    return const [];
+  }
+
+  /// Fetch master RTO rules and states from GET /master/rto-rules
+  Future<Map<String, dynamic>> fetchMasterRtoRulesData() async {
+    final response = await _dioClient.get(ApiConfig.masterRtoRules);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      final Map<String, dynamic>? rootMap =
+          body is Map ? Map<String, dynamic>.from(body) : null;
+      final Map<String, dynamic>? dataMap =
+          rootMap != null && rootMap['data'] is Map
+              ? Map<String, dynamic>.from(rootMap['data'] as Map)
+              : null;
+
+      dynamic rawRules = body is List ? body : const [];
+      if (rootMap != null) {
+        if (rootMap['rto_rules'] is List) {
+          rawRules = rootMap['rto_rules'];
+        } else if (rootMap['rules'] is List) {
+          rawRules = rootMap['rules'];
+        } else if (rootMap['data'] is List) {
+          rawRules = rootMap['data'];
+        } else if (dataMap != null) {
+          rawRules = dataMap['rto_rules'] ??
+              dataMap['rules'] ??
+              dataMap['items'] ??
+              const [];
+        }
+      }
+
+      final rules = <Map<String, dynamic>>[];
+      if (rawRules is List) {
+        for (final item in rawRules) {
+          if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            final state = (map['state'] ??
+                    map['state_name'] ??
+                    map['rto_state'] ??
+                    map['name'] ??
+                    '')
+                .toString()
+                .trim();
+            final maxPrice = (map['max_price'] ??
+                    map['maxPrice'] ??
+                    map['max_amount'] ??
+                    map['price_limit'] ??
+                    '0')
+                .toString()
+                .trim();
+            final pct = (map['percentage'] ??
+                    map['rate'] ??
+                    map['tax_percentage'] ??
+                    map['rto_percentage'] ??
+                    '0')
+                .toString()
+                .trim();
+            if (state.isNotEmpty) {
+              rules.add({
+                'state': state,
+                'maxPrice': maxPrice,
+                'percentage': pct,
+              });
+            }
+          }
+        }
+      }
+
+      final dynamic rawStates = rootMap?['states'] ??
+          rootMap?['state_list'] ??
+          dataMap?['states'] ??
+          dataMap?['state_list'];
+      final states = <String>[];
+      if (rawStates is List) {
+        for (final item in rawStates) {
+          String s = '';
+          if (item is String) {
+            s = item.trim();
+          } else if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            s = (map['name'] ??
+                    map['state_name'] ??
+                    map['state'] ??
+                    map['label'] ??
+                    map['title'] ??
+                    '')
+                .toString()
+                .trim();
+          }
+          if (s.isNotEmpty &&
+              !states.any((e) => e.toLowerCase() == s.toLowerCase())) {
+            states.add(s);
+          }
+        }
+      }
+
+      return {'rules': rules, 'states': states};
+    }
+    return const {'rules': <Map<String, dynamic>>[], 'states': <String>[]};
+  }
+
+  /// Fetch master RTO rules from GET /master/rto-rules
+  Future<List<Map<String, dynamic>>> fetchMasterRtoRules() async {
+    final data = await fetchMasterRtoRulesData();
+    return List<Map<String, dynamic>>.from(data['rules'] as List? ?? const []);
+  }
+
+  /// Fetch master TCS rules from GET /master/tcs-rules
+  Future<List<Map<String, dynamic>>> fetchMasterTcsRules() async {
+    final response = await _dioClient.get(ApiConfig.masterTcsRules);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      final rawList = body is List
+          ? body
+          : (body is Map
+              ? (body['data'] ??
+                  body['tcs_rules'] ??
+                  body['rules'] ??
+                  const [])
+              : const []);
+      if (rawList is List) {
+        final rules = <Map<String, dynamic>>[];
+        for (final item in rawList) {
+          if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            final abovePrice = (map['above_price'] ??
+                    map['abovePrice'] ??
+                    map['min_price'] ??
+                    map['threshold'] ??
+                    map['price'] ??
+                    '')
+                .toString()
+                .trim();
+            final pct = (map['percentage'] ??
+                    map['rate'] ??
+                    map['tax_percentage'] ??
+                    map['tcs_percentage'] ??
+                    '0')
+                .toString()
+                .trim();
+            if (abovePrice.isNotEmpty) {
+              rules.add({
+                'abovePrice': abovePrice,
+                'percentage': pct,
+              });
+            }
+          }
+        }
+        return rules;
+      }
+    }
+    return const [];
+  }
+
+  /// Fetch master home sections from GET /master/home-sections
+  Future<List<Map<String, dynamic>>> fetchMasterHomeSections() async {
+    final response = await _dioClient.get(ApiConfig.masterHomeSections);
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      final rawList = body is List
+          ? body
+          : (body is Map
+              ? (body['data'] ??
+                  body['home_sections'] ??
+                  body['sections'] ??
+                  const [])
+              : const []);
+      if (rawList is List) {
+        final sections = <Map<String, dynamic>>[];
+        final seen = <String>{};
+        for (final item in rawList) {
+          String name = '';
+          bool hasPriceTabs = false;
+          if (item is String) {
+            name = item.trim();
+          } else if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            name = (map['name'] ??
+                    map['section_name'] ??
+                    map['title'] ??
+                    map['label'] ??
+                    '')
+                .toString()
+                .trim();
+            final rawTabs =
+                map['has_price_tabs'] ?? map['hasPriceTabs'] ?? map['price_tabs'];
+            hasPriceTabs = rawTabs == true ||
+                rawTabs == 1 ||
+                rawTabs?.toString().toLowerCase() == 'true';
+          }
+          if (name.isNotEmpty && seen.add(name.toLowerCase())) {
+            sections.add({'name': name, 'hasPriceTabs': hasPriceTabs});
+          }
+        }
+        return sections;
+      }
+    }
+    return const [];
   }
 
   /// Add a newly created vehicle to the inventory store
@@ -163,6 +780,52 @@ class InventoryViewModel extends ChangeNotifier {
   /// Delete a vehicle from the inventory store
   void deleteVehicle(String id) {
     _vehicles.removeWhere((v) => v.id == id);
+    notifyListeners();
+  }
+
+  /// Update an existing vehicle via POST /fmc@1357admin/cars/{id}
+  Future<bool> updateVehicle({
+    required String carId,
+    required Map<String, dynamic> fields,
+    List<String> imagePaths = const [],
+  }) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return false;
+
+    final formMap = <String, dynamic>{};
+    fields.forEach((key, value) {
+      if (value != null && value.toString().trim().isNotEmpty) {
+        formMap[key] = value.toString().trim();
+      }
+    });
+
+    if (imagePaths.isNotEmpty) {
+      final files = <MultipartFile>[];
+      for (final path in imagePaths) {
+        final cleanPath = path.trim();
+        if (cleanPath.isEmpty || cleanPath.startsWith('http')) continue;
+        final fileName = cleanPath.split(RegExp(r'[/\\]')).last;
+        files.add(await MultipartFile.fromFile(cleanPath, filename: fileName));
+      }
+      if (files.isNotEmpty) {
+        formMap['images[]'] = files;
+      }
+    }
+
+    final response = await _dioClient.post(
+      '${ApiConfig.siteUrl}/fmc@1357admin/cars/$cleanId',
+      data: FormData.fromMap(formMap),
+    );
+
+    return response.statusCode == 200 ||
+        response.statusCode == 201 ||
+        response.statusCode == 302;
+  }
+
+  /// Delete an owner-listed car from the local list
+  void deleteOwnerListedCar(String id) {
+    _ownerListedCars.removeWhere((v) => v.id == id);
+    if (_ownerListedTotal > 0) _ownerListedTotal--;
     notifyListeners();
   }
 

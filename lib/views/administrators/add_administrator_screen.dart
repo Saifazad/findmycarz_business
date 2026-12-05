@@ -10,6 +10,7 @@ import '../../models/administrator_meta_model.dart';
 import '../../models/administrator_model.dart';
 import '../../models/crm_role_model.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
+import '../widgets/app_date_picker_theme.dart';
 
 // Modularized Components, Modals & Steps
 import 'components/admin_bottom_bar.dart';
@@ -804,18 +805,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
       initialDate: DateTime(1996, 1, 1),
       firstDate: DateTime(1950),
       lastDate: DateTime.now(),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF003366),
-              onPrimary: Colors.white,
-              onSurface: Color(0xFF1E293B),
-            ),
-          ),
-          child: child!,
-        );
-      },
+      builder: buildAppDatePickerTheme,
     );
 
     if (picked != null) {

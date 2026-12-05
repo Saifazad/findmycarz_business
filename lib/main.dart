@@ -11,6 +11,8 @@ import 'viewmodels/payout_viewmodel.dart';
 import 'viewmodels/leads_viewmodel.dart';
 import 'viewmodels/inventory_viewmodel.dart';
 import 'viewmodels/theme_viewmodel.dart';
+import 'viewmodels/users_viewmodel.dart';
+import 'viewmodels/cms_viewmodel.dart';
 import 'views/splash/splash_screen.dart';
 
 void main() async {
@@ -42,6 +44,8 @@ void main() async {
         ChangeNotifierProvider(create: (_) => PayoutViewModel()),
         ChangeNotifierProvider(create: (_) => LeadsViewModel()),
         ChangeNotifierProvider(create: (_) => InventoryViewModel()),
+        ChangeNotifierProvider(create: (_) => UsersViewModel()),
+        ChangeNotifierProvider(create: (_) => CmsViewModel()),
         ChangeNotifierProvider(create: (_) => ThemeViewModel()),
       ],
       child: const FindMyCarzBusinessApp(),
@@ -54,6 +58,17 @@ class FindMyCarzBusinessApp extends StatelessWidget {
 
   static final GlobalKey<NavigatorState> _navigatorKey =
       GlobalKey<NavigatorState>();
+
+  static final SnackBarThemeData _snackBarTheme = SnackBarThemeData(
+    backgroundColor: const Color(0xFF10B981),
+    behavior: SnackBarBehavior.floating,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    contentTextStyle: GoogleFonts.poppins(
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      color: Colors.white,
+    ),
+  );
 
   static final ThemeData _lightTheme = ThemeData(
     useMaterial3: true,
@@ -71,6 +86,7 @@ class FindMyCarzBusinessApp extends StatelessWidget {
       foregroundColor: Colors.black87,
       elevation: 0.5,
     ),
+    snackBarTheme: _snackBarTheme,
   );
 
   static final ThemeData _darkTheme = ThemeData(
@@ -91,6 +107,7 @@ class FindMyCarzBusinessApp extends StatelessWidget {
       foregroundColor: Colors.white,
       elevation: 0.5,
     ),
+    snackBarTheme: _snackBarTheme,
   );
 
   @override

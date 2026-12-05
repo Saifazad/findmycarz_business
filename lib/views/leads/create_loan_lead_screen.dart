@@ -1,9 +1,15 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/crm_lead_model.dart';
+import '../../viewmodels/leads_viewmodel.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
+import '../widgets/car_image_preview_dialog.dart';
 
 class CreateLoanLeadScreen extends StatefulWidget {
   const CreateLoanLeadScreen({super.key});
@@ -34,10 +40,6 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     "Select an option",
     "Salaried",
     "Self-Employed",
-    "Business Owner",
-    "Professional",
-    "Retired",
-    "Other",
   ];
   final _incomeSourceCtrl = TextEditingController();
   final _existingEmiCtrl = TextEditingController();
@@ -75,20 +77,6 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     "Kerala",
   ];
   String _selectedCity = "Select an option";
-  final List<String> _cities = [
-    "Select an option",
-    "New Delhi",
-    "Dehradun",
-    "Noida",
-    "Ghaziabad",
-    "Gurgaon",
-    "Mumbai",
-    "Ahmedabad",
-    "Bangalore",
-    "Jaipur",
-    "Lucknow",
-    "Other",
-  ];
   final _cityCtrl = TextEditingController();
   final _fullAddressCtrl = TextEditingController();
 
@@ -170,6 +158,24 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _refreshFormData();
+      }
+    });
+  }
+
+  Future<void> _refreshFormData() async {
+    final vm = context.read<LeadsViewModel>();
+    await Future.wait([
+      vm.fetchLeadAjaxCars(),
+      vm.fetchLeadStates(),
+    ]);
+  }
+
+  @override
   void dispose() {
     _scrollController.dispose();
     _nameCtrl.dispose();
@@ -202,6 +208,31 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
         0,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
+      );
+    }
+  }
+
+  Future<void> _pickDocumentImage(Map<String, dynamic> doc) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+      if (!mounted || picked == null) return;
+      setState(() {
+        doc["isUploaded"] = true;
+        doc["fileName"] = picked.name;
+        doc["filePath"] = picked.path;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "Unable to open gallery",
+            style: GoogleFonts.poppins(fontSize: 12),
+          ),
+        ),
       );
     }
   }
@@ -298,7 +329,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
       },
       child: Scaffold(
         backgroundColor:
-            isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            isDark ? const Color(0xFF0F172A) : AppColors.background,
         appBar: AppBar(
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           elevation: 0.5,
@@ -338,7 +369,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                   border: Border.all(
                     color: isDark
                         ? const Color(0xFF334155)
-                        : const Color(0xFFE2E8F0),
+                        : AppColors.cardBorder,
                     width: 1.2,
                   ),
                   boxShadow: [
@@ -352,13 +383,13 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // ================= 1. HEADER BANNER (IMAGE 2 COLOR PALETTE) =================
+                    // ================= 1. HEADER BANNER (NAVY GRADIENT) =================
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 20, vertical: 18),
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
+                          colors: [AppColors.navyStart, AppColors.navyEnd],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -383,16 +414,16 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                             style: GoogleFonts.poppins(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w400,
-                              color: Colors.white.withValues(alpha: 0.85),
+                              color: Colors.white.withValues(alpha: 0.8),
                             ),
                           ),
                         ],
                       ),
                     ),
 
-                    // ================= 2. STEPPER ROW (IMAGE 1 DESIGN) =================
+                    // ================= 2. STEPPER ROW =================
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: List.generate(4, (index) {
@@ -407,39 +438,39 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                             borderRadius: BorderRadius.circular(24),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
+                                  horizontal: 8, vertical: 2),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   AnimatedContainer(
                                     duration: const Duration(milliseconds: 250),
-                                    width: 38,
-                                    height: 38,
+                                    width: 30,
+                                    height: 30,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: isPassed
-                                          ? const Color(0xFF22C55E)
+                                          ? AppColors.success
                                           : (isCurrent
-                                              ? const Color(0xFF6366F1)
+                                              ? AppColors.navyStart
                                               : (isDark
                                                   ? const Color(0xFF1E293B)
-                                                  : const Color(0xFFF1F5F9))),
+                                                  : AppColors.iconSurface)),
                                       border: Border.all(
                                         color: isPassed
-                                            ? const Color(0xFF22C55E)
+                                            ? AppColors.success
                                             : (isCurrent
-                                                ? const Color(0xFF4F46E5)
+                                                ? AppColors.navyStart
                                                 : (isDark
                                                     ? const Color(0xFF334155)
-                                                    : const Color(0xFFCBD5E1))),
+                                                    : AppColors.stepInactiveBorder)),
                                         width: isCurrent ? 2 : 1,
                                       ),
                                       boxShadow: isCurrent
                                           ? [
                                               BoxShadow(
-                                                color: const Color(0xFF6366F1)
-                                                    .withValues(alpha: 0.35),
-                                                blurRadius: 8,
+                                                color: AppColors.navyStart
+                                                    .withValues(alpha: 0.25),
+                                                blurRadius: 6,
                                                 offset: const Offset(0, 2),
                                               ),
                                             ]
@@ -449,38 +480,40 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                                       child: isPassed
                                           ? const Icon(
                                               Icons.check_rounded,
-                                              size: 18,
+                                              size: 15,
                                               color: Colors.white,
                                             )
                                           : Text(
                                               "${index + 1}",
                                               style: GoogleFonts.poppins(
-                                                fontSize: 13,
+                                                fontSize: 11.5,
                                                 fontWeight: FontWeight.bold,
                                                 color: (isCurrent || isPassed)
                                                     ? Colors.white
                                                     : (isDark
                                                         ? const Color(0xFF94A3B8)
-                                                        : const Color(0xFF64748B)),
+                                                        : AppColors.stepInactiveText),
                                               ),
                                             ),
                                     ),
                                   ),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 4),
                                   Text(
                                     "Step ${index + 1}",
                                     style: GoogleFonts.poppins(
-                                      fontSize: 11,
+                                      fontSize: 10,
                                       fontWeight: isCurrent
                                           ? FontWeight.bold
                                           : FontWeight.w500,
                                       color: isPassed
-                                          ? const Color(0xFF22C55E)
+                                          ? AppColors.success
                                           : (isCurrent
-                                              ? const Color(0xFF22C55E)
+                                              ? (isDark
+                                                  ? Colors.white
+                                                  : AppColors.navyStart)
                                               : (isDark
                                                   ? const Color(0xFF94A3B8)
-                                                  : const Color(0xFF64748B))),
+                                                  : AppColors.stepInactiveText)),
                                     ),
                                   ),
                                 ],
@@ -501,10 +534,15 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
 
                     // ================= 3. SCROLLABLE FORM BODY =================
                     Expanded(
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.all(18),
-                        child: _buildCurrentStepContent(isDark),
+                      child: RefreshIndicator(
+                        color: AppColors.navyStart,
+                        onRefresh: _refreshFormData,
+                        child: SingleChildScrollView(
+                          controller: _scrollController,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(18),
+                          child: _buildCurrentStepContent(isDark),
+                        ),
                       ),
                     ),
 
@@ -529,11 +567,15 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                             child: OutlinedButton(
                               onPressed: _previousStep,
                               style: OutlinedButton.styleFrom(
-                                side: const BorderSide(
-                                  color: Color(0xFF22C55E),
-                                  width: 1.2,
+                                side: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF60A5FA)
+                                      : AppColors.navyStart,
+                                  width: 1.5,
                                 ),
-                                foregroundColor: const Color(0xFF22C55E),
+                                foregroundColor: isDark
+                                    ? const Color(0xFF60A5FA)
+                                    : AppColors.navyStart,
                                 backgroundColor: isDark
                                     ? const Color(0xFF1E293B)
                                     : Colors.white,
@@ -548,7 +590,9 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                                 style: GoogleFonts.poppins(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF22C55E),
+                                  color: isDark
+                                      ? const Color(0xFF60A5FA)
+                                      : AppColors.navyStart,
                                 ),
                               ),
                             ),
@@ -561,8 +605,14 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                               onPressed:
                                   _currentStep < 3 ? _nextStep : _submitForm,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF00A3FF),
+                                backgroundColor: AppColors.navyStart,
                                 foregroundColor: Colors.white,
+                                disabledBackgroundColor: isDark
+                                    ? const Color(0xFF334155)
+                                    : AppColors.iconSurface,
+                                disabledForegroundColor: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : AppColors.neutralMuted,
                                 elevation: 0,
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 13),
@@ -571,7 +621,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                                 ),
                               ),
                               child: Text(
-                                _currentStep < 3 ? "Next" : "Create lead",
+                                _currentStep < 3 ? "Next" : "Save lead",
                                 style: GoogleFonts.poppins(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
@@ -845,22 +895,43 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             isDark: isDark,
           ),
           const SizedBox(height: 12),
-          _buildDropdownField(
+          _buildSearchableDropdownField(
             label: "State",
             isRequired: true,
             value: _selectedState,
-            items: _indianStates,
-            onChanged: (val) {
-              if (val != null) setState(() => _selectedState = val);
-            },
             isDark: isDark,
+            onTap: () {
+              final leadsVm = context.read<LeadsViewModel>();
+              final List<String> stateItems;
+              if (leadsVm.ajaxStates.isEmpty) {
+                stateItems = _indianStates
+                    .where((e) => e != "Select an option")
+                    .toList();
+              } else {
+                final set = <String>{};
+                for (final s in leadsVm.ajaxStates) {
+                  final n = s['name']?.trim() ?? '';
+                  if (n.isNotEmpty) set.add(n);
+                }
+                stateItems = set.toList();
+              }
+              _openSearchableStateSheet(stateItems, isDark: isDark);
+            },
           ),
           const SizedBox(height: 12),
           _buildDropdownField(
             label: "City",
             isRequired: true,
             value: _selectedCity,
-            items: _cities,
+            items: () {
+              final leadsVm = context.watch<LeadsViewModel>();
+              final set = <String>{"Select an option"};
+              for (final c in leadsVm.ajaxCities) {
+                final n = c['name']?.trim() ?? '';
+                if (n.isNotEmpty) set.add(n);
+              }
+              return set.toList();
+            }(),
             onChanged: (val) {
               if (val != null) setState(() => _selectedCity = val);
             },
@@ -894,7 +965,9 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                     style: GoogleFonts.poppins(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF10B981),
+                      color: isDark
+                          ? const Color(0xFF60A5FA)
+                          : AppColors.navyStart,
                     ),
                   ),
                 ),
@@ -914,7 +987,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                   ..._documents.map((doc) {
                     final isUploaded = doc["isUploaded"] as bool;
                     final title = doc["title"] as String;
-                    final fileName = doc["fileName"] as String;
+                    final filePath = (doc["filePath"] ?? "") as String;
 
                     return SizedBox(
                       width: itemWidth,
@@ -922,61 +995,105 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           InkWell(
-                            onTap: () {
-                              setState(() {
-                                doc["isUploaded"] = !isUploaded;
-                                doc["fileName"] = !isUploaded
-                                    ? "${title.toLowerCase().replaceAll(' ', '_')}.pdf"
-                                    : "";
-                              });
-                            },
+                            onTap: isUploaded && filePath.isNotEmpty
+                                ? () => showCarImagePreviewDialog(
+                                    context, [filePath])
+                                : () => _pickDocumentImage(doc),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               width: double.infinity,
                               height: 78,
                               decoration: BoxDecoration(
                                 color: isUploaded
-                                    ? const Color(0xFF22C55E).withValues(alpha: 0.1)
+                                    ? AppColors.success.withValues(alpha: 0.1)
                                     : (isDark
                                         ? const Color(0xFF0B1120)
-                                        : const Color(0xFFF8FAFC)),
+                                        : AppColors.formFieldBg),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                   color: isUploaded
-                                      ? const Color(0xFF22C55E)
+                                      ? AppColors.success
                                       : (isDark
                                           ? const Color(0xFF334155)
-                                          : const Color(0xFFCBD5E1)),
+                                          : AppColors.cardBorder),
                                   width: 1.2,
                                 ),
                               ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              child: Stack(
                                 children: [
-                                  Icon(
-                                    isUploaded
-                                        ? Icons.check_circle_rounded
-                                        : Icons.cloud_upload_rounded,
-                                    size: 24,
-                                    color: isUploaded
-                                        ? const Color(0xFF22C55E)
-                                        : (isDark
-                                            ? const Color(0xFF818CF8)
-                                            : const Color(0xFF6366F1)),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    isUploaded ? "Uploaded" : "Click to upload",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: isUploaded
-                                          ? const Color(0xFF22C55E)
-                                          : (isDark
-                                              ? const Color(0xFF94A3B8)
-                                              : const Color(0xFF64748B)),
+                                  if (isUploaded && filePath.isNotEmpty)
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(9),
+                                      child: Image.file(
+                                        File(filePath),
+                                        width: double.infinity,
+                                        height: 78,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    )
+                                  else
+                                    Center(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            isUploaded
+                                                ? Icons.check_circle_rounded
+                                                : Icons.cloud_upload_rounded,
+                                            size: 24,
+                                            color: isUploaded
+                                                ? AppColors.success
+                                                : (isDark
+                                                    ? const Color(0xFF60A5FA)
+                                                    : AppColors.navyStart),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            isUploaded
+                                                ? "Uploaded"
+                                                : "Click to upload",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                              color: isUploaded
+                                                  ? AppColors.success
+                                                  : (isDark
+                                                      ? const Color(0xFF94A3B8)
+                                                      : AppColors.neutralMuted),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
+                                  if (isUploaded)
+                                    Positioned(
+                                      top: 5,
+                                      right: 5,
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            doc["isUploaded"] = false;
+                                            doc["fileName"] = "";
+                                            doc["filePath"] = "";
+                                          });
+                                        },
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: Container(
+                                          width: 20,
+                                          height: 20,
+                                          decoration: const BoxDecoration(
+                                            color: AppColors.paletteRed,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.close,
+                                            size: 13,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
@@ -991,17 +1108,6 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                             ),
                             textAlign: TextAlign.center,
                           ),
-                          if (isUploaded && fileName.isNotEmpty)
-                            Text(
-                              fileName,
-                              style: GoogleFonts.poppins(
-                                fontSize: 10,
-                                color: const Color(0xFF22C55E),
-                                fontStyle: FontStyle.italic,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                            ),
                         ],
                       ),
                     );
@@ -1012,6 +1118,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                     final index = entry.key;
                     final doc = entry.value;
                     final isUploaded = doc["isUploaded"] as bool;
+                    final filePath = (doc["filePath"] ?? "") as String;
                     final ctrl = doc["controller"] as TextEditingController;
 
                     return SizedBox(
@@ -1020,62 +1127,75 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           InkWell(
-                            onTap: () {
-                              setState(() {
-                                doc["isUploaded"] = !isUploaded;
-                                doc["fileName"] = !isUploaded ? "document.pdf" : "";
-                              });
-                            },
+                            onTap: isUploaded && filePath.isNotEmpty
+                                ? () => showCarImagePreviewDialog(
+                                    context, [filePath])
+                                : () => _pickDocumentImage(doc),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               width: double.infinity,
                               height: 78,
                               decoration: BoxDecoration(
                                 color: isUploaded
-                                    ? const Color(0xFF22C55E).withValues(alpha: 0.1)
+                                    ? AppColors.success.withValues(alpha: 0.1)
                                     : (isDark
                                         ? const Color(0xFF0B1120)
-                                        : const Color(0xFFF8FAFC)),
+                                        : AppColors.formFieldBg),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                   color: isUploaded
-                                      ? const Color(0xFF22C55E)
+                                      ? AppColors.success
                                       : (isDark
                                           ? const Color(0xFF334155)
-                                          : const Color(0xFFBAE6FD)),
+                                          : AppColors.cardBorder),
                                   width: 1.2,
                                 ),
                               ),
                               child: Stack(
                                 children: [
-                                  Center(
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          isUploaded
-                                              ? Icons.check_circle_rounded
-                                              : Icons.cloud_upload_outlined,
-                                          size: 26,
-                                          color: isUploaded
-                                              ? const Color(0xFF22C55E)
-                                              : const Color(0xFF38BDF8),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          isUploaded ? "UPLOADED" : "UPLOAD",
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.bold,
+                                  if (isUploaded && filePath.isNotEmpty)
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(9),
+                                      child: Image.file(
+                                        File(filePath),
+                                        width: double.infinity,
+                                        height: 78,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    )
+                                  else
+                                    Center(
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            isUploaded
+                                                ? Icons.check_circle_rounded
+                                                : Icons.cloud_upload_outlined,
+                                            size: 26,
                                             color: isUploaded
-                                                ? const Color(0xFF22C55E)
-                                                : const Color(0xFF64748B),
-                                            letterSpacing: 0.5,
+                                                ? AppColors.success
+                                                : (isDark
+                                                    ? const Color(0xFF60A5FA)
+                                                    : AppColors.navyStart),
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            isUploaded ? "UPLOADED" : "UPLOAD",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: isUploaded
+                                                  ? AppColors.success
+                                                  : (isDark
+                                                      ? const Color(0xFF94A3B8)
+                                                      : AppColors.neutralMuted),
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
                                   Positioned(
                                     top: 5,
                                     right: 5,
@@ -1091,7 +1211,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                                         width: 20,
                                         height: 20,
                                         decoration: const BoxDecoration(
-                                          color: Color(0xFFEF4444),
+                                          color: AppColors.paletteRed,
                                           shape: BoxShape.circle,
                                         ),
                                         child: const Icon(
@@ -1115,7 +1235,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                               border: Border.all(
                                 color: isDark
                                     ? const Color(0xFF334155)
-                                    : const Color(0xFFCBD5E1),
+                                    : AppColors.formFieldBorder,
                               ),
                             ),
                             child: TextField(
@@ -1131,7 +1251,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                                   fontSize: 11,
                                   color: isDark
                                       ? const Color(0xFF64748B)
-                                      : const Color(0xFF94A3B8),
+                                      : AppColors.formPlaceholder,
                                 ),
                                 border: InputBorder.none,
                                 contentPadding: const EdgeInsets.symmetric(
@@ -1212,14 +1332,15 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     );
   }
 
-  // Section Header matching Image 2 "INCOMING LEADS (7)" Green Color
+  // Section Header matching Add Blog Navy Color
   Widget _buildSectionHeader(String title) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Text(
       title,
       style: GoogleFonts.poppins(
         fontSize: 13.5,
         fontWeight: FontWeight.bold,
-        color: const Color(0xFF10B981), // Green matching Image 1 & Image 2
+        color: isDark ? const Color(0xFF60A5FA) : AppColors.navyStart,
       ),
     );
   }
@@ -1249,14 +1370,14 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                   fontWeight: FontWeight.w600,
                   color: isDark
                       ? const Color(0xFFE2E8F0)
-                      : const Color(0xFF334155),
+                      : AppColors.formLabel,
                 ),
               ),
               if (isRequired)
                 const TextSpan(
                   text: " *",
                   style: TextStyle(
-                    color: Color(0xFFEF4444),
+                    color: AppColors.paletteRed,
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                   ),
@@ -1279,19 +1400,19 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             hintText: hintText,
             hintStyle: GoogleFonts.poppins(
               fontSize: 12.5,
-              color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+              color: isDark ? const Color(0xFF64748B) : AppColors.formPlaceholder,
             ),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             filled: true,
             fillColor:
-                isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
+                isDark ? const Color(0xFF0B1120) : AppColors.formFieldBg,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(
                 color: isDark
                     ? const Color(0xFF334155)
-                    : const Color(0xFFCBD5E1),
+                    : AppColors.formFieldBorder,
               ),
             ),
             enabledBorder: OutlineInputBorder(
@@ -1299,27 +1420,27 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
               borderSide: BorderSide(
                 color: isDark
                     ? const Color(0xFF334155)
-                    : const Color(0xFFCBD5E1),
+                    : AppColors.formFieldBorder,
               ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(
-                color: Color(0xFF00A3FF),
+              borderSide: BorderSide(
+                color: isDark ? const Color(0xFF60A5FA) : AppColors.navyStart,
                 width: 1.5,
               ),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: const BorderSide(
-                color: Color(0xFFEF4444),
+                color: AppColors.paletteRed,
                 width: 1,
               ),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: const BorderSide(
-                color: Color(0xFFEF4444),
+                color: AppColors.paletteRed,
                 width: 1.5,
               ),
             ),
@@ -1351,14 +1472,14 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                   fontWeight: FontWeight.w600,
                   color: isDark
                       ? const Color(0xFFE2E8F0)
-                      : const Color(0xFF334155),
+                      : AppColors.formLabel,
                 ),
               ),
               if (isRequired)
                 const TextSpan(
                   text: " *",
                   style: TextStyle(
-                    color: Color(0xFFEF4444),
+                    color: AppColors.paletteRed,
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                   ),
@@ -1370,11 +1491,11 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
+            color: isDark ? const Color(0xFF0B1120) : AppColors.formFieldBg,
             border: Border.all(
               color: isDark
                   ? const Color(0xFF334155)
-                  : const Color(0xFFCBD5E1),
+                  : AppColors.formFieldBorder,
             ),
             borderRadius: BorderRadius.circular(8),
           ),
@@ -1405,6 +1526,287 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSearchableDropdownField({
+    required String label,
+    bool isRequired = false,
+    required String value,
+    required VoidCallback onTap,
+    required bool isDark,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RichText(
+          text: TextSpan(
+            children: [
+              TextSpan(
+                text: label,
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFFE2E8F0)
+                      : AppColors.formLabel,
+                ),
+              ),
+              if (isRequired)
+                const TextSpan(
+                  text: " *",
+                  style: TextStyle(
+                    color: AppColors.paletteRed,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 5),
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0B1120) : AppColors.formFieldBg,
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF334155)
+                    : AppColors.formFieldBorder,
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    value,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.arrow_drop_down,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openSearchableStateSheet(
+    List<String> options, {
+    required bool isDark,
+  }) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _SearchableStateSheet(
+        options: options,
+        selectedOption: _selectedState,
+        isDark: isDark,
+      ),
+    );
+    if (!mounted || selected == null) return;
+    final leadsVm = context.read<LeadsViewModel>();
+    setState(() {
+      _selectedState = selected;
+      _selectedCity = "Select an option";
+    });
+    final match = leadsVm.ajaxStates.firstWhere(
+      (s) => (s['name'] ?? '').toLowerCase() == selected.toLowerCase(),
+      orElse: () => const {},
+    );
+    final stateId = match['id'] ?? '';
+    if (stateId.isNotEmpty) {
+      leadsVm.fetchLeadAjaxCities(stateId);
+    } else {
+      leadsVm.clearAjaxCities();
+    }
+  }
+}
+
+class _SearchableStateSheet extends StatefulWidget {
+  final List<String> options;
+  final String selectedOption;
+  final bool isDark;
+
+  const _SearchableStateSheet({
+    required this.options,
+    required this.selectedOption,
+    required this.isDark,
+  });
+
+  @override
+  State<_SearchableStateSheet> createState() => _SearchableStateSheetState();
+}
+
+class _SearchableStateSheetState extends State<_SearchableStateSheet> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? widget.options
+        : widget.options
+            .where((o) => o.toLowerCase().contains(_query.toLowerCase()))
+            .toList();
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final topPadding = MediaQuery.viewPaddingOf(context).top;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final fixedHeight = (screenHeight * 0.58).clamp(
+        320.0, (screenHeight - topPadding - 96).clamp(320.0, screenHeight));
+
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: fixedHeight,
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: widget.isDark
+                    ? const Color(0xFF475569)
+                    : const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (val) => setState(() => _query = val.trim()),
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+                decoration: InputDecoration(
+                  hintText: "Search state...",
+                  hintStyle: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: const Color(0xFF94A3B8),
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: Color(0xFF64748B),
+                  ),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _query = '');
+                          },
+                        )
+                      : null,
+                  isDense: true,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: widget.isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: widget.isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Text(
+                          "No state found",
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: widget.isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFF1F5F9),
+                        ),
+                        itemBuilder: (_, i) {
+                          final item = filtered[i];
+                          final isSelected = item == widget.selectedOption;
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              item,
+                              style: GoogleFonts.poppins(
+                                fontSize: 13.5,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: isSelected
+                                    ? const Color(0xFF2563EB)
+                                    : (widget.isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A)),
+                              ),
+                            ),
+                            trailing: isSelected
+                                ? const Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 18,
+                                    color: Color(0xFF2563EB),
+                                  )
+                                : null,
+                            onTap: () {
+                              FocusScope.of(context).unfocus();
+                              Navigator.pop(context, item);
+                            },
+                          );
+                        },
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

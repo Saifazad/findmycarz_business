@@ -6,7 +6,7 @@ import '../../viewmodels/auth_viewmodel.dart';
 class AdminProfileAvatar extends StatelessWidget {
   final double radius;
 
-  const AdminProfileAvatar({super.key, this.radius = 16});
+  const AdminProfileAvatar({super.key, this.radius = 20});
 
   @override
   Widget build(BuildContext context) {

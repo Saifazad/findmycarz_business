@@ -1,6 +1,11 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../viewmodels/cms_viewmodel.dart';
+import '../widgets/app_date_picker_theme.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
 import 'blogs_screen.dart';
@@ -21,13 +26,16 @@ class EditBlogScreen extends StatefulWidget {
 
 class _GalleryMediaItem {
   final String path;
-  final bool isVideo;
+  final bool isVideo = false;
 
-  _GalleryMediaItem({required this.path, this.isVideo = false});
+  _GalleryMediaItem({required this.path});
 }
 
 class _EditBlogScreenState extends State<EditBlogScreen> {
   final ScrollController _scrollController = ScrollController();
+  final _step1FormKey = GlobalKey<FormState>();
+  bool _step1Submitted = false;
+  bool _step2Submitted = false;
   int _currentStep = 0;
 
   late TextEditingController _titleCtrl;
@@ -35,12 +43,17 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
   late TextEditingController _descCtrl;
   late TextEditingController _imagePathCtrl;
   late TextEditingController _dateCtrl;
+  late TextEditingController _publishDateCtrl;
   late List<_GalleryMediaItem> _mediaGallery;
   String _publishingStatus = "Active";
   String _visibility = "Public";
   String _publishDateStr = "2026-09-01 14:26";
+  late String _tempStatus;
+  late String _tempVisibility;
   bool _isEditingStatus = false;
   bool _isEditingVisibility = false;
+  bool _isEditingPublishDate = false;
+  bool _isLoadingBlog = false;
 
   final List<String> _stepTitles = ["Details", "Media", "Publish"];
   final List<String> _stepSubtitles = [
@@ -63,7 +76,45 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     _publishingStatus = widget.blog.isActive ? "Active" : "Draft";
     _visibility = "Public";
     _publishDateStr = "2026-09-01 14:26";
-    _mediaGallery = [];
+    _tempStatus = _publishingStatus;
+    _tempVisibility = _visibility;
+    _publishDateCtrl = TextEditingController(text: _publishDateStr);
+    _mediaGallery = (widget.blog.imagePath != null &&
+            widget.blog.imagePath!.trim().isNotEmpty)
+        ? [_GalleryMediaItem(path: widget.blog.imagePath!)]
+        : [];
+    if (!widget.isAdd && widget.blog.id.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadBlogDetail(widget.blog.id.trim());
+      });
+    }
+  }
+
+  Future<void> _loadBlogDetail(String blogId) async {
+    setState(() => _isLoadingBlog = true);
+    try {
+      final detail = await context.read<CmsViewModel>().fetchBlogDetail(blogId);
+      if (!mounted || detail == null) return;
+      setState(() {
+        if (detail.title.trim().isNotEmpty) _titleCtrl.text = detail.title;
+        if (detail.author.trim().isNotEmpty) _writerCtrl.text = detail.author;
+        if (detail.description != null &&
+            detail.description!.trim().isNotEmpty) {
+          _descCtrl.text = detail.description!;
+        }
+        if (detail.date.trim().isNotEmpty) _dateCtrl.text = detail.date;
+        if (detail.imagePath != null && detail.imagePath!.trim().isNotEmpty) {
+          _imagePathCtrl.text = detail.imagePath!;
+          _mediaGallery = [_GalleryMediaItem(path: detail.imagePath!)];
+        }
+        _publishingStatus = detail.isActive ? "Active" : "Draft";
+        _tempStatus = _publishingStatus;
+      });
+    } catch (_) {
+      // Keep list-passed blog values if detail fetch fails
+    } finally {
+      if (mounted) setState(() => _isLoadingBlog = false);
+    }
   }
 
   @override
@@ -74,7 +125,32 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     _descCtrl.dispose();
     _imagePathCtrl.dispose();
     _dateCtrl.dispose();
+    _publishDateCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickCoverImage() async {
+    try {
+      final picker = ImagePicker();
+      final file = await picker.pickImage(source: ImageSource.gallery);
+      if (file == null || !mounted) return;
+      setState(() {
+        _imagePathCtrl.text = file.path;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _pickGalleryImages() async {
+    try {
+      final picker = ImagePicker();
+      final files = await picker.pickMultiImage();
+      if (files.isEmpty || !mounted) return;
+      setState(() {
+        for (final f in files) {
+          _mediaGallery.add(_GalleryMediaItem(path: f.path));
+        }
+      });
+    } catch (_) {}
   }
 
   void _scrollToTop() {
@@ -89,12 +165,13 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
 
   void _nextStep() {
     if (_currentStep == 0) {
-      if (_titleCtrl.text.trim().isEmpty) {
-        _showError("Title is required");
+      setState(() => _step1Submitted = true);
+      if (!(_step1FormKey.currentState?.validate() ?? false)) {
         return;
       }
-      if (_writerCtrl.text.trim().isEmpty) {
-        _showError("Writer is required");
+    } else if (_currentStep == 1) {
+      setState(() => _step2Submitted = true);
+      if (_imagePathCtrl.text.trim().isEmpty) {
         return;
       }
     }
@@ -132,21 +209,61 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     );
   }
 
-  void _saveBlog() {
+  Future<void> _saveBlog() async {
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
       _showError("Title is required");
       return;
     }
 
-    widget.blog.title = title;
-    widget.blog.author =
+    final author =
         _writerCtrl.text.trim().isEmpty ? "Admin" : _writerCtrl.text.trim();
-    widget.blog.description = _descCtrl.text.trim();
-    widget.blog.imagePath = _imagePathCtrl.text.trim().isNotEmpty
+    final description = _descCtrl.text.trim();
+    final imagePath = _imagePathCtrl.text.trim().isNotEmpty
         ? _imagePathCtrl.text.trim()
         : null;
-    widget.blog.isActive = _publishingStatus == "Active";
+    final isActive = _publishingStatus == "Active";
+
+    setState(() => _isLoadingBlog = true);
+    try {
+      final vm = context.read<CmsViewModel>();
+      if (widget.isAdd) {
+        await vm.createBlog(
+          title: title,
+          author: author,
+          description: description,
+          isActive: isActive,
+          visibility: _visibility,
+          publishDate: _publishDateStr,
+          imagePath: imagePath,
+        );
+      } else {
+        await vm.updateBlog(
+          id: widget.blog.id,
+          title: title,
+          author: author,
+          description: description,
+          isActive: isActive,
+          visibility: _visibility,
+          publishDate: _publishDateStr,
+          imagePath: imagePath,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingBlog = false);
+        _showError(e.toString().replaceFirst('Exception: ', ''));
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _isLoadingBlog = false);
+
+    widget.blog.title = title;
+    widget.blog.author = author;
+    widget.blog.description = description;
+    widget.blog.imagePath = imagePath;
+    widget.blog.isActive = isActive;
     widget.blog.date = _publishDateStr;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -260,9 +377,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.isAdd
-                                ? "Add New Blog"
-                                : "Edit Blog",
+                            widget.isAdd ? "Add New Blog" : "Edit Blog",
                             style: GoogleFonts.poppins(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -284,7 +399,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
 
                     // ================= 2. STEPPER ROW (3 STEPS: Details, Media, Publish) =================
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: List.generate(3, (index) {
@@ -293,20 +408,35 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
 
                           return InkWell(
                             onTap: () {
+                              if (_currentStep == 0 && index > 0) {
+                                setState(() => _step1Submitted = true);
+                                if (!(_step1FormKey.currentState?.validate() ??
+                                    false)) {
+                                  return;
+                                }
+                              }
+                              if (index > 1 &&
+                                  _imagePathCtrl.text.trim().isEmpty) {
+                                setState(() {
+                                  _step2Submitted = true;
+                                  if (_currentStep == 0) _currentStep = 1;
+                                });
+                                return;
+                              }
                               setState(() => _currentStep = index);
                               _scrollToTop();
                             },
                             borderRadius: BorderRadius.circular(24),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
+                                  horizontal: 10, vertical: 2),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   AnimatedContainer(
                                     duration: const Duration(milliseconds: 250),
-                                    width: 38,
-                                    height: 38,
+                                    width: 30,
+                                    height: 30,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: isPassed
@@ -323,7 +453,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                                 ? AppColors.primary
                                                 : (isDark
                                                     ? const Color(0xFF334155)
-                                                    : AppColors.stepInactiveBorder)),
+                                                    : AppColors
+                                                        .stepInactiveBorder)),
                                         width: isCurrent ? 2 : 1,
                                       ),
                                       boxShadow: isCurrent
@@ -341,28 +472,29 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                       child: isPassed
                                           ? const Icon(
                                               Icons.check_rounded,
-                                              size: 18,
+                                              size: 15,
                                               color: Colors.white,
                                             )
                                           : Text(
                                               "${index + 1}",
                                               style: GoogleFonts.poppins(
-                                                fontSize: 13,
+                                                fontSize: 11.5,
                                                 fontWeight: FontWeight.bold,
                                                 color: (isCurrent || isPassed)
                                                     ? Colors.white
                                                     : (isDark
                                                         ? Colors.grey.shade400
-                                                        : AppColors.stepInactiveText),
+                                                        : AppColors
+                                                            .stepInactiveText),
                                               ),
                                             ),
                                     ),
                                   ),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 4),
                                   Text(
                                     _stepTitles[index],
                                     style: GoogleFonts.poppins(
-                                      fontSize: 11,
+                                      fontSize: 10,
                                       fontWeight: isCurrent
                                           ? FontWeight.w600
                                           : FontWeight.w500,
@@ -374,7 +506,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                               ? AppColors.success
                                               : (isDark
                                                   ? Colors.grey.shade400
-                                                  : AppColors.stepInactiveText)),
+                                                  : AppColors
+                                                      .stepInactiveText)),
                                     ),
                                   ),
                                 ],
@@ -392,6 +525,12 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                           ? const Color(0xFF1E293B)
                           : const Color(0xFFF1F5F9),
                     ),
+                    if (_isLoadingBlog)
+                      const LinearProgressIndicator(
+                        minHeight: 2.5,
+                        color: AppColors.primary,
+                        backgroundColor: Color(0xFFE2E8F0),
+                      ),
 
                     // ================= 3. SCROLLABLE FORM BODY =================
                     Expanded(
@@ -508,37 +647,49 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
 
   // ================= STEP 1: DETAILS =================
   Widget _buildDetailsStep(bool isDark) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader("Blog details"),
-        const SizedBox(height: 14),
-
-        _buildFormField(
-          label: "Title",
-          controller: _titleCtrl,
-          hint: "Enter blog title...",
-          isRequired: true,
-        ),
-        const SizedBox(height: 14),
-
-        _buildFormField(
-          label: "Writer",
-          controller: _writerCtrl,
-          hint: "Enter writer name...",
-          isRequired: true,
-        ),
-        const SizedBox(height: 14),
-
-        _buildFormField(
-          label: "Description",
-          controller: _descCtrl,
-          hint: "Write the blog here",
-          isRequired: true,
-          maxLines: 7,
-          minLines: 5,
-        ),
-      ],
+    return Form(
+      key: _step1FormKey,
+      autovalidateMode: _step1Submitted
+          ? AutovalidateMode.onUserInteraction
+          : AutovalidateMode.disabled,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader("Blog details"),
+          const SizedBox(height: 14),
+          _buildFormField(
+            label: "Title",
+            controller: _titleCtrl,
+            hint: "Enter blog title...",
+            isRequired: true,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? "Please enter blog title"
+                : null,
+          ),
+          const SizedBox(height: 14),
+          _buildFormField(
+            label: "Writer",
+            controller: _writerCtrl,
+            hint: "Enter writer name...",
+            isRequired: true,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? "Please enter writer name"
+                : null,
+          ),
+          const SizedBox(height: 14),
+          _buildFormField(
+            label: "Description",
+            controller: _descCtrl,
+            hint: "Write the blog here",
+            isRequired: true,
+            maxLines: 7,
+            minLines: 5,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? "Please enter blog description"
+                : null,
+          ),
+        ],
+      ),
     );
   }
 
@@ -557,6 +708,63 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
         // 2. Cover Image Card (Below Media Gallery)
         _buildCoverImageCard(isDark),
       ],
+    );
+  }
+
+  Widget _buildCoverImagePreview(String path, bool isDark) {
+    Widget fallback() => Container(
+          height: 130,
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.image_outlined,
+                size: 36,
+                color: isDark ? Colors.white54 : Colors.grey.shade600,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                path,
+                style: GoogleFonts.poppins(
+                  fontSize: 11.5,
+                  color: isDark ? Colors.white54 : Colors.grey.shade600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        );
+
+    if (path.startsWith('http')) {
+      return Image.network(
+        path,
+        height: 130,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    }
+    if (path.startsWith('assets/')) {
+      return Image.asset(
+        path,
+        height: 130,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    }
+    return Image.file(
+      File(path),
+      height: 130,
+      width: double.infinity,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => fallback(),
     );
   }
 
@@ -582,16 +790,28 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: "Cover Image"
+          // Header: "Cover Image *"
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Text(
-              "Cover Image",
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-              ),
+            child: Row(
+              children: [
+                Text(
+                  "Cover Image",
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                Text(
+                  " *",
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFFEF4444),
+                  ),
+                ),
+              ],
             ),
           ),
           Divider(
@@ -608,44 +828,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.asset(
-                          _imagePathCtrl.text,
-                          height: 130,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            height: 130,
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF0F172A)
-                                  : const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            alignment: Alignment.center,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.image_outlined,
-                                  size: 36,
-                                  color: isDark
-                                      ? Colors.white54
-                                      : Colors.grey.shade600,
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  _imagePathCtrl.text,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11.5,
-                                    color: isDark
-                                        ? Colors.white54
-                                        : Colors.grey.shade600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        child: _buildCoverImagePreview(
+                            _imagePathCtrl.text, isDark),
                       ),
                       Positioned(
                         top: 8,
@@ -675,38 +859,51 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                       ),
                     ],
                   )
-                : InkWell(
-                    onTap: () {
-                      setState(() {
-                        _imagePathCtrl.text = "assets/images/car.webp";
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: CustomPaint(
-                      painter: _DashedRectPainter(
-                        color: isDark
-                            ? const Color(0xFF475569)
-                            : const Color(0xFFCBD5E1),
-                        dash: 5,
-                        gap: 4,
-                        radius: 8,
-                      ),
-                      child: Container(
-                        width: double.infinity,
-                        height: 120,
-                        alignment: Alignment.center,
-                        child: Text(
-                          "Drag & drop or click to upload",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: isDark
-                                ? Colors.grey.shade400
-                                : const Color(0xFF64748B),
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InkWell(
+                        onTap: _pickCoverImage,
+                        borderRadius: BorderRadius.circular(8),
+                        child: CustomPaint(
+                          painter: _DashedRectPainter(
+                            color: _step2Submitted
+                                ? const Color(0xFFEF4444)
+                                : (isDark
+                                    ? const Color(0xFF475569)
+                                    : const Color(0xFFCBD5E1)),
+                            dash: 5,
+                            gap: 4,
+                            radius: 8,
+                          ),
+                          child: Container(
+                            width: double.infinity,
+                            height: 120,
+                            alignment: Alignment.center,
+                            child: Text(
+                              "Drag & drop or click to upload",
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: isDark
+                                    ? Colors.grey.shade400
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                      if (_step2Submitted) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          "Please upload cover image",
+                          style: GoogleFonts.poppins(
+                            fontSize: 11.5,
+                            color: const Color(0xFFEF4444),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
           ),
         ],
@@ -781,9 +978,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
             child: CustomPaint(
               painter: _DashedRectPainter(
-                color: isDark
-                    ? const Color(0xFF475569)
-                    : const Color(0xFFCBD5E1),
+                color:
+                    isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
                 dash: 5,
                 gap: 4,
                 radius: 8,
@@ -793,21 +989,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                 padding: const EdgeInsets.all(12),
                 child: _mediaGallery.isEmpty
                     ? InkWell(
-                        onTap: () {
-                          setState(() {
-                            _mediaGallery.addAll([
-                              _GalleryMediaItem(
-                                  path: "assets/images/car.webp",
-                                  isVideo: false),
-                              _GalleryMediaItem(
-                                  path: "assets/images/car1.webp",
-                                  isVideo: false),
-                              _GalleryMediaItem(
-                                  path: "assets/images/car.webp",
-                                  isVideo: true),
-                            ]);
-                          });
-                        },
+                        onTap: _pickGalleryImages,
                         borderRadius: BorderRadius.circular(8),
                         child: Container(
                           height: 110,
@@ -871,26 +1053,73 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                       child: Stack(
                                         fit: StackFit.expand,
                                         children: [
-                                          Image.asset(
-                                            item.path,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) =>
-                                                Container(
-                                              color: const Color(0xFF1E293B),
-                                              alignment: Alignment.center,
-                                              child: Icon(
-                                                item.isVideo
-                                                    ? Icons.videocam_outlined
-                                                    : Icons.image_outlined,
-                                                color: Colors.white54,
-                                                size: 20,
-                                              ),
-                                            ),
-                                          ),
+                                          item.path.startsWith('http')
+                                              ? Image.network(
+                                                  item.path,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      Container(
+                                                    color:
+                                                        const Color(0xFF1E293B),
+                                                    alignment: Alignment.center,
+                                                    child: Icon(
+                                                      item.isVideo
+                                                          ? Icons
+                                                              .videocam_outlined
+                                                          : Icons
+                                                              .image_outlined,
+                                                      color: Colors.white54,
+                                                      size: 20,
+                                                    ),
+                                                  ),
+                                                )
+                                              : (item.path.startsWith('assets/')
+                                                  ? Image.asset(
+                                                      item.path,
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder:
+                                                          (_, __, ___) =>
+                                                              Container(
+                                                        color: const Color(
+                                                            0xFF1E293B),
+                                                        alignment:
+                                                            Alignment.center,
+                                                        child: Icon(
+                                                          item.isVideo
+                                                              ? Icons
+                                                                  .videocam_outlined
+                                                              : Icons
+                                                                  .image_outlined,
+                                                          color: Colors.white54,
+                                                          size: 20,
+                                                        ),
+                                                      ),
+                                                    )
+                                                  : Image.file(
+                                                      File(item.path),
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder:
+                                                          (_, __, ___) =>
+                                                              Container(
+                                                        color: const Color(
+                                                            0xFF1E293B),
+                                                        alignment:
+                                                            Alignment.center,
+                                                        child: Icon(
+                                                          item.isVideo
+                                                              ? Icons
+                                                                  .videocam_outlined
+                                                              : Icons
+                                                                  .image_outlined,
+                                                          color: Colors.white54,
+                                                          size: 20,
+                                                        ),
+                                                      ),
+                                                    )),
                                           if (item.isVideo)
                                             Container(
-                                              color: Colors.black.withValues(
-                                                  alpha: 0.25),
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.25),
                                             ),
                                         ],
                                       ),
@@ -904,12 +1133,12 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                             width: 22,
                                             height: 22,
                                             decoration: BoxDecoration(
-                                              color: Colors.black.withValues(
-                                                  alpha: 0.45),
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.45),
                                               shape: BoxShape.circle,
                                               border: Border.all(
-                                                color: Colors.white.withValues(
-                                                    alpha: 0.8),
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.8),
                                                 width: 1,
                                               ),
                                             ),
@@ -933,8 +1162,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                                             _mediaGallery.removeAt(idx);
                                           });
                                         },
-                                        borderRadius:
-                                            BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(10),
                                         child: Container(
                                           width: 18,
                                           height: 18,
@@ -1045,9 +1273,10 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                   },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.primary, width: 1.2),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                    side:
+                        const BorderSide(color: AppColors.primary, width: 1.2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6),
                     ),
@@ -1065,9 +1294,10 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                   onPressed: _showPreviewDialog,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF94A3B8),
-                    side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
+                    side:
+                        const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6),
                     ),
@@ -1101,9 +1331,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     Icon(
                       Icons.vpn_key_outlined,
                       size: 16,
-                      color: isDark
-                          ? Colors.white60
-                          : AppColors.inputIcon,
+                      color: isDark ? Colors.white60 : AppColors.inputIcon,
                     ),
                     const SizedBox(width: 10),
                     Text.rich(
@@ -1111,9 +1339,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                         text: "Status: ",
                         style: GoogleFonts.poppins(
                           fontSize: 13,
-                          color: isDark
-                              ? Colors.white70
-                              : const Color(0xFF475569),
+                          color:
+                              isDark ? Colors.white70 : const Color(0xFF475569),
                         ),
                         children: [
                           TextSpan(
@@ -1133,8 +1360,10 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     InkWell(
                       onTap: () {
                         setState(() {
+                          _tempStatus = _publishingStatus;
                           _isEditingStatus = !_isEditingStatus;
                           _isEditingVisibility = false;
+                          _isEditingPublishDate = false;
                         });
                       },
                       child: Padding(
@@ -1154,58 +1383,107 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                 ),
                 if (_isEditingStatus) ...[
                   const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF0F172A)
-                          : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isDark
-                            ? const Color(0xFF334155)
-                            : const Color(0xFFE2E8F0),
+                  DropdownButtonFormField<String>(
+                    initialValue:
+                        ["Active", "Draft", "Inactive"].contains(_tempStatus)
+                            ? _tempStatus
+                            : "Active",
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
+                    icon: Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 18,
+                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                    ),
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      filled: true,
+                      fillColor:
+                          isDark ? const Color(0xFF0F172A) : Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1),
+                        ),
+                      ),
+                      focusedBorder: const OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(8)),
+                        borderSide: BorderSide(
+                          color: AppColors.primary,
+                          width: 1.5,
+                        ),
                       ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: ["Active", "Draft", "Inactive"].map((s) {
-                        final isSel = _publishingStatus == s;
-                        return InkWell(
-                          onTap: () {
-                            setState(() {
-                              _publishingStatus = s;
-                              _isEditingStatus = false;
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: isSel
-                                  ? AppColors.primary
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              s,
-                              style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                fontWeight: isSel
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                                color: isSel
-                                    ? Colors.white
-                                    : (isDark
-                                        ? Colors.white70
-                                        : const Color(0xFF475569)),
-                              ),
+                    items: ["Active", "Draft", "Inactive"].map((s) {
+                      return DropdownMenuItem<String>(
+                        value: s,
+                        child: Text(s),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() => _tempStatus = val);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            _publishingStatus = _tempStatus;
+                            _isEditingStatus = false;
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 4),
+                          child: Text(
+                            "OK",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
                             ),
                           ),
-                        );
-                      }).toList(),
-                    ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      InkWell(
+                        onTap: () {
+                          setState(() => _isEditingStatus = false);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 4),
+                          child: Text(
+                            "Cancel",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -1216,9 +1494,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     Icon(
                       Icons.visibility_outlined,
                       size: 16,
-                      color: isDark
-                          ? Colors.white60
-                          : AppColors.inputIcon,
+                      color: isDark ? Colors.white60 : AppColors.inputIcon,
                     ),
                     const SizedBox(width: 10),
                     Text.rich(
@@ -1226,9 +1502,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                         text: "Visibility: ",
                         style: GoogleFonts.poppins(
                           fontSize: 13,
-                          color: isDark
-                              ? Colors.white70
-                              : const Color(0xFF475569),
+                          color:
+                              isDark ? Colors.white70 : const Color(0xFF475569),
                         ),
                         children: [
                           TextSpan(
@@ -1248,8 +1523,10 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     InkWell(
                       onTap: () {
                         setState(() {
+                          _tempVisibility = _visibility;
                           _isEditingVisibility = !_isEditingVisibility;
                           _isEditingStatus = false;
+                          _isEditingPublishDate = false;
                         });
                       },
                       child: Padding(
@@ -1268,59 +1545,93 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                   ],
                 ),
                 if (_isEditingVisibility) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF0F172A)
-                          : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isDark
-                            ? const Color(0xFF334155)
-                            : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: ["Public", "Private", "Password"].map((v) {
-                        final isSel = _visibility == v;
+                  const SizedBox(height: 6),
+                  RadioGroup<String>(
+                    groupValue: _tempVisibility,
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() => _tempVisibility = val);
+                      }
+                    },
+                    child: Column(
+                      children: ["Public", "Private"].map((v) {
                         return InkWell(
                           onTap: () {
-                            setState(() {
-                              _visibility = v;
-                              _isEditingVisibility = false;
-                            });
+                            setState(() => _tempVisibility = v);
                           },
-                          borderRadius: BorderRadius.circular(6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: isSel
-                                  ? AppColors.primary
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              v,
-                              style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                fontWeight: isSel
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                                color: isSel
-                                    ? Colors.white
-                                    : (isDark
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Radio<String>(
+                                    value: v,
+                                    activeColor: AppColors.primary,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  v,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    color: isDark
                                         ? Colors.white70
-                                        : const Color(0xFF475569)),
-                              ),
+                                        : const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         );
                       }).toList(),
                     ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            _visibility = _tempVisibility;
+                            _isEditingVisibility = false;
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 4),
+                          child: Text(
+                            "OK",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      InkWell(
+                        onTap: () {
+                          setState(() => _isEditingVisibility = false);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 4),
+                          child: Text(
+                            "Cancel",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -1331,9 +1642,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     Icon(
                       Icons.calendar_today_outlined,
                       size: 16,
-                      color: isDark
-                          ? Colors.white60
-                          : AppColors.inputIcon,
+                      color: isDark ? Colors.white60 : AppColors.inputIcon,
                     ),
                     const SizedBox(width: 10),
                     Text.rich(
@@ -1341,9 +1650,8 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                         text: "Publish: ",
                         style: GoogleFonts.poppins(
                           fontSize: 13,
-                          color: isDark
-                              ? Colors.white70
-                              : const Color(0xFF475569),
+                          color:
+                              isDark ? Colors.white70 : const Color(0xFF475569),
                         ),
                         children: [
                           TextSpan(
@@ -1361,7 +1669,14 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     ),
                     const Spacer(),
                     InkWell(
-                      onTap: _pickPublishDateTime,
+                      onTap: () {
+                        setState(() {
+                          _publishDateCtrl.text = _publishDateStr;
+                          _isEditingPublishDate = !_isEditingPublishDate;
+                          _isEditingStatus = false;
+                          _isEditingVisibility = false;
+                        });
+                      },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 4, vertical: 2),
@@ -1377,6 +1692,104 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     ),
                   ],
                 ),
+                if (_isEditingPublishDate) ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _publishDateCtrl,
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: "YYYY-MM-DD HH:MM",
+                      suffixIcon: IconButton(
+                        icon: const Icon(
+                          Icons.calendar_month_outlined,
+                          size: 18,
+                          color: AppColors.inputIcon,
+                        ),
+                        onPressed: _pickPublishDateTime,
+                      ),
+                      filled: true,
+                      fillColor:
+                          isDark ? const Color(0xFF0F172A) : Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1),
+                        ),
+                      ),
+                      focusedBorder: const OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(8)),
+                        borderSide: BorderSide(
+                          color: AppColors.primary,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            final val = _publishDateCtrl.text.trim();
+                            if (val.isNotEmpty) {
+                              _publishDateStr = val;
+                              _dateCtrl.text = val;
+                            }
+                            _isEditingPublishDate = false;
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 4),
+                          child: Text(
+                            "OK",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      InkWell(
+                        onTap: () {
+                          setState(() => _isEditingPublishDate = false);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 4),
+                          child: Text(
+                            "Cancel",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -1392,6 +1805,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
       initialDate: now,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
+      builder: buildAppDatePickerTheme,
     );
     if (pickedDate == null || !mounted) return;
 
@@ -1409,8 +1823,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     final mm = time.minute.toString().padLeft(2, '0');
 
     setState(() {
-      _publishDateStr = "$y-$m-$d $hh:$mm";
-      _dateCtrl.text = _publishDateStr;
+      _publishDateCtrl.text = "$y-$m-$d $hh:$mm";
     });
   }
 
@@ -1527,8 +1940,11 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     int maxLines = 1,
     IconData? suffixIcon,
     ValueChanged<String>? onChanged,
+    String? Function(String?)? validator,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showErrorIcon =
+        _step1Submitted && isRequired && controller.text.trim().isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1559,7 +1975,11 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
           controller: controller,
           minLines: minLines,
           maxLines: maxLines,
-          onChanged: onChanged,
+          validator: validator,
+          onChanged: (val) {
+            if (_step1Submitted) setState(() {});
+            onChanged?.call(val);
+          },
           style: GoogleFonts.poppins(
             fontSize: 13,
             color: isDark ? Colors.white : Colors.black87,
@@ -1570,23 +1990,36 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
               fontSize: 12.5,
               color: isDark ? Colors.white38 : Colors.grey.shade400,
             ),
-            suffixIcon: suffixIcon != null
-                ? Icon(suffixIcon, size: 18, color: AppColors.inputIcon)
-                : null,
+            errorStyle: GoogleFonts.poppins(
+              fontSize: 11.5,
+              color: const Color(0xFFEF4444),
+            ),
+            suffixIcon: showErrorIcon
+                ? const Icon(
+                    Icons.error_outline,
+                    size: 18,
+                    color: Color(0xFFEF4444),
+                  )
+                : (suffixIcon != null
+                    ? Icon(suffixIcon, size: 18, color: AppColors.inputIcon)
+                    : null),
             filled: true,
-            fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+            fillColor:
+                isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
             ),
             focusedBorder: OutlineInputBorder(
@@ -1596,13 +2029,26 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                 width: 1.5,
               ),
             ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(
+                color: Color(0xFFEF4444),
+                width: 1.2,
+              ),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(
+                color: Color(0xFFEF4444),
+                width: 1.5,
+              ),
+            ),
           ),
         ),
       ],
     );
   }
 }
-
 
 class _DashedRectPainter extends CustomPainter {
   final Color color;

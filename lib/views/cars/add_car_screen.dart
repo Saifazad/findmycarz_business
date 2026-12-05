@@ -1,16 +1,31 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../../core/constants/api_config.dart';
+import '../../core/theme/app_colors.dart';
+import '../../viewmodels/inventory_viewmodel.dart';
+import '../widgets/app_date_picker_theme.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
+import '../widgets/car_image_preview_dialog.dart';
+
+part 'add_car_manufacturer_model_part.dart';
+part 'add_car_body_color_part.dart';
+part 'add_car_sections_rules_part.dart';
+part 'add_car_features_media_seo_part.dart';
 
 class AddCarScreen extends StatefulWidget {
   final String carUid;
+  final String? carApiId;
   final bool isEdit;
   const AddCarScreen({
     super.key,
     this.carUid = "#CARUID979",
+    this.carApiId,
     this.isEdit = false,
   });
 
@@ -22,6 +37,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
   final _formKey = GlobalKey<FormState>();
   final ScrollController _scrollController = ScrollController();
   int _currentStep = 0;
+  bool _isLoadingCarDetail = false;
 
   bool get _isEditMode =>
       widget.isEdit ||
@@ -33,8 +49,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
   // Publishing State (Image 1 & 2)
   bool _publishingExpanded = true;
+  bool _isSubmitting = false;
   String _publishingStatus = "Published";
-  String _location = "VAAHAN BAZA – NITIN KHATRI";
+  String _location = "";
   String _homepageVisibility = "Show";
   String _scheduleOption = "Immediately";
   final List<String> _publishingOptions = [
@@ -44,14 +61,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
     "Pending",
   ];
   bool _isEditingLocation = false;
-  String _selectedLocationWithId = "VAAHAN BAZA – NITIN KHATRI [#187]";
-  final List<String> _locationOptions = [
-    "VAAHAN BAZA – NITIN KHATRI [#187]",
-    "Auto Care Mohammad Sajid [#188]",
-    "Dehradun Main Hub [#101]",
-    "Delhi NCR Hub [#102]",
-    "Find My Car Head Office [#103]",
-  ];
+  String _carLocationId = '';
+  String _selectedLocationWithId = "";
+  final List<String> _locationOptions = [];
   bool _isEditingStatus = false;
   String _tempPublishingStatus = "Draft";
   final List<String> _statusOptionsList = [
@@ -76,7 +88,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
   final _newHomeSectionNameCtrl = TextEditingController();
   bool _newHomeSectionHasPriceTabs = false;
   final Set<String> _hiddenHomeSections = {"Inspected Cars"};
-  String _selectedRtoRule = "Gujarat: Max ₹500,000 (12.00%)";
+  String _selectedRtoRule = "Gujarat: Max â‚¹500,000 (12.00%)";
   bool _rtoRulesExpanded = true;
   bool _isAddingRtoRule = false;
   int? _editingRtoRuleIndex;
@@ -87,7 +99,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
   final _editRtoMaxPriceCtrl = TextEditingController();
   final _editRtoPercentageCtrl = TextEditingController(text: "0");
   final Set<String> _hiddenRtoRules = {};
-  String _selectedTcsRule = "Above ₹500,000 @ 12.00%";
+  String _selectedTcsRule = "Above â‚¹500,000 @ 12.00%";
   bool _tcsRulesExpanded = true;
   bool _isAddingTcsRule = false;
   int? _editingTcsRuleIndex;
@@ -99,21 +111,6 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
   final List<String> _indianStates = [
     "State",
-    "Gujarat",
-    "Maharashtra",
-    "Delhi",
-    "Karnataka",
-    "Tamil Nadu",
-    "Rajasthan",
-    "Uttar Pradesh",
-    "Haryana",
-    "Punjab",
-    "West Bengal",
-    "Kerala",
-    "Telangana",
-    "Andhra Pradesh",
-    "Madhya Pradesh",
-    "Bihar",
   ];
 
   final List<Map<String, dynamic>> _homeSectionsList = [
@@ -126,7 +123,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
     {"name": "Featured Vehicles", "hasPriceTabs": false},
     {"name": "Popular & Trending Cars", "hasPriceTabs": false},
     {"name": "Hot Deals of the Week", "hasPriceTabs": false},
-    {"name": "Budget Friendly (< ₹5 Lakhs)", "hasPriceTabs": true},
+    {"name": "Budget Friendly (< â‚¹5 Lakhs)", "hasPriceTabs": true},
     {"name": "Verified & Certified Cars", "hasPriceTabs": false},
     {"name": "Luxury & Premium Segment", "hasPriceTabs": false},
     {"name": "Recently Added Stock", "hasPriceTabs": false},
@@ -192,6 +189,12 @@ class _AddCarScreenState extends State<AddCarScreen> {
   final _newFeatureNameCtrl = TextEditingController();
   String _selectedManufacturer = "Select";
   String _selectedModel = "Select manufacturer first";
+  final Map<String, String> _brandIdsByName = {};
+  final Map<String, String> _brandImagesByName = {};
+  final Map<String, String> _bodyTypeIdsByName = {};
+  final Map<String, String> _bodyTypeImagesByName = {};
+  final Map<String, String> _featureIdsByName = {};
+  final Set<String> _loadedModelBrands = {};
   String _selectedBodyType = "Select";
   String _selectedExteriorColor = "Select";
   List<String> _selectedFeatures = [];
@@ -387,12 +390,958 @@ class _AddCarScreenState extends State<AddCarScreen> {
     final cleanUid =
         widget.carUid.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
     _permanentUrlSlugCtrl.text = cleanUid.isNotEmpty ? cleanUid : "caruid979";
-    if (_isEditMode) {
-      _selectedManufacturer = "Hyundai";
-      _selectedModel = "ALCAZAR";
-      if (_carNameCtrl.text.isEmpty) {
-        _carNameCtrl.text = "Hyundai ALCAZAR";
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _loadPublishingOptions();
+        _loadMasterBrands();
+        _loadMasterBodyTypes();
+        _loadMasterColors();
+        _loadMasterFeatures();
+        _loadMasterRtoRules();
+        _loadMasterTcsRules();
+        _loadMasterHomeSections();
       }
+    });
+    if (_isEditMode) {
+      final apiId = widget.carApiId?.trim();
+      if (apiId != null && apiId.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _loadCarDetail(apiId);
+        });
+      } else {
+        _selectedManufacturer = "Hyundai";
+        _selectedModel = "ALCAZAR";
+        if (_carNameCtrl.text.isEmpty) {
+          _carNameCtrl.text = "Hyundai ALCAZAR";
+        }
+      }
+    }
+  }
+
+  Future<void> _refreshMasterData() async {
+    await Future.wait([
+      _loadPublishingOptions(),
+      _loadMasterBrands(),
+      _loadMasterBodyTypes(),
+      _loadMasterColors(),
+      _loadMasterFeatures(),
+      _loadMasterRtoRules(),
+      _loadMasterTcsRules(),
+      _loadMasterHomeSections(),
+    ]);
+    if (_isEditMode) {
+      final apiId = widget.carApiId?.trim();
+      if (apiId != null && apiId.isNotEmpty) {
+        await _loadCarDetail(apiId);
+      }
+    }
+  }
+
+  Future<void> _loadCarDetail(String carId) async {
+    setState(() => _isLoadingCarDetail = true);
+    try {
+      final detail =
+          await context.read<InventoryViewModel>().fetchCarDetail(carId);
+      if (!mounted || detail == null) return;
+      setState(() => _applyCarDetail(detail));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "Failed to load car details: ${e.toString().replaceFirst('Exception: ', '')}",
+            style: GoogleFonts.poppins(fontSize: 12),
+          ),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoadingCarDetail = false);
+    }
+  }
+
+  Future<void> _loadPublishingOptions() async {
+    try {
+      final data =
+          await context.read<InventoryViewModel>().fetchPublishingOptions();
+      if (!mounted || data == null) return;
+      setState(() => _applyPublishingOptions(data));
+    } catch (_) {
+      // Keep default fallback publishing options if API fails
+    }
+  }
+
+  Future<void> _loadMasterBrands() async {
+    try {
+      final brandItems =
+          await context.read<InventoryViewModel>().fetchMasterBrandsWithIds();
+      if (!mounted || brandItems.isEmpty) return;
+      final brands = <String>[];
+      setState(() {
+        for (final item in brandItems) {
+          final name = item['name'] ?? '';
+          final id = item['id'] ?? '';
+          final image = item['image'] ?? '';
+          if (name.isNotEmpty) {
+            brands.add(name);
+            if (id.isNotEmpty) {
+              _brandIdsByName[name.toLowerCase()] = id;
+            }
+            if (image.isNotEmpty) {
+              _brandImagesByName[name.toLowerCase()] = image;
+            }
+          }
+        }
+        if (brands.isNotEmpty) {
+          _manufacturers
+            ..clear()
+            ..addAll(brands);
+        }
+        if (_selectedManufacturer != "Select" &&
+            _selectedManufacturer.isNotEmpty &&
+            !_manufacturers.contains(_selectedManufacturer)) {
+          _manufacturers.insert(0, _selectedManufacturer);
+        }
+      });
+      if (_selectedManufacturer != "Select" &&
+          _selectedManufacturer.isNotEmpty &&
+          !_loadedModelBrands.contains(_selectedManufacturer.toLowerCase())) {
+        _loadModelsForBrand(_selectedManufacturer);
+      }
+    } catch (_) {
+      // Keep default fallback manufacturers if API fails
+    }
+  }
+
+  Future<void> _loadModelsForBrand(
+    String brandName, {
+    String? explicitBrandId,
+  }) async {
+    final cleanName = brandName.trim();
+    if (cleanName.isEmpty || cleanName == "Select") return;
+    final brandId =
+        (explicitBrandId != null && explicitBrandId.trim().isNotEmpty)
+            ? explicitBrandId.trim()
+            : _brandIdsByName[cleanName.toLowerCase()];
+    if (brandId == null || brandId.isEmpty) return;
+    try {
+      final models = await context
+          .read<InventoryViewModel>()
+          .fetchMasterModels(brandId: brandId);
+      if (!mounted) return;
+      _loadedModelBrands.add(cleanName.toLowerCase());
+      if (models.isEmpty) return;
+      setState(() {
+        final merged = List<String>.from(models);
+        if (_selectedManufacturer == cleanName &&
+            _selectedModel.isNotEmpty &&
+            _selectedModel != "Select manufacturer first" &&
+            _selectedModel != "Select model" &&
+            !merged.contains(_selectedModel)) {
+          merged.insert(0, _selectedModel);
+        }
+        _modelsByManufacturer[cleanName] = merged;
+      });
+    } catch (_) {
+      // Keep existing fallback models if API fails
+    }
+  }
+
+  Color _parseColorValue(String hex, String name) {
+    final cleaned = hex.replaceAll('#', '').trim();
+    if (cleaned.length == 6 || cleaned.length == 8) {
+      final fullHex = cleaned.length == 6 ? 'FF$cleaned' : cleaned;
+      final parsed = int.tryParse(fullHex, radix: 16);
+      if (parsed != null) return Color(parsed);
+    }
+    final lower = name.toLowerCase();
+    if (lower.contains('white')) return Colors.white;
+    if (lower.contains('silver')) return const Color(0xFFC0C0C0);
+    if (lower.contains('grey') || lower.contains('gray')) {
+      return const Color(0xFF808080);
+    }
+    if (lower.contains('black')) return const Color(0xFF1E293B);
+    if (lower.contains('red')) return const Color(0xFFDC2626);
+    if (lower.contains('blue')) return const Color(0xFF2563EB);
+    if (lower.contains('brown')) return const Color(0xFF78350F);
+    if (lower.contains('gold') || lower.contains('beige')) {
+      return const Color(0xFFD4AF37);
+    }
+    if (lower.contains('green')) return const Color(0xFF16A34A);
+    if (lower.contains('orange')) return const Color(0xFFEA580C);
+    if (lower.contains('yellow')) return const Color(0xFFCA8A04);
+    return const Color(0xFF94A3B8);
+  }
+
+  Future<void> _loadMasterColors() async {
+    try {
+      final colors =
+          await context.read<InventoryViewModel>().fetchMasterColors();
+      if (!mounted || colors.isEmpty) return;
+      setState(() {
+        _exteriorColors
+          ..clear()
+          ..addAll(colors.map((c) {
+            final name = c['name'] ?? '';
+            final colorVal = _parseColorValue(c['hex'] ?? '', name);
+            return {
+              "name": name,
+              "color": colorVal,
+              "border": colorVal.computeLuminance() > 0.8,
+            };
+          }));
+        if (_selectedExteriorColor != "Select" &&
+            _selectedExteriorColor.isNotEmpty &&
+            !_exteriorColors.any((e) => e["name"] == _selectedExteriorColor)) {
+          final colorVal = _parseColorValue('', _selectedExteriorColor);
+          _exteriorColors.insert(0, {
+            "name": _selectedExteriorColor,
+            "color": colorVal,
+            "border": colorVal.computeLuminance() > 0.8,
+          });
+        }
+      });
+    } catch (_) {
+      // Keep default fallback colors if API fails
+    }
+  }
+
+  Future<void> _loadMasterFeatures() async {
+    try {
+      final featureItems = await context
+          .read<InventoryViewModel>()
+          .fetchMasterFeaturesWithIds();
+      if (!mounted || featureItems.isEmpty) return;
+      final features = <String>[];
+      setState(() {
+        for (final item in featureItems) {
+          final name = item['name'] ?? '';
+          final id = item['id'] ?? '';
+          if (name.isNotEmpty) {
+            features.add(name);
+            if (id.isNotEmpty) {
+              _featureIdsByName[name.toLowerCase()] = id;
+            }
+          }
+        }
+        if (features.isNotEmpty) {
+          _featuresList
+            ..clear()
+            ..addAll(features);
+        }
+        for (final sel in _selectedFeatures) {
+          if (sel.isNotEmpty && !_featuresList.contains(sel)) {
+            _featuresList.insert(0, sel);
+          }
+        }
+      });
+    } catch (_) {
+      // Keep default fallback features if API fails
+    }
+  }
+
+  Future<void> _loadMasterBodyTypes() async {
+    try {
+      final bodyTypeItems = await context
+          .read<InventoryViewModel>()
+          .fetchMasterBodyTypesWithImages();
+      if (!mounted || bodyTypeItems.isEmpty) return;
+      final bodyTypes = <String>[];
+      setState(() {
+        for (final item in bodyTypeItems) {
+          final name = item['name'] ?? '';
+          final id = item['id'] ?? '';
+          final image = item['image'] ?? '';
+          if (name.isNotEmpty) {
+            bodyTypes.add(name);
+            if (id.isNotEmpty) {
+              _bodyTypeIdsByName[name.toLowerCase()] = id;
+            }
+            if (image.isNotEmpty) {
+              _bodyTypeImagesByName[name.toLowerCase()] = image;
+            }
+          }
+        }
+        if (bodyTypes.isNotEmpty) {
+          _bodyTypes
+            ..clear()
+            ..addAll(bodyTypes);
+        }
+        if (_selectedBodyType != "Select" &&
+            _selectedBodyType.isNotEmpty &&
+            !_bodyTypes.contains(_selectedBodyType)) {
+          _bodyTypes.insert(0, _selectedBodyType);
+        }
+      });
+    } catch (_) {
+      // Keep default fallback body types if API fails
+    }
+  }
+
+  Future<void> _loadMasterRtoRules() async {
+    try {
+      final data =
+          await context.read<InventoryViewModel>().fetchMasterRtoRulesData();
+      if (!mounted) return;
+      final rules =
+          List<Map<String, dynamic>>.from(data['rules'] as List? ?? const []);
+      final statesFromApi =
+          List<String>.from(data['states'] as List? ?? const []);
+      if (rules.isEmpty && statesFromApi.isEmpty) return;
+      setState(() {
+        if (rules.isNotEmpty) {
+          _rtoRulesList
+            ..clear()
+            ..addAll(rules.map((r) {
+              final rawMax = r['maxPrice']?.toString() ?? '0';
+              final numVal = double.tryParse(rawMax.replaceAll(',', ''));
+              final formattedMax = numVal != null
+                  ? NumberFormat('#,##0', 'en_US').format(numVal)
+                  : rawMax;
+              return {
+                'state': r['state']?.toString() ?? '',
+                'maxPrice': formattedMax,
+                'percentage': r['percentage']?.toString() ?? '0',
+              };
+            }));
+          final formattedRules = _rtoRulesList
+              .map((r) =>
+                  "${r['state']}: Max ₹${r['maxPrice']} (${r['percentage']}%)")
+              .toList();
+          if (formattedRules.isNotEmpty &&
+              !formattedRules.contains(_selectedRtoRule)) {
+            _selectedRtoRule = formattedRules.first;
+          }
+        }
+        final combinedStates = <String>[
+          ...statesFromApi,
+          ..._rtoRulesList
+              .map((r) => r['state']?.toString().trim() ?? '')
+              .where((s) => s.isNotEmpty),
+        ];
+        final uniqueStates = <String>[];
+        for (final st in combinedStates) {
+          if (st.toLowerCase() != 'state' &&
+              !uniqueStates.any((e) => e.toLowerCase() == st.toLowerCase())) {
+            uniqueStates.add(st);
+          }
+        }
+        if (uniqueStates.isNotEmpty) {
+          _indianStates
+            ..clear()
+            ..add("State")
+            ..addAll(uniqueStates);
+          if (_editRtoState != "State" &&
+              _editRtoState.isNotEmpty &&
+              !_indianStates.contains(_editRtoState)) {
+            _indianStates.add(_editRtoState);
+          }
+          if (_newRtoState != "State" &&
+              _newRtoState.isNotEmpty &&
+              !_indianStates.contains(_newRtoState)) {
+            _indianStates.add(_newRtoState);
+          }
+        }
+      });
+    } catch (_) {
+      // Keep default fallback RTO rules if API fails
+    }
+  }
+
+  Future<void> _loadMasterTcsRules() async {
+    try {
+      final rules =
+          await context.read<InventoryViewModel>().fetchMasterTcsRules();
+      if (!mounted || rules.isEmpty) return;
+      setState(() {
+        _tcsRulesList
+          ..clear()
+          ..addAll(rules.map((r) {
+            final rawAbove = r['abovePrice']?.toString() ?? '0';
+            final numVal = double.tryParse(rawAbove.replaceAll(',', ''));
+            final formattedAbove = numVal != null
+                ? NumberFormat('#,##0', 'en_US').format(numVal)
+                : rawAbove;
+            return {
+              'abovePrice': formattedAbove,
+              'percentage': r['percentage']?.toString() ?? '0',
+            };
+          }));
+        final formattedRules = _tcsRulesList
+            .map((r) => "Above ₹${r['abovePrice']} @ ${r['percentage']}%")
+            .toList();
+        if (formattedRules.isNotEmpty &&
+            !formattedRules.contains(_selectedTcsRule)) {
+          _selectedTcsRule = formattedRules.first;
+        }
+      });
+    } catch (_) {
+      // Keep default fallback TCS rules if API fails
+    }
+  }
+
+  Future<void> _loadMasterHomeSections() async {
+    try {
+      final sections =
+          await context.read<InventoryViewModel>().fetchMasterHomeSections();
+      if (!mounted || sections.isEmpty) return;
+      setState(() {
+        _homeSectionsList
+          ..clear()
+          ..addAll(sections);
+        for (final sel in _selectedHomeSections) {
+          if (sel.isNotEmpty &&
+              !_homeSectionsList.any((s) => s['name'] == sel)) {
+            _homeSectionsList.insert(0, {'name': sel, 'hasPriceTabs': false});
+          }
+        }
+      });
+    } catch (_) {
+      // Keep default fallback home sections if API fails
+    }
+  }
+
+  List<String> _extractOptionStrings(dynamic raw,
+      {bool includeIdSuffix = false}) {
+    final result = <String>[];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is String) {
+          final s = item.trim();
+          if (s.isNotEmpty && !result.contains(s)) result.add(s);
+        } else if (item is Map) {
+          final map = Map<String, dynamic>.from(item);
+          final label = _pickField(map, [
+            'label',
+            'name',
+            'full_name',
+            'business_name',
+            'dealership_name',
+            'company_name',
+            'dealer_name',
+            'agent_name',
+            'display_name',
+            'username',
+            'title',
+            'text',
+            'value',
+          ]);
+          if (label.isEmpty) continue;
+          final id = _pickField(map, ['id', 'dealer_id', 'location_id']);
+          final formatted =
+              (includeIdSuffix && id.isNotEmpty && !label.contains('[#'))
+                  ? '$label [#$id]'
+                  : label;
+          if (!result.contains(formatted)) result.add(formatted);
+        }
+      }
+    } else if (raw is Map) {
+      for (final entry in raw.entries) {
+        final s = (entry.value ?? entry.key).toString().trim();
+        if (s.isNotEmpty && !result.contains(s)) result.add(s);
+      }
+    }
+    return result;
+  }
+
+  void _applyPublishingOptions(Map<String, dynamic> data) {
+    List<String> locations = _extractOptionStrings(
+      data['locations'] ??
+          data['location_options'] ??
+          data['dealers'] ??
+          data['dealer_options'] ??
+          data['assigned_dealers'] ??
+          data['showrooms'] ??
+          data['hubs'] ??
+          data['branches'] ??
+          data['agents'] ??
+          data['administrators'] ??
+          data['partners'] ??
+          data['vendors'] ??
+          data['clients'] ??
+          data['users'],
+      includeIdSuffix: true,
+    );
+    if (locations.isEmpty) {
+      const nonLocationKeys = {
+        'statuses',
+        'status_options',
+        'publishing_statuses',
+        'publishing_options',
+        'home_visibilities',
+        'homepage_options',
+        'homepage_visibility',
+        'visibility_options',
+        'homepage',
+      };
+      for (final entry in data.entries) {
+        if (!nonLocationKeys.contains(entry.key.toLowerCase()) &&
+            entry.value is List) {
+          final extracted =
+              _extractOptionStrings(entry.value, includeIdSuffix: true);
+          if (extracted.isNotEmpty) {
+            locations = extracted;
+            break;
+          }
+        }
+      }
+    }
+    if (locations.isNotEmpty) {
+      _locationOptions
+        ..clear()
+        ..addAll(locations);
+      if (_isEditMode && _carLocationId.isNotEmpty) {
+        final byId = _locationOptions.firstWhere(
+          (opt) => opt.contains('[#$_carLocationId]'),
+          orElse: () => '',
+        );
+        if (byId.isNotEmpty) {
+          _selectedLocationWithId = byId;
+          _location = byId.replaceAll(RegExp(r'\s*\[#\d+\]'), '').trim();
+        }
+      }
+      if (!_locationOptions.contains(_selectedLocationWithId)) {
+        final locMatch = _location.trim().isNotEmpty
+            ? _locationOptions.firstWhere(
+                (opt) =>
+                    opt.toLowerCase().contains(_location.trim().toLowerCase()),
+                orElse: () => '',
+              )
+            : '';
+        if (_isEditMode && locMatch.isNotEmpty) {
+          _selectedLocationWithId = locMatch;
+          _location = locMatch.replaceAll(RegExp(r'\s*\[#\d+\]'), '').trim();
+        } else if (_isEditMode && _location.trim().isNotEmpty) {
+          _locationOptions.insert(0, _selectedLocationWithId);
+        } else {
+          _selectedLocationWithId = _locationOptions.first;
+          _location =
+              _selectedLocationWithId.replaceAll(RegExp(r'\s*\[#\d+\]'), '');
+        }
+      }
+    }
+
+    final statuses = _extractOptionStrings(
+      data['statuses'] ??
+          data['status_options'] ??
+          data['publishing_statuses'] ??
+          data['publishing_options'],
+    );
+    if (statuses.isNotEmpty) {
+      _statusOptionsList
+        ..clear()
+        ..addAll(statuses);
+      _publishingOptions
+        ..clear()
+        ..addAll(statuses);
+      if (!_statusOptionsList.contains(_publishingStatus)) {
+        _publishingStatus = _statusOptionsList.first;
+      }
+      if (!_statusOptionsList.contains(_tempPublishingStatus)) {
+        _tempPublishingStatus = _publishingStatus;
+      }
+    }
+
+    final homepage = _extractOptionStrings(
+      data['home_visibilities'] ??
+          data['homepage_options'] ??
+          data['homepage_visibility'] ??
+          data['visibility_options'] ??
+          data['homepage'],
+    );
+    if (homepage.isNotEmpty) {
+      _homepageOptionsList
+        ..clear()
+        ..addAll(homepage);
+      if (!_homepageOptionsList.contains(_homepageVisibility)) {
+        _homepageVisibility = _homepageOptionsList.first;
+      }
+      if (!_homepageOptionsList.contains(_tempHomepageVisibility)) {
+        _tempHomepageVisibility = _homepageVisibility;
+      }
+    }
+  }
+
+  String _pickField(Map<String, dynamic> data, List<String> keys) {
+    for (final key in keys) {
+      final val = data[key];
+      if (val is Map) {
+        final nested = (val['name'] ??
+                val['full_name'] ??
+                val['company_name'] ??
+                val['dealer_name'] ??
+                val['agent_name'] ??
+                val['title'] ??
+                val['label'] ??
+                val['username'] ??
+                val['value'] ??
+                '')
+            .toString()
+            .trim();
+        if (nested.isNotEmpty && nested.toLowerCase() != 'null') return nested;
+      } else if (val != null) {
+        final s = val.toString().trim();
+        if (s.isNotEmpty && s.toLowerCase() != 'null') return s;
+      }
+    }
+    return '';
+  }
+
+  String _matchDropdown(String raw, List<String> options, String fallback) {
+    if (raw.isEmpty) return fallback;
+    final lower = raw.toLowerCase();
+    for (final opt in options) {
+      if (opt.toLowerCase() == lower) return opt;
+    }
+    for (final opt in options) {
+      if (opt.toLowerCase().contains(lower) ||
+          lower.contains(opt.toLowerCase())) {
+        return opt;
+      }
+    }
+    return fallback;
+  }
+
+  void _applyCarDetail(Map<String, dynamic> data) {
+    final carName =
+        _pickField(data, ['car_name', 'title', 'make_model', 'name']);
+    final brand = _pickField(data, ['brand', 'make', 'manufacturer']);
+    final model = _pickField(data, ['model', 'model_name']);
+    final rcNum = _pickField(
+        data, ['rc_number', 'registration_number', 'reg_no', 'reg_number']);
+    final owner = _pickField(data, ['owner_name', 'seller_name']);
+    final year = _pickField(
+        data, ['make_year', 'year', 'model_year', 'manufacturing_year']);
+    final price = _pickField(
+        data, ['asking_price', 'selling_price', 'price', 'expected_price']);
+    final discount = _pickField(data, ['discount', 'discount_amount']);
+    final mileage = _pickField(data, ['mileage', 'fuel_efficiency']);
+    final km = _pickField(data, ['km_driven', 'kms_driven', 'odometer']);
+    final desc = _pickField(data, ['description', 'remarks', 'notes']);
+
+    if (carName.isNotEmpty) {
+      _carNameCtrl.text = carName;
+    } else if (brand.isNotEmpty || model.isNotEmpty) {
+      _carNameCtrl.text = [brand, model].where((e) => e.isNotEmpty).join(' ');
+    }
+    if (rcNum.isNotEmpty) _rcNumberCtrl.text = rcNum;
+    if (owner.isNotEmpty) _ownerNameCtrl.text = owner;
+    if (year.isNotEmpty) _makeYearCtrl.text = year;
+    if (price.isNotEmpty) _askingPriceCtrl.text = price;
+    if (discount.isNotEmpty) _discountCtrl.text = discount;
+    if (mileage.isNotEmpty) _mileageCtrl.text = mileage;
+    if (km.isNotEmpty) _kmDrivenCtrl.text = km;
+    if (desc.isNotEmpty) _descriptionCtrl.text = desc;
+
+    final engineCc = _pickField(data, ['engine_cc', 'cc']);
+    final grossWt = _pickField(data, ['gross_weight']);
+    final unladenWt = _pickField(data, ['unladen_weight']);
+    final cylinders = _pickField(data, ['cylinders', 'no_of_cylinders']);
+    final insComp = _pickField(data, ['insurance_company', 'insurer']);
+    final policyNo = _pickField(data, ['policy_number', 'insurance_policy_no']);
+    final engineNo = _pickField(data, ['engine_number', 'engine_no']);
+    final chassisNo = _pickField(data, ['chassis_number', 'chassis_no']);
+    final financer = _pickField(data, ['financer', 'financier']);
+    if (engineCc.isNotEmpty) _engineCcCtrl.text = engineCc;
+    if (grossWt.isNotEmpty) _grossWeightCtrl.text = grossWt;
+    if (unladenWt.isNotEmpty) _unladenWeightCtrl.text = unladenWt;
+    if (cylinders.isNotEmpty) _cylindersCtrl.text = cylinders;
+    if (insComp.isNotEmpty) _insuranceCompanyCtrl.text = insComp;
+    if (policyNo.isNotEmpty) _policyNumberCtrl.text = policyNo;
+    if (engineNo.isNotEmpty) _engineNumberCtrl.text = engineNo;
+    if (chassisNo.isNotEmpty) _chassisNumberCtrl.text = chassisNo;
+    if (financer.isNotEmpty) _financerCtrl.text = financer;
+
+    final fitness = _pickField(data, ['fitness_valid_upto']);
+    final regDate = _pickField(data, ['registration_date', 'reg_date']);
+    final insExp =
+        _pickField(data, ['insurance_expiry', 'insurance_valid_upto']);
+    final pucc = _pickField(data, ['pucc_valid_upto', 'puc_valid_upto']);
+    if (fitness.isNotEmpty) _fitnessValidUptoCtrl.text = fitness;
+    if (regDate.isNotEmpty) _registrationDateCtrl.text = regDate;
+    if (insExp.isNotEmpty) _insuranceExpiryCtrl.text = insExp;
+    if (pucc.isNotEmpty) _puccValidUptoCtrl.text = pucc;
+
+    final metaTitle = _pickField(data, ['meta_title']);
+    final slug = _pickField(data, ['slug', 'url_slug']);
+    final metaKeywords = _pickField(data, ['meta_keywords']);
+    final metaDesc = _pickField(data, ['meta_description']);
+    if (metaTitle.isNotEmpty) _metaTitleCtrl.text = metaTitle;
+    if (slug.isNotEmpty) _permanentUrlSlugCtrl.text = slug;
+    if (metaKeywords.isNotEmpty) _metaKeywordsCtrl.text = metaKeywords;
+    if (metaDesc.isNotEmpty) _metaDescriptionCtrl.text = metaDesc;
+
+    if (brand.isNotEmpty) {
+      final matchedBrand = _matchDropdown(brand, _manufacturers, brand);
+      if (!_manufacturers.contains(matchedBrand)) {
+        _manufacturers.insert(0, matchedBrand);
+      }
+      _selectedManufacturer = matchedBrand;
+      String brandId = '';
+      for (final key in const ['brand', 'make', 'manufacturer']) {
+        final rawBrand = data[key];
+        if (rawBrand is Map && rawBrand['id'] != null) {
+          brandId = rawBrand['id'].toString().trim();
+          break;
+        }
+      }
+      if (brandId.isEmpty) {
+        brandId = _pickField(data, ['brand_id', 'manufacturer_id']);
+      }
+      if (brandId.isNotEmpty) {
+        _brandIdsByName[matchedBrand.toLowerCase()] = brandId;
+      }
+      if (model.isNotEmpty) {
+        final models = _modelsByManufacturer[_selectedManufacturer] ?? [];
+        final matchedModel = _matchDropdown(model, models, model);
+        if (!models.contains(matchedModel)) {
+          _modelsByManufacturer[_selectedManufacturer] = [
+            matchedModel,
+            ...models
+          ];
+        }
+        _selectedModel = matchedModel;
+      }
+      _loadModelsForBrand(
+        _selectedManufacturer,
+        explicitBrandId: brandId.isNotEmpty ? brandId : null,
+      );
+    }
+
+    final locName = _pickField(data, [
+      'location',
+      'assigned_dealer_name',
+      'assigned_dealer',
+      'administrator_name',
+      'administrator',
+      'dealer_name',
+      'dealer',
+      'showroom_name',
+      'showroom',
+      'branch_name',
+      'branch',
+      'hub',
+      'agent_name',
+      'agent',
+      'company_name',
+    ]);
+    String locId = _pickField(data, [
+      'location_id',
+      'dealer_id',
+      'assigned_dealer_id',
+      'administrator_id',
+      'branch_id',
+      'user_id',
+    ]);
+    if (locId.isEmpty) {
+      for (final key in const [
+        'location',
+        'assigned_dealer',
+        'administrator',
+        'dealer',
+        'showroom',
+        'branch',
+        'user',
+      ]) {
+        final rawLoc = data[key];
+        if (rawLoc is Map && rawLoc['id'] != null) {
+          locId = rawLoc['id'].toString().trim();
+          break;
+        }
+      }
+    }
+    _carLocationId = locId;
+    if (locName.isNotEmpty || locId.isNotEmpty) {
+      final cleanLocName =
+          locName.replaceAll(RegExp(r'\s*\[#\d+\]'), '').trim();
+      final matchedLoc = _locationOptions.firstWhere(
+        (opt) =>
+            (cleanLocName.isNotEmpty &&
+                opt.toLowerCase().contains(cleanLocName.toLowerCase())) ||
+            (locId.isNotEmpty && opt.contains('[#$locId]')),
+        orElse: () => '',
+      );
+      if (matchedLoc.isNotEmpty) {
+        _selectedLocationWithId = matchedLoc;
+        _location = matchedLoc.replaceAll(RegExp(r'\s*\[#\d+\]'), '').trim();
+      } else if (cleanLocName.isNotEmpty) {
+        _location = cleanLocName;
+        _selectedLocationWithId =
+            locId.isNotEmpty ? '$_location [#$locId]' : _location;
+        if (!_locationOptions.contains(_selectedLocationWithId)) {
+          _locationOptions.insert(0, _selectedLocationWithId);
+        }
+      }
+    }
+
+    String pubStatus =
+        _pickField(data, ['publishing_status', 'publish_status', 'status']);
+    if (pubStatus.isEmpty) {
+      final activeFlag = data['is_active'] ?? data['is_published'];
+      if (activeFlag == false || activeFlag == 0 || activeFlag == '0') {
+        pubStatus = 'Inactive';
+      } else if (activeFlag == true || activeFlag == 1 || activeFlag == '1') {
+        pubStatus = 'Published';
+      }
+    } else if (pubStatus == '0') {
+      pubStatus = 'Inactive';
+    } else if (pubStatus == '1') {
+      pubStatus = 'Published';
+    }
+    if (pubStatus.isNotEmpty) {
+      final matchedStatus =
+          _matchDropdown(pubStatus, _publishingOptions, pubStatus);
+      if (!_publishingOptions.contains(matchedStatus)) {
+        _publishingOptions.insert(0, matchedStatus);
+      }
+      if (!_statusOptionsList.contains(matchedStatus)) {
+        _statusOptionsList.insert(0, matchedStatus);
+      }
+      _publishingStatus = matchedStatus;
+      _tempPublishingStatus = matchedStatus;
+    }
+
+    final rawHomepage = data['home_visibility'] ??
+        data['homepage'] ??
+        data['homepage_visibility'] ??
+        data['home_page_visibility'] ??
+        data['homepage_status'] ??
+        data['show_on_homepage'] ??
+        data['is_homepage'] ??
+        data['visibility'];
+    if (rawHomepage != null) {
+      String hpStr = rawHomepage.toString().trim().toLowerCase();
+      if (hpStr == 'true' ||
+          hpStr == '1' ||
+          hpStr == 'yes' ||
+          hpStr == 'public') {
+        hpStr = 'Show';
+      } else if (hpStr == 'false' ||
+          hpStr == '0' ||
+          hpStr == 'no' ||
+          hpStr == 'private') {
+        hpStr = 'Hide';
+      }
+      if (hpStr.isNotEmpty && hpStr != 'null') {
+        final matchedHp =
+            _matchDropdown(hpStr, _homepageOptionsList, _homepageVisibility);
+        _homepageVisibility = matchedHp;
+        _tempHomepageVisibility = matchedHp;
+      }
+    }
+
+    final scheduleVal = _pickField(data, [
+      'schedule',
+      'schedule_at',
+      'scheduled_at',
+      'publish_at',
+      'publishing_schedule',
+      'schedule_date',
+      'scheduled_date',
+      'publish_date',
+      'schedule_time',
+      'schedule_datetime',
+      'published_at',
+    ]);
+    if (scheduleVal.isNotEmpty) {
+      final cleanSchedule = scheduleVal
+          .replaceFirst('T', ' ')
+          .replaceAll(RegExp(r'\.\d+Z?$'), '');
+      _scheduleOption = cleanSchedule;
+      _scheduleCtrl.text = cleanSchedule;
+    }
+
+    final avail = _pickField(data, ['availability', 'car_status']);
+    if (avail.isNotEmpty) {
+      _status = _matchDropdown(avail, _statusOptions, _status);
+    }
+
+    final vType =
+        _pickField(data, ['vehicle_type', 'condition', 'car_type', 'type']);
+    if (vType.isNotEmpty) {
+      _vehicleType =
+          vType.toLowerCase().contains('new') ? 'New car' : 'Used car';
+    }
+
+    final trans = _pickField(data, ['transmission', 'gear_type']);
+    if (trans.isNotEmpty) {
+      _transmission =
+          _matchDropdown(trans, _transmissionOptions, _transmission);
+    }
+
+    final fuel = _pickField(data, ['fuel_type', 'fuel']);
+    if (fuel.isNotEmpty) {
+      _fuelType = _matchDropdown(fuel, _fuelOptions, _fuelType);
+    }
+
+    final own = _pickField(data, ['ownership', 'owner_type', 'owner_number']);
+    if (own.isNotEmpty) {
+      _ownership = _matchDropdown(own, _ownershipOptions, _ownership);
+    }
+
+    final rcSt = _pickField(data, ['rc_status']);
+    if (rcSt.isNotEmpty) {
+      _rcStatus = _matchDropdown(rcSt, _rcStatusOptions, _rcStatus);
+    }
+
+    final seats = _pickField(data, ['seating_capacity', 'seats']);
+    if (seats.isNotEmpty) {
+      _seatingCapacity =
+          _matchDropdown(seats, _seatingOptions, _seatingCapacity);
+    }
+
+    final rto = _pickField(data, ['rto_code', 'rto']);
+    if (rto.isNotEmpty) {
+      _rtoCode = _matchDropdown(rto, _rtoOptions, _rtoCode);
+    }
+
+    // Populate existing car photos into _uploadedImages in Edit mode
+    final resolvedImages = <String>[];
+    void addImageUrl(dynamic raw) {
+      var path = raw?.toString().trim() ?? '';
+      if (path.isEmpty || path.toLowerCase() == 'null') return;
+      if (!path.startsWith('http://') &&
+          !path.startsWith('https://') &&
+          !path.startsWith('assets/')) {
+        if (path.startsWith('/')) path = path.substring(1);
+        path = '${ApiConfig.siteUrl}/$path';
+      }
+      if (!resolvedImages.contains(path) && resolvedImages.length < 20) {
+        resolvedImages.add(path);
+      }
+    }
+
+    final rawGallery = data['images'] ??
+        data['gallery'] ??
+        data['galleries'] ??
+        data['photos'];
+    if (rawGallery is List) {
+      for (final item in rawGallery) {
+        if (item is String) {
+          addImageUrl(item);
+        } else if (item is Map) {
+          addImageUrl(item['image_url'] ??
+              item['image'] ??
+              item['image_path'] ??
+              item['url'] ??
+              item['path'] ??
+              item['image_name']);
+        }
+      }
+    }
+    for (final key in [
+      'thumb_image',
+      'image_url',
+      'cover_image',
+      'thumbnail',
+      'image',
+    ]) {
+      addImageUrl(data[key]);
+    }
+    if (resolvedImages.isNotEmpty) {
+      _uploadedImages
+        ..clear()
+        ..addAll(resolvedImages);
     }
   }
 
@@ -400,9 +1349,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
   String _vehicleType = "Used car";
   String _status = "Available";
   String _rtoCode = "Select RTO";
-  String _seatingCapacity = "Select seats";
-  String _rcStatus = "Select status";
-  String _ownership = "Select ownership";
+  String _seatingCapacity = "Select Seats";
+  String _rcStatus = "Select Status";
+  String _ownership = "Select Ownership";
   String _transmission = "Select...";
   String _fuelType = "Select...";
 
@@ -414,8 +1363,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
   final List<String> _statusOptions = [
     "Available",
     "Sold",
-    "Booked",
-    "Reserved"
+    "Upcoming",
   ];
   final List<String> _rtoOptions = [
     "Select RTO",
@@ -432,37 +1380,45 @@ class _AddCarScreenState extends State<AddCarScreen> {
     "KA-01 (Bangalore)",
   ];
   final List<String> _seatingOptions = [
-    "Select seats",
+    "Select Seats",
+    "1 Seater",
     "2 Seater",
+    "3 Seater",
     "4 Seater",
     "5 Seater",
     "6 Seater",
     "7 Seater",
     "8 Seater",
+    "9 Seater",
+    "10 Seater",
+    "11 Seater",
+    "12 Seater",
   ];
   final List<String> _rcStatusOptions = [
-    "Select status",
+    "Select Status",
     "Active",
-    "Suspended",
+    "Inactive",
     "Expired",
+    "Suspended",
+    "Cancelled",
+    "Surrendered",
     "NOC Issued",
   ];
   final List<String> _ownershipOptions = [
-    "Select ownership",
+    "Select Ownership",
     "1st Owner",
     "2nd Owner",
     "3rd Owner",
     "4th Owner",
-    "Commercial / Fleet",
+    "5th Owner",
   ];
   final List<String> _transmissionOptions = [
     "Select...",
     "Manual",
     "Automatic",
-    "AMT",
-    "IMT",
     "CVT",
     "DCT",
+    "AMT",
   ];
   final List<String> _fuelOptions = [
     "Select...",
@@ -470,7 +1426,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
     "Diesel",
     "CNG",
     "Electric",
-    "Hybrid (Petrol + Electric)",
+    "Petrol+CNG",
   ];
 
   @override
@@ -527,59 +1483,23 @@ class _AddCarScreenState extends State<AddCarScreen> {
     super.dispose();
   }
 
-  // RC Auto-Fill Simulation
   void _fetchRcDetails() {
     final rc = _rcNumberCtrl.text.trim();
     if (rc.isEmpty) {
-      _rcNumberCtrl.text = "DL01CA1234";
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please enter a registration number first."),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
     }
-
-    setState(() {
-      _carNameCtrl.text = "Maruti Suzuki Swift VXI";
-      _ownerNameCtrl.text = "Ramesh Kumar Gupta";
-      _rtoCode = "DL-01 (Delhi North)";
-      _seatingCapacity = "5 Seater";
-      _engineCcCtrl.text = "1197";
-      _grossWeightCtrl.text = "1335";
-      _unladenWeightCtrl.text = "875";
-      _cylindersCtrl.text = "4";
-      _rcStatus = "Active";
-      _registrationDateCtrl.text = "15-08-2022";
-      _fitnessValidUptoCtrl.text = "14-08-2037";
-      _insuranceExpiryCtrl.text = "10-09-2026";
-      _insuranceCompanyCtrl.text = "HDFC ERGO General Insurance";
-      _policyNumberCtrl.text = "POL-23094821";
-      _engineNumberCtrl.text = "K12M9823411";
-      _chassisNumberCtrl.text = "MA3EJEB1S00918234";
-      _financerCtrl.text = "HDFC Bank Ltd.";
-      _puccValidUptoCtrl.text = "22-12-2026";
-      _ownership = "1st Owner";
-      _makeYearCtrl.text = "2022";
-      _fuelType = "Petrol";
-      _transmission = "Manual";
-      _mileageCtrl.text = "22.5";
-      _kmDrivenCtrl.text = "38,500";
-      _askingPriceCtrl.text = "6,45,000";
-      _discountCtrl.text = "5";
-      _descriptionCtrl.text =
-          "Single owner, certified vehicle with zero accidental record. Complete service history at authorized service center. Mint condition.";
-      _selectedManufacturer = "Maruti Suzuki";
-      _selectedModel = "Swift";
-      _selectedBodyType = "Hatchback";
-      _selectedExteriorColor = "White";
-      _selectedFeatures = [
-        "Airbags (Driver & Passenger)",
-        "Anti-Lock Braking System (ABS) with EBD",
-        "Power Windows (Front & Rear)",
-        "Steering Mounted Audio Controls",
-      ];
-    });
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content:
-            Text("RC Details fetched and fields auto-filled successfully!"),
-        backgroundColor: Color(0xFF008844),
+        content: Text("RC verification API is not integrated yet."),
+        backgroundColor: Color(0xFF0EA5E9),
         duration: Duration(seconds: 2),
       ),
     );
@@ -587,34 +1507,41 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
   Future<void> _pickDate(TextEditingController controller) async {
     final now = DateTime.now();
+    DateTime initial = now;
+    final raw = controller.text.trim();
+    if (raw.isNotEmpty) {
+      initial = DateTime.tryParse(raw) ??
+          (() {
+            try {
+              return DateFormat('dd-MM-yyyy').parseStrict(raw);
+            } catch (_) {
+              return now;
+            }
+          })();
+    }
+    final first = DateTime(1990);
+    final last = DateTime(2040);
+    if (initial.isBefore(first)) initial = first;
+    if (initial.isAfter(last)) initial = last;
+
     final picked = await showDatePicker(
       context: context,
-      initialDate: now,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2040),
-      builder: (ctx, child) {
-        return Theme(
-          data: Theme.of(ctx).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF003366),
-              onPrimary: Colors.white,
-              onSurface: Color(0xFF0F172A),
-            ),
-          ),
-          child: child!,
-        );
-      },
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
+      builder: buildAppDatePickerTheme,
     );
 
     if (picked != null) {
       setState(() {
-        controller.text = DateFormat('dd-MM-yyyy').format(picked);
+        controller.text = DateFormat('yyyy-MM-dd').format(picked);
       });
     }
   }
 
-  void _addMockImage() {
-    if (_uploadedImages.length >= 20) {
+  Future<void> _pickGalleryImages() async {
+    final remaining = 20 - _uploadedImages.length;
+    if (remaining <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Maximum 20 images limit reached!"),
@@ -623,9 +1550,30 @@ class _AddCarScreenState extends State<AddCarScreen> {
       );
       return;
     }
-    setState(() {
-      _uploadedImages.add("assets/images/car1.webp");
-    });
+    try {
+      final picked = await ImagePicker().pickMultiImage(imageQuality: 85);
+      if (!mounted || picked.isEmpty) return;
+      final toAdd = picked.take(remaining).map((x) => x.path).toList();
+      setState(() {
+        _uploadedImages.addAll(toAdd);
+      });
+      if (picked.length > remaining) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Maximum 20 images limit reached!"),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Failed to pick image: $e"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   void _scrollToTop() {
@@ -668,7 +1616,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
     }
   }
 
-  void _submitForm() {
+  Future<void> _submitForm() async {
+    if (_isSubmitting) return;
     if (_carNameCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -679,18 +1628,104 @@ class _AddCarScreenState extends State<AddCarScreen> {
       return;
     }
 
+    if (_isEditMode) {
+      final rawApiId = (widget.carApiId ?? '').trim();
+      final targetId = rawApiId.isNotEmpty
+          ? rawApiId
+          : widget.carUid.replaceAll(RegExp(r'[^0-9]'), '');
+      if (targetId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Vehicle ID missing for update."),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      setState(() => _isSubmitting = true);
+      try {
+        final fields = <String, dynamic>{
+          'car_name': _carNameCtrl.text.trim(),
+          'title': _carNameCtrl.text.trim(),
+          if (_selectedManufacturer != "Select") 'brand': _selectedManufacturer,
+          if (_selectedModel != "Select" && _selectedModel != "Select Model")
+            'model': _selectedModel,
+          'rc_number': _rcNumberCtrl.text.trim(),
+          'owner_name': _ownerNameCtrl.text.trim(),
+          'make_year': _makeYearCtrl.text.trim(),
+          'asking_price': _askingPriceCtrl.text.trim(),
+          'discount': _discountCtrl.text.trim(),
+          'mileage': _mileageCtrl.text.trim(),
+          'km_driven': _kmDrivenCtrl.text.trim(),
+          'description': _descriptionCtrl.text.trim(),
+          'engine_cc': _engineCcCtrl.text.trim(),
+          'gross_weight': _grossWeightCtrl.text.trim(),
+          'unladen_weight': _unladenWtCtrlOrEmpty(),
+          'cylinders': _cylindersCtrl.text.trim(),
+          'insurance_company': _insuranceCompanyCtrl.text.trim(),
+          'policy_number': _policyNumberCtrl.text.trim(),
+          'engine_number': _engineNumberCtrl.text.trim(),
+          'chassis_number': _chassisNumberCtrl.text.trim(),
+          'financer': _financerCtrl.text.trim(),
+          'fitness_valid_upto': _fitnessValidUptoCtrl.text.trim(),
+          'registration_date': _registrationDateCtrl.text.trim(),
+          'insurance_expiry': _insuranceExpiryCtrl.text.trim(),
+          'pucc_valid_upto': _puccValidUptoCtrl.text.trim(),
+          'meta_title': _metaTitleCtrl.text.trim(),
+          'slug': _permanentUrlSlugCtrl.text.trim(),
+          'meta_keywords': _metaKeywordsCtrl.text.trim(),
+          'meta_description': _metaDescriptionCtrl.text.trim(),
+          'status': _publishingStatus.toLowerCase(),
+          'homepage_visibility': _homepageVisibility.toLowerCase(),
+          if (_carLocationId.isNotEmpty) 'location_id': _carLocationId,
+        };
+
+        final ok = await context.read<InventoryViewModel>().updateVehicle(
+              carId: targetId,
+              fields: fields,
+            );
+        if (!mounted) return;
+        if (ok) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Vehicle ${widget.carUid} updated successfully!"),
+              backgroundColor: const Color(0xFF008844),
+            ),
+          );
+          Navigator.pop(context, true);
+        } else {
+          setState(() => _isSubmitting = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Failed to update vehicle."),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return;
+    }
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          _isEditMode
-              ? "Vehicle ${widget.carUid} updated successfully!"
-              : "Vehicle ${widget.carUid} added successfully!",
-        ),
+        content: Text("Vehicle ${widget.carUid} added successfully!"),
         backgroundColor: const Color(0xFF008844),
       ),
     );
     Navigator.pop(context);
   }
+
+  String _unladenWtCtrlOrEmpty() => _unladenWeightCtrl.text.trim();
 
   @override
   Widget build(BuildContext context) {
@@ -746,6 +1781,12 @@ class _AddCarScreenState extends State<AddCarScreen> {
         ),
         body: Column(
           children: [
+            if (_isLoadingCarDetail)
+              const LinearProgressIndicator(
+                minHeight: 2.5,
+                color: Color(0xFF10B981),
+                backgroundColor: Color(0xFFE2E8F0),
+              ),
             // Sticky 7-Step Progress Header
             _buildStepProgressBar(),
             const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
@@ -754,16 +1795,21 @@ class _AddCarScreenState extends State<AddCarScreen> {
             Expanded(
               child: Form(
                 key: _formKey,
-                child: SingleChildScrollView(
-                  controller: _scrollController,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildStepContent(),
-                      const SizedBox(height: 16),
-                    ],
+                child: RefreshIndicator(
+                  color: const Color(0xFF003366),
+                  onRefresh: _refreshMasterData,
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildStepContent(),
+                        const SizedBox(height: 16),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1034,7 +2080,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
             Expanded(
               flex: 2,
               child: ElevatedButton.icon(
-                onPressed: _currentStep < 6 ? _nextStep : _submitForm,
+                onPressed: _isSubmitting
+                    ? null
+                    : (_currentStep < 6 ? _nextStep : _submitForm),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF003366),
                   foregroundColor: Colors.white,
@@ -1317,7 +2365,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
         // 1. Engine & Seating Specifications Card
         _buildStepCard(
           title: "Engine & Seating Specifications",
-          subtitle: "Engine size, seating capacity, cylinders & vehicle weights",
+          subtitle:
+              "Engine size, seating capacity, cylinders & vehicle weights",
           icon: Icons.speed_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1326,12 +2375,16 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 children: [
                   _buildFlexibleField(
                     label: "Seating capacity",
-                    child: _buildDropdown(
+                    child: _buildSearchableDropdownTrigger(
                       value: _seatingCapacity,
-                      items: _seatingOptions,
-                      onChanged: (val) {
-                        if (val != null) setState(() => _seatingCapacity = val);
-                      },
+                      onTap: () => _openSearchableOptionSheet(
+                        options: _seatingOptions,
+                        selectedOption: _seatingCapacity,
+                        hintText: "Search seats...",
+                        emptyText: "No seats found",
+                        onSelected: (val) =>
+                            setState(() => _seatingCapacity = val),
+                      ),
                     ),
                   ),
                   _buildFlexibleField(
@@ -1392,29 +2445,35 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 children: [
                   _buildFlexibleField(
                     label: "RTO code *",
-                    child: _buildDropdown(
+                    child: _buildSearchableDropdownTrigger(
                       value: _rtoCode,
-                      items: _rtoOptions,
-                      onChanged: (val) {
-                        if (val != null) setState(() => _rtoCode = val);
-                      },
+                      onTap: () => _openSearchableOptionSheet(
+                        options: _rtoOptions,
+                        selectedOption: _rtoCode,
+                        hintText: "Search RTO...",
+                        emptyText: "No RTO found",
+                        onSelected: (val) => setState(() => _rtoCode = val),
+                      ),
                     ),
                   ),
                   _buildFlexibleField(
                     label: "RC status",
-                    child: _buildDropdown(
+                    child: _buildSearchableDropdownTrigger(
                       value: _rcStatus,
-                      items: _rcStatusOptions,
-                      onChanged: (val) {
-                        if (val != null) setState(() => _rcStatus = val);
-                      },
+                      onTap: () => _openSearchableOptionSheet(
+                        options: _rcStatusOptions,
+                        selectedOption: _rcStatus,
+                        hintText: "Search status...",
+                        emptyText: "No status found",
+                        onSelected: (val) => setState(() => _rcStatus = val),
+                      ),
                     ),
                   ),
                   _buildFlexibleField(
                     label: "Registration date",
                     child: _buildDateField(
                       controller: _registrationDateCtrl,
-                      hintText: "dd-mm-yyyy",
+                      hintText: "YYYY-MM-DD",
                     ),
                   ),
                 ],
@@ -1426,14 +2485,14 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     label: "Fitness valid upto",
                     child: _buildDateField(
                       controller: _fitnessValidUptoCtrl,
-                      hintText: "dd-mm-yyyy",
+                      hintText: "YYYY-MM-DD",
                     ),
                   ),
                   _buildFlexibleField(
                     label: "PUCC valid upto",
                     child: _buildDateField(
                       controller: _puccValidUptoCtrl,
-                      hintText: "dd-mm-yyyy",
+                      hintText: "YYYY-MM-DD",
                     ),
                   ),
                 ],
@@ -1456,7 +2515,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     label: "Insurance expiry",
                     child: _buildDateField(
                       controller: _insuranceExpiryCtrl,
-                      hintText: "dd-mm-yyyy",
+                      hintText: "YYYY-MM-DD",
                     ),
                   ),
                   _buildFlexibleField(
@@ -1524,7 +2583,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
               _buildResponsiveRow(
                 children: [
                   _buildFlexibleField(
-                    label: "Asking price (₹) *",
+                    label: "Asking price (â‚¹) *",
                     child: _buildTextField(
                       controller: _askingPriceCtrl,
                       hintText: "Enter asking price",
@@ -1583,7 +2642,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
         // 3. Vehicle Description Card
         _buildStepCard(
           title: "Vehicle Description",
-          subtitle: "Highlight condition, service records, and special features",
+          subtitle:
+              "Highlight condition, service records, and special features",
           icon: Icons.notes_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1810,7 +2870,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                   _buildPublishingDetailRow(
                     icon: Icons.location_on_outlined,
                     label: "Location:",
-                    value: _location,
+                    value: _location.isNotEmpty ? _location : "Select Location",
                     onEdit: () {
                       setState(() {
                         _isEditingLocation = !_isEditingLocation;
@@ -1820,21 +2880,50 @@ class _AddCarScreenState extends State<AddCarScreen> {
                   ),
                   if (_isEditingLocation) ...[
                     const SizedBox(height: 4),
-                    _buildPublishingDropdown(
-                      value: _locationOptions.contains(_selectedLocationWithId)
-                          ? _selectedLocationWithId
-                          : _locationOptions.first,
-                      items: _locationOptions,
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() {
-                            _selectedLocationWithId = val;
-                            _location =
-                                val.replaceAll(RegExp(r'\s*\[#\d+\]'), '');
-                          });
-                        }
-                      },
-                    ),
+                    if (_locationOptions.isNotEmpty)
+                      InkWell(
+                        onTap: _openSearchableLocationSheet,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _locationOptions
+                                          .contains(_selectedLocationWithId)
+                                      ? _selectedLocationWithId
+                                      : _locationOptions.first,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13.5,
+                                    color: const Color(0xFF0F172A),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const Icon(
+                                Icons.arrow_drop_down,
+                                color: Color(0xFF64748B),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      Text(
+                        "No locations loaded",
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: const Color(0xFF94A3B8),
+                        ),
+                      ),
                     const SizedBox(height: 8),
                     _buildInlineOkButton(
                       onTap: () {
@@ -1866,7 +2955,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     _buildPublishingDropdown(
                       value: _statusOptionsList.contains(_tempPublishingStatus)
                           ? _tempPublishingStatus
-                          : "Draft",
+                          : (_statusOptionsList.isNotEmpty
+                              ? _statusOptionsList.first
+                              : "Draft"),
                       items: _statusOptionsList,
                       onChanged: (val) {
                         if (val != null) {
@@ -1909,7 +3000,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
                       value:
                           _homepageOptionsList.contains(_tempHomepageVisibility)
                               ? _tempHomepageVisibility
-                              : "Show",
+                              : (_homepageOptionsList.isNotEmpty
+                                  ? _homepageOptionsList.first
+                                  : "Show"),
                       items: _homepageOptionsList,
                       onChanged: (val) {
                         if (val != null) {
@@ -1976,6 +3069,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                                 initialDate: DateTime.now(),
                                 firstDate: DateTime(2020),
                                 lastDate: DateTime(2035),
+                                builder: buildAppDatePickerTheme,
                               );
                               if (pickedDate != null) {
                                 if (!mounted) return;
@@ -2032,7 +3126,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     ElevatedButton(
-                      onPressed: _submitForm,
+                      onPressed: _isSubmitting ? null : _submitForm,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF0EA5E9),
                         foregroundColor: Colors.white,
@@ -2059,6 +3153,93 @@ class _AddCarScreenState extends State<AddCarScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildSearchableDropdownTrigger({
+    required String value,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFCBD5E1)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                value,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                  fontSize: 12.5,
+                  color: value.startsWith("Select")
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF0F172A),
+                ),
+              ),
+            ),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: Color(0xFF64748B),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSearchableOptionSheet({
+    required List<String> options,
+    required String selectedOption,
+    required String hintText,
+    required String emptyText,
+    required ValueChanged<String> onSelected,
+  }) async {
+    final filteredOptions =
+        options.where((e) => !e.startsWith("Select")).toList();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _SearchableLocationSheet(
+        options: filteredOptions,
+        selectedOption: selectedOption,
+        hintText: hintText,
+        emptyText: emptyText,
+        compactOnKeyboard: true,
+      ),
+    );
+    if (!mounted || selected == null) return;
+    onSelected(selected);
+  }
+
+  Future<void> _openSearchableLocationSheet() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _SearchableLocationSheet(
+        options: _locationOptions,
+        selectedOption: _selectedLocationWithId,
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _selectedLocationWithId = selected;
+      _location = selected.replaceAll(RegExp(r'\s*\[#\d+\]'), '').trim();
+    });
   }
 
   Widget _buildPublishingDetailRow({
@@ -2134,6 +3315,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
         child: DropdownButton<String>(
           value: items.contains(value) ? value : items.first,
           isExpanded: true,
+          borderRadius: BorderRadius.circular(12),
+          elevation: 6,
+          dropdownColor: Colors.white,
           icon: const Padding(
             padding: EdgeInsets.only(right: 10),
             child:
@@ -2145,16 +3329,74 @@ class _AddCarScreenState extends State<AddCarScreen> {
             fontWeight: FontWeight.normal,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12),
+          selectedItemBuilder: (context) {
+            return items.map((opt) {
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  opt,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: const Color(0xFF1E293B),
+                  ),
+                ),
+              );
+            }).toList();
+          },
           items: items.map((opt) {
+            final currentValue = items.contains(value) ? value : items.first;
+            final isSelected = opt == currentValue;
+            final lower = opt.toLowerCase();
+            final IconData iconData;
+            if (lower.contains("publish") ||
+                lower.contains("active") ||
+                lower.contains("live") ||
+                lower.contains("public")) {
+              iconData = Icons.check_circle_outline_rounded;
+            } else if (lower.contains("draft") ||
+                lower.contains("inactive") ||
+                lower.contains("private")) {
+              iconData = Icons.pause_circle_outline_rounded;
+            } else if (lower.contains("sold")) {
+              iconData = Icons.sell_outlined;
+            } else {
+              iconData = Icons.tune_rounded;
+            }
+
             return DropdownMenuItem<String>(
               value: opt,
-              child: Text(
-                opt,
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: const Color(0xFF1E293B),
-                ),
-                overflow: TextOverflow.ellipsis,
+              child: Row(
+                children: [
+                  Icon(
+                    iconData,
+                    size: 17,
+                    color: isSelected
+                        ? AppColors.primary
+                        : const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      opt,
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w400,
+                        color: isSelected
+                            ? AppColors.primary
+                            : const Color(0xFF1E293B),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (isSelected)
+                    const Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                ],
               ),
             );
           }).toList(),
@@ -2191,10660 +3433,173 @@ class _AddCarScreenState extends State<AddCarScreen> {
       ],
     );
   }
-
-  // ================= MANUFACTURER CARD (IMAGE 2) =================
-  Widget _buildManufacturerCard() {
-    final search = _manufacturerSearchCtrl.text.trim().toLowerCase();
-    final filtered =
-        _manufacturers.where((m) => m.toLowerCase().contains(search)).toList();
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header (Collapsible)
-          InkWell(
-            onTap: () {
-              setState(() {
-                _manufacturerExpanded = !_manufacturerExpanded;
-              });
-            },
-            onLongPress: _showManufacturerPicker,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.copyright_rounded,
-                    color: Color(0xFFF97316),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 12),
-                  RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: "Manufacturer",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
-                          ),
-                        ),
-                        TextSpan(
-                          text: " *",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.red,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!_manufacturerExpanded &&
-                      _selectedManufacturer != "Select") ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _selectedManufacturer,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF2563EB),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  Icon(
-                    _manufacturerExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_up_rounded,
-                    size: 22,
-                    color: const Color(0xFF64748B),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          if (_manufacturerExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Search Bar: Find manufacturer...
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-              child: TextField(
-                controller: _manufacturerSearchCtrl,
-                onChanged: (_) => setState(() {}),
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: const Color(0xFF0F172A),
-                ),
-                decoration: InputDecoration(
-                  hintText: "Find manufacturer...",
-                  hintStyle: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF003366)),
-                  ),
-                  isDense: true,
-                ),
-              ),
-            ),
-
-            // Manufacturer List
-            Container(
-              constraints: const BoxConstraints(maxHeight: 280),
-              child: filtered.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Center(
-                        child: Text(
-                          "No manufacturer found",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: const Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      padding: EdgeInsets.zero,
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF1F5F9),
-                      ),
-                      itemBuilder: (ctx, i) {
-                        final mfg = filtered[i];
-                        final isSelected = _selectedManufacturer == mfg;
-                        return _buildManufacturerRowItem(mfg, isSelected);
-                      },
-                    ),
-            ),
-
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Footer Button: + Add Manufacturer
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _isAddingManufacturer = !_isAddingManufacturer;
-                });
-              },
-              onLongPress: _showAddManufacturerDialog,
-              borderRadius: _isAddingManufacturer
-                  ? BorderRadius.zero
-                  : const BorderRadius.vertical(bottom: Radius.circular(10)),
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: _isAddingManufacturer
-                      ? BorderRadius.zero
-                      : const BorderRadius.vertical(
-                          bottom: Radius.circular(10)),
-                ),
-                child: Text(
-                  "+ Add Manufacturer",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF059669),
-                  ),
-                ),
-              ),
-            ),
-
-            // Inline Add Manufacturer Form (Matching Image: media_1795244877941_05819741.png)
-            if (_isAddingManufacturer) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Add Manufacturer ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Manufacturer Image",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Dashed border container for image
-                    _buildDashedBorderContainer(
-                      onTap: () {
-                        setState(() {
-                          if (_newManufacturerImageMock == null) {
-                            _newManufacturerImageMock = "logo.png";
-                          } else {
-                            _newManufacturerImageMock = null;
-                          }
-                        });
-                      },
-                      child: _newManufacturerImageMock == null
-                          ? const Icon(
-                              Icons.image_outlined,
-                              size: 32,
-                              color: Color(0xFF818CF8),
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: Color(0xFF14B8A6),
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  "Image selected",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF1E293B),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(
-                                  Icons.close_rounded,
-                                  size: 16,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ],
-                            ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Text(
-                      "Manufacturer Name",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: double.infinity,
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _newManufacturerNameCtrl,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "Name",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: _saveNewManufacturer,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              _isAddingManufacturer = false;
-                              _newManufacturerNameCtrl.clear();
-                              _newManufacturerImageMock = null;
-                            });
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildManufacturerRowItem(
-    String mfg,
-    bool isSelected, {
-    VoidCallback? onTapOverride,
-    VoidCallback? onStateChange,
-  }) {
-    final isHidden = _hiddenManufacturers.contains(mfg);
-    return InkWell(
-      onTap: onTapOverride ??
-          () {
-            setState(() {
-              _selectedManufacturer = mfg;
-              if (_selectedModel == "Select manufacturer first") {
-                _selectedModel = "Select model";
-              }
-            });
-            onStateChange?.call();
-          },
-      child: Container(
-        decoration: isSelected
-            ? const BoxDecoration(
-                border: Border(
-                  left: BorderSide(color: Color(0xFF2563EB), width: 3.5),
-                ),
-              )
-            : null,
-        padding: EdgeInsets.symmetric(
-            horizontal: isSelected ? 10.5 : 14, vertical: 10),
-        child: Row(
-          children: [
-            // Radio button
-            Icon(
-              isSelected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              size: 20,
-              color: isSelected
-                  ? const Color(0xFF10B981)
-                  : const Color(0xFFCBD5E1),
-            ),
-            const SizedBox(width: 12),
-
-            // Brand Logo container
-            _buildBrandLogoWidget(mfg),
-            const SizedBox(width: 12),
-
-            // Manufacturer Name
-            Expanded(
-              child: Text(
-                mfg,
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
-                  decoration: isHidden ? TextDecoration.lineThrough : null,
-                  decorationColor: const Color(0xFF94A3B8),
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-
-            // Action 1: Eye (Toggle Hide & Select)
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedManufacturer = mfg;
-                  if (_selectedModel == "Select manufacturer first") {
-                    _selectedModel = "Select model";
-                  }
-                  if (_hiddenManufacturers.contains(mfg)) {
-                    _hiddenManufacturers.remove(mfg);
-                  } else {
-                    _hiddenManufacturers.add(mfg);
-                  }
-                });
-                onStateChange?.call();
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: Icon(
-                  isHidden
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 19,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF14B8A6),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 2: Edit
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedManufacturer = mfg;
-                  if (_selectedModel == "Select manufacturer first") {
-                    _selectedModel = "Select model";
-                  }
-                });
-                onStateChange?.call();
-                _editManufacturerDialog(mfg, onUpdated: onStateChange);
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.edit_outlined,
-                  size: 18,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 3: Delete
-            InkWell(
-              onTap: () =>
-                  _deleteManufacturerDialog(mfg, onDeleted: onStateChange),
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 19,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCircleRing() {
-    return Container(
-      width: 8,
-      height: 8,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFF475569), width: 1.1),
-      ),
-    );
-  }
-
-  Widget _buildBrandLogoWidget(String mfg) {
-    Widget inner;
-    final upper = mfg.toUpperCase();
-
-    if (upper.contains("AUDI")) {
-      inner = SizedBox(
-        width: 24,
-        height: 10,
-        child: Stack(
-          alignment: Alignment.centerLeft,
-          children: [
-            Positioned(left: 0, child: _buildCircleRing()),
-            Positioned(left: 5, child: _buildCircleRing()),
-            Positioned(left: 10, child: _buildCircleRing()),
-            Positioned(left: 15, child: _buildCircleRing()),
-          ],
-        ),
-      );
-    } else if (upper.contains("BMW INDIA")) {
-      inner = const Icon(
-        Icons.directions_car_rounded,
-        size: 16,
-        color: Color(0xFF0F172A),
-      );
-    } else if (upper.contains("BMW")) {
-      inner = Container(
-        width: 14,
-        height: 14,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF0F172A), width: 1.2),
-          color: const Color(0xFF0284C7),
-        ),
-        child: Center(
-          child: Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      );
-    } else if (upper.contains("CITROEN")) {
-      inner = const Icon(
-        Icons.keyboard_double_arrow_up_rounded,
-        size: 16,
-        color: Color(0xFFE11D48),
-      );
-    } else if (upper.contains("FORCE")) {
-      inner = Container(
-        width: 14,
-        height: 14,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF2563EB), width: 1.2),
-        ),
-        child: const Center(
-          child: Text(
-            "F",
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF2563EB),
-            ),
-          ),
-        ),
-      );
-    } else if (upper.contains("MERCEDES")) {
-      inner = const Icon(
-        Icons.change_history_rounded,
-        size: 15,
-        color: Color(0xFF334155),
-      );
-    } else {
-      inner = Text(
-        mfg.isNotEmpty ? mfg.substring(0, 1).toUpperCase() : "M",
-        style: GoogleFonts.poppins(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          color: const Color(0xFF003366),
-        ),
-      );
-    }
-
-    return Container(
-      width: 38,
-      height: 26,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Center(child: inner),
-    );
-  }
-
-  Widget _buildCircleRingDetailed({double size = 28, double stroke = 2.2}) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFF475569), width: stroke),
-      ),
-    );
-  }
-
-  Widget _buildBrandLogoDetailed(String mfg) {
-    final upper = mfg.toUpperCase();
-    if (upper.contains("AUDI")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 84,
-            height: 28,
-            child: Stack(
-              children: [
-                Positioned(
-                    left: 0,
-                    child: _buildCircleRingDetailed(size: 28, stroke: 2.2)),
-                Positioned(
-                    left: 18,
-                    child: _buildCircleRingDetailed(size: 28, stroke: 2.2)),
-                Positioned(
-                    left: 36,
-                    child: _buildCircleRingDetailed(size: 28, stroke: 2.2)),
-                Positioned(
-                    left: 54,
-                    child: _buildCircleRingDetailed(size: 28, stroke: 2.2)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            "Audi",
-            style: GoogleFonts.poppins(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFFE50914),
-              letterSpacing: 0.5,
-            ),
-          ),
-        ],
-      );
-    } else if (upper.contains("BMW INDIA")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.directions_car_rounded,
-            size: 30,
-            color: Color(0xFF0F172A),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "BMW INDIA",
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
-        ],
-      );
-    } else if (upper.contains("BMW")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF0F172A), width: 2),
-              color: const Color(0xFF0284C7),
-            ),
-            child: Center(
-              child: Container(
-                width: 14,
-                height: 14,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "BMW",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
-        ],
-      );
-    } else if (upper.contains("CITROEN")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.keyboard_double_arrow_up_rounded,
-            size: 28,
-            color: Color(0xFFE11D48),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "CITROËN",
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFFE11D48),
-            ),
-          ),
-        ],
-      );
-    } else if (upper.contains("FORCE")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF2563EB), width: 2),
-            ),
-            child: const Center(
-              child: Text(
-                "F",
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF2563EB),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "FORCE",
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF2563EB),
-            ),
-          ),
-        ],
-      );
-    } else if (upper.contains("MERCEDES")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.change_history_rounded,
-            size: 28,
-            color: Color(0xFF334155),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "Mercedes-Benz",
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF334155),
-            ),
-          ),
-        ],
-      );
-    } else {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFFEFF6FF),
-              border: Border.all(color: const Color(0xFF3B82F6), width: 1.5),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              mfg.isNotEmpty ? mfg.substring(0, 1).toUpperCase() : "M",
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF1D4ED8),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            mfg,
-            style: GoogleFonts.poppins(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF0F172A),
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      );
-    }
-  }
-
-  void _editManufacturerDialog(String mfg, {VoidCallback? onUpdated}) {
-    final editCtrl = TextEditingController(text: mfg);
-    bool hasLogo = true;
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDState) {
-            return Dialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Edit Brand ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Manufacturer Logo",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Dashed border container with logo or upload placeholder
-                    _buildDashedBorderContainer(
-                      height: 88,
-                      onTap: () {
-                        setDState(() {
-                          hasLogo = !hasLogo;
-                        });
-                      },
-                      child: hasLogo
-                          ? Stack(
-                              children: [
-                                Center(
-                                  child: _buildBrandLogoDetailed(mfg),
-                                ),
-                                Positioned(
-                                  top: 6,
-                                  right: 6,
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      setDState(() {
-                                        hasLogo = false;
-                                      });
-                                    },
-                                    child: Container(
-                                      width: 18,
-                                      height: 18,
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFEF4444),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: const Icon(
-                                        Icons.close_rounded,
-                                        size: 13,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.image_outlined,
-                                  size: 30,
-                                  color: Color(0xFF818CF8),
-                                ),
-                                const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1E293B),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    "No file chosen",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Text(
-                      "Manufacturer Name",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: double.infinity,
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: editCtrl,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "Name",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () {
-                            final newName = editCtrl.text.trim();
-                            if (newName.isNotEmpty) {
-                              setState(() {
-                                final idx = _manufacturers.indexOf(mfg);
-                                if (idx != -1) {
-                                  _manufacturers[idx] = newName;
-                                }
-                                if (_selectedManufacturer == mfg) {
-                                  _selectedManufacturer = newName;
-                                }
-                                if (_hiddenManufacturers.contains(mfg)) {
-                                  _hiddenManufacturers.remove(mfg);
-                                  _hiddenManufacturers.add(newName);
-                                }
-                                if (_modelsByManufacturer.containsKey(mfg)) {
-                                  final models =
-                                      _modelsByManufacturer.remove(mfg)!;
-                                  _modelsByManufacturer[newName] = models;
-                                }
-                              });
-                              onUpdated?.call();
-                            }
-                            Navigator.pop(ctx);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _deleteManufacturerDialog(String mfg, {VoidCallback? onDeleted}) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.delete_outline_rounded,
-                    color: Color(0xFFDC2626), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                "Delete Manufacturer",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            "Are you sure you want to remove \"$mfg\"? This action cannot be undone.",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: const Color(0xFF475569),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _manufacturers.remove(mfg);
-                  if (_selectedManufacturer == mfg) {
-                    _selectedManufacturer = "Select";
-                    _selectedModel = "Select manufacturer first";
-                  }
-                });
-                onDeleted?.call();
-                Navigator.pop(ctx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-              child: Text(
-                "Delete",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _saveNewManufacturer() {
-    final name = _newManufacturerNameCtrl.text.trim();
-    if (name.isNotEmpty) {
-      setState(() {
-        if (!_manufacturers.contains(name)) {
-          _manufacturers.insert(0, name);
-        }
-        _selectedManufacturer = name;
-        if (_selectedModel == "Select manufacturer first") {
-          _selectedModel = "Select model";
-        }
-        _isAddingManufacturer = false;
-        _newManufacturerNameCtrl.clear();
-        _newManufacturerImageMock = null;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Manufacturer '$name' added successfully!"),
-          backgroundColor: const Color(0xFF059669),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  void _showAddManufacturerDialog({VoidCallback? onAdded}) {
-    final addCtrl = TextEditingController();
-    String? mockImg;
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (dCtx, setDState) {
-            return Dialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Add Manufacturer ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Manufacturer Image",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    _buildDashedBorderContainer(
-                      onTap: () {
-                        setDState(() {
-                          if (mockImg == null) {
-                            mockImg = "logo.png";
-                          } else {
-                            mockImg = null;
-                          }
-                        });
-                      },
-                      child: mockImg == null
-                          ? const Icon(
-                              Icons.image_outlined,
-                              size: 32,
-                              color: Color(0xFF818CF8),
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: Color(0xFF14B8A6),
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  "Image selected",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF1E293B),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(
-                                  Icons.close_rounded,
-                                  size: 16,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ],
-                            ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      "Manufacturer Name",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: double.infinity,
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: addCtrl,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "Name",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () {
-                            final val = addCtrl.text.trim();
-                            if (val.isNotEmpty &&
-                                !_manufacturers.contains(val)) {
-                              setState(() {
-                                _manufacturers.insert(0, val);
-                                _selectedManufacturer = val;
-                                if (_selectedModel ==
-                                    "Select manufacturer first") {
-                                  _selectedModel = "Select model";
-                                }
-                              });
-                              onAdded?.call();
-                            }
-                            Navigator.pop(ctx);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildDashedBorderContainer({
-    required Widget child,
-    double height = 76,
-    double radius = 8,
-    Color borderColor = const Color(0xFFCBD5E1),
-    VoidCallback? onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(radius),
-      child: CustomPaint(
-        painter: _DashedRectPainter(
-          color: borderColor,
-          strokeWidth: 1.2,
-          dash: 5,
-          gap: 3,
-          radius: radius,
-        ),
-        child: Container(
-          width: double.infinity,
-          height: height,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: const Color(0xFFFAFAFA),
-            borderRadius: BorderRadius.circular(radius),
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
-
-  // ================= MODEL CARD (IMAGE 2) =================
-  Widget _buildModelCard() {
-    final hasMfg =
-        _selectedManufacturer.isNotEmpty && _selectedManufacturer != "Select";
-    final models = hasMfg
-        ? (_modelsByManufacturer[_selectedManufacturer] ??
-            _modelsByManufacturer["Hyundai"] ??
-            [])
-        : (_isEditMode ? (_modelsByManufacturer["Hyundai"] ?? []) : <String>[]);
-    final search = _modelSearchCtrl.text.trim().toLowerCase();
-    final filtered =
-        models.where((m) => m.toLowerCase().contains(search)).toList();
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header (Collapsible)
-          InkWell(
-            onTap: () {
-              setState(() {
-                _modelExpanded = !_modelExpanded;
-              });
-            },
-            onLongPress: _showModelPicker,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.directions_car_filled_rounded,
-                    color: Color(0xFF06B6D4),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 12),
-                  RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: "Model",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
-                          ),
-                        ),
-                        TextSpan(
-                          text: " *",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.red,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!_modelExpanded &&
-                      _selectedModel != "Select manufacturer first" &&
-                      _selectedModel != "Select model") ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFECFEFF),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _selectedModel,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF0891B2),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  Icon(
-                    _modelExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_up_rounded,
-                    size: 22,
-                    color: const Color(0xFF64748B),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          if (_modelExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Search Bar: Find model...
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-              child: TextField(
-                controller: _modelSearchCtrl,
-                onChanged: (_) => setState(() {}),
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: const Color(0xFF0F172A),
-                ),
-                decoration: InputDecoration(
-                  hintText: "Find models...",
-                  hintStyle: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF003366)),
-                  ),
-                  isDense: true,
-                ),
-              ),
-            ),
-
-            // Body
-            if (!hasMfg)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
-                child: Center(
-                  child: Text(
-                    "Select Manufacturer First",
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: const Color(0xFF94A3B8),
-                    ),
-                  ),
-                ),
-              )
-            else
-              Container(
-                constraints: const BoxConstraints(maxHeight: 280),
-                child: filtered.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Center(
-                          child: Text(
-                            "No model found for $_selectedManufacturer",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              color: const Color(0xFF94A3B8),
-                            ),
-                          ),
-                        ),
-                      )
-                    : ListView.separated(
-                        shrinkWrap: true,
-                        padding: EdgeInsets.zero,
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: Color(0xFFF1F5F9),
-                        ),
-                        itemBuilder: (ctx, i) {
-                          final mod = filtered[i];
-                          final isSelected = _selectedModel == mod;
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildModelRowItem(mod, isSelected),
-                              if (_editingModel == mod) ...[
-                                _buildInlineEditModelForm(mod),
-                              ],
-                            ],
-                          );
-                        },
-                      ),
-              ),
-
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Footer Button: + Add Model
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _isAddingModel = !_isAddingModel;
-                });
-              },
-              onLongPress: _showAddModelDialog,
-              borderRadius: _isAddingModel
-                  ? BorderRadius.zero
-                  : const BorderRadius.vertical(bottom: Radius.circular(10)),
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: _isAddingModel
-                      ? BorderRadius.zero
-                      : const BorderRadius.vertical(
-                          bottom: Radius.circular(10)),
-                ),
-                child: Text(
-                  "+ Add Model",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF059669),
-                  ),
-                ),
-              ),
-            ),
-
-            // Inline Add Model Form (Matching Image: media_1795243797134_c5c8999b.png)
-            if (_isAddingModel) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Add Model ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
-                          ),
-                        ),
-                        Text(
-                          "Model Name",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF4F46E5),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 10),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.horizontal(
-                                  left: Radius.circular(5)),
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFCBD5E1)),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.edit_note_rounded,
-                              size: 19,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _newModelNameCtrl,
-                              autofocus: true,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "Name",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 10),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                              onSubmitted: (_) => _saveNewModel(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: _saveNewModel,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              _isAddingModel = false;
-                              _newModelNameCtrl.clear();
-                            });
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  void _saveNewModel() {
-    final val = _newModelNameCtrl.text.trim();
-    if (val.isNotEmpty) {
-      final targetMfg = _selectedManufacturer != "Select"
-          ? _selectedManufacturer
-          : (_manufacturers.isNotEmpty
-              ? _manufacturers.first
-              : "Maruti Suzuki");
-
-      setState(() {
-        if (!_modelsByManufacturer.containsKey(targetMfg)) {
-          _modelsByManufacturer[targetMfg] = [];
-        }
-        if (!_modelsByManufacturer[targetMfg]!.contains(val)) {
-          _modelsByManufacturer[targetMfg]!.insert(0, val);
-        }
-        _selectedModel = val;
-        if (_carNameCtrl.text.isEmpty) {
-          _carNameCtrl.text = _selectedManufacturer != "Select"
-              ? "$_selectedManufacturer $val"
-              : val;
-        }
-        _isAddingModel = false;
-        _newModelNameCtrl.clear();
-      });
-    }
-  }
-
-  Widget _buildModelRowItem(
-    String mod,
-    bool isSelected, {
-    VoidCallback? onTapOverride,
-    VoidCallback? onStateChange,
-  }) {
-    final isHidden = _hiddenModels.contains(mod);
-    return InkWell(
-      onTap: onTapOverride ??
-          () {
-            setState(() {
-              if (_hiddenModels.contains(mod)) {
-                _hiddenModels.remove(mod);
-              }
-              _selectedModel = mod;
-              if (_carNameCtrl.text.isEmpty) {
-                _carNameCtrl.text = _selectedManufacturer != "Select"
-                    ? "$_selectedManufacturer $mod"
-                    : mod;
-              }
-            });
-            onStateChange?.call();
-          },
-      child: Container(
-        decoration: (isSelected && !isHidden)
-            ? const BoxDecoration(
-                color: Color(0xFFEFF6FF),
-                border: Border(
-                  left: BorderSide(color: Color(0xFF2563EB), width: 3.5),
-                ),
-              )
-            : null,
-        padding: EdgeInsets.symmetric(
-            horizontal: (isSelected && !isHidden) ? 12.5 : 16, vertical: 12),
-        child: Row(
-          children: [
-            // Model name (Blue when selected, strikethrough when hidden)
-            Expanded(
-              child: Text(
-                mod,
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  fontWeight: (isSelected && !isHidden)
-                      ? FontWeight.w600
-                      : FontWeight.w500,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : (isSelected
-                          ? const Color(0xFF2563EB)
-                          : const Color(0xFF0F172A)),
-                  decoration: isHidden ? TextDecoration.lineThrough : null,
-                  decorationColor: const Color(0xFF94A3B8),
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-
-            // Action 1: Eye (Toggle Hide & Select)
-            InkWell(
-              onTap: () {
-                setState(() {
-                  if (_hiddenModels.contains(mod)) {
-                    _hiddenModels.remove(mod);
-                    _selectedModel = mod;
-                  } else {
-                    _hiddenModels.add(mod);
-                    if (_selectedModel == mod) {
-                      _selectedModel = "";
-                    }
-                  }
-                });
-                onStateChange?.call();
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: Icon(
-                  isHidden
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 19,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF14B8A6),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 2: Edit
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedModel = mod;
-                  if (_editingModel == mod) {
-                    _editingModel = null;
-                  } else {
-                    _editingModel = mod;
-                    _editModelNameCtrl.text = mod;
-                    _isAddingModel = false;
-                  }
-                  if (_carNameCtrl.text.isEmpty) {
-                    _carNameCtrl.text = _selectedManufacturer != "Select"
-                        ? "$_selectedManufacturer $mod"
-                        : mod;
-                  }
-                });
-                onStateChange?.call();
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.edit_outlined,
-                  size: 18,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 3: Delete
-            InkWell(
-              onTap: () => _deleteModelDialog(mod, onDeleted: onStateChange),
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 19,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInlineEditModelForm(String mod, {VoidCallback? onStateChange}) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          top: BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                "Edit Model ",
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-              Text(
-                "Model Name",
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF4F46E5),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: const Color(0xFFCBD5E1)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF8FAFC),
-                    borderRadius:
-                        BorderRadius.horizontal(left: Radius.circular(5)),
-                    border: Border(
-                      right: BorderSide(color: Color(0xFFCBD5E1)),
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.edit_note_rounded,
-                    size: 19,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: _editModelNameCtrl,
-                    autofocus: true,
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: const Color(0xFF0F172A),
-                    ),
-                    decoration: InputDecoration(
-                      hintText: "Name",
-                      hintStyle: GoogleFonts.poppins(
-                        fontSize: 13,
-                        color: const Color(0xFF94A3B8),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      border: InputBorder.none,
-                      isDense: true,
-                    ),
-                    onSubmitted: (_) {
-                      _saveEditedModel(mod);
-                      onStateChange?.call();
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              ElevatedButton(
-                onPressed: () {
-                  _saveEditedModel(mod);
-                  onStateChange?.call();
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF14B8A6),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-                child: Text(
-                  "Save",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: () {
-                  setState(() {
-                    _editingModel = null;
-                  });
-                  onStateChange?.call();
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF818CF8),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-                child: Text(
-                  "Cancel",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _saveEditedModel(String mod) {
-    final newName = _editModelNameCtrl.text.trim();
-    if (newName.isNotEmpty && newName != mod) {
-      setState(() {
-        for (var entry in _modelsByManufacturer.entries) {
-          final idx = entry.value.indexOf(mod);
-          if (idx != -1) {
-            entry.value[idx] = newName;
-          }
-        }
-        if (_selectedModel == mod) {
-          _selectedModel = newName;
-        }
-        if (_carNameCtrl.text.contains(mod)) {
-          _carNameCtrl.text = _carNameCtrl.text.replaceAll(mod, newName);
-        }
-        if (_hiddenModels.contains(mod)) {
-          _hiddenModels.remove(mod);
-          _hiddenModels.add(newName);
-        }
-        _editingModel = null;
-      });
-    } else {
-      setState(() {
-        _editingModel = null;
-      });
-    }
-  }
-
-  void _deleteModelDialog(String mod, {VoidCallback? onDeleted}) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.delete_outline_rounded,
-                    color: Color(0xFFDC2626), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                "Delete Model",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            "Are you sure you want to remove \"$mod\"? This action cannot be undone.",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: const Color(0xFF475569),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  for (var entry in _modelsByManufacturer.entries) {
-                    entry.value.remove(mod);
-                  }
-                  if (_selectedModel == mod) {
-                    _selectedModel = "Select model";
-                  }
-                });
-                onDeleted?.call();
-                Navigator.pop(ctx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-              child: Text(
-                "Delete",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showAddModelDialog({VoidCallback? onAdded}) {
-    final addCtrl = TextEditingController();
-    String targetMfg = _selectedManufacturer != "Select"
-        ? _selectedManufacturer
-        : (_manufacturers.isNotEmpty ? _manufacturers.first : "Maruti Suzuki");
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (dialogCtx, setDialogState) {
-            return AlertDialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
-              title: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Icon(Icons.add_rounded,
-                        color: Color(0xFF059669), size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    "Add Model",
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Manufacturer",
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: targetMfg,
-                        isExpanded: true,
-                        items: _manufacturers.map((m) {
-                          return DropdownMenuItem(
-                            value: m,
-                            child: Text(
-                              m,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: const Color(0xFF0F172A),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setDialogState(() => targetMfg = val);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    "Model Name *",
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: addCtrl,
-                    autofocus: true,
-                    style: GoogleFonts.poppins(
-                      fontSize: 13.5,
-                      color: const Color(0xFF0F172A),
-                    ),
-                    decoration: InputDecoration(
-                      hintText: "e.g. Slavia, Fronx, Elevate...",
-                      hintStyle: GoogleFonts.poppins(
-                        fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 11),
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(
-                    "Cancel",
-                    style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-                  ),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    final val = addCtrl.text.trim();
-                    if (val.isNotEmpty) {
-                      setState(() {
-                        if (!_modelsByManufacturer.containsKey(targetMfg)) {
-                          _modelsByManufacturer[targetMfg] = [];
-                        }
-                        if (!_modelsByManufacturer[targetMfg]!.contains(val)) {
-                          _modelsByManufacturer[targetMfg]!.insert(0, val);
-                        }
-                        if (_selectedManufacturer == targetMfg) {
-                          _selectedModel = val;
-                          if (_carNameCtrl.text.isEmpty) {
-                            _carNameCtrl.text = "$targetMfg $val";
-                          }
-                        }
-                      });
-                      onAdded?.call();
-                    }
-                    Navigator.pop(ctx);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF059669),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: Text(
-                    "Save",
-                    style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  // ================= BODY TYPE CARD (IMAGE 1) =================
-  Widget _buildBodyTypeCard() {
-    final search = _bodyTypeSearchCtrl.text.trim().toLowerCase();
-    final filtered =
-        _bodyTypes.where((b) => b.toLowerCase().contains(search)).toList();
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header (Collapsible)
-          InkWell(
-            onTap: () {
-              setState(() {
-                _bodyTypeExpanded = !_bodyTypeExpanded;
-              });
-            },
-            onLongPress: _showBodyTypePicker,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.local_shipping_outlined,
-                    color: Color(0xFF8B5CF6),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    "Body Type",
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  if (!_bodyTypeExpanded && _selectedBodyType != "Select") ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3E8FF),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _selectedBodyType,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF7C3AED),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  Icon(
-                    _bodyTypeExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_up_rounded,
-                    size: 22,
-                    color: const Color(0xFF64748B),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          if (_bodyTypeExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Search Bar: Find body type...
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-              child: TextField(
-                controller: _bodyTypeSearchCtrl,
-                onChanged: (_) => setState(() {}),
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: const Color(0xFF0F172A),
-                ),
-                decoration: InputDecoration(
-                  hintText: "Find body type...",
-                  hintStyle: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF003366)),
-                  ),
-                  isDense: true,
-                ),
-              ),
-            ),
-
-            // List of Body Types
-            Container(
-              constraints: const BoxConstraints(maxHeight: 280),
-              child: filtered.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Center(
-                        child: Text(
-                          "No body type found",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: const Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      padding: EdgeInsets.zero,
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF1F5F9),
-                      ),
-                      itemBuilder: (ctx, i) {
-                        final bt = filtered[i];
-                        final isSelected = _selectedBodyType == bt;
-                        return _buildBodyTypeRowItem(bt, isSelected);
-                      },
-                    ),
-            ),
-
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Footer Button: + Add Body Type
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _isAddingBodyType = !_isAddingBodyType;
-                });
-              },
-              onLongPress: _showAddBodyTypeDialog,
-              borderRadius: _isAddingBodyType
-                  ? BorderRadius.zero
-                  : const BorderRadius.vertical(bottom: Radius.circular(10)),
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: _isAddingBodyType
-                      ? BorderRadius.zero
-                      : const BorderRadius.vertical(
-                          bottom: Radius.circular(10)),
-                ),
-                child: Text(
-                  "+ Add Body Type",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF059669),
-                  ),
-                ),
-              ),
-            ),
-
-            // Inline Add Body Type Form (Matching Image)
-            if (_isAddingBodyType) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Add Body Type ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Body Type Image",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Dashed border container for image
-                    _buildDashedBorderContainer(
-                      onTap: () {
-                        setState(() {
-                          if (_newBodyTypeImageMock == null) {
-                            _newBodyTypeImageMock = "body_type.png";
-                          } else {
-                            _newBodyTypeImageMock = null;
-                          }
-                        });
-                      },
-                      child: _newBodyTypeImageMock == null
-                          ? Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.image_outlined,
-                                  size: 26,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                                const SizedBox(height: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1E293B),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    "No file chosen",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: Color(0xFF14B8A6),
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  "Image selected",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF1E293B),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(
-                                  Icons.close_rounded,
-                                  size: 16,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ],
-                            ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Text(
-                      "Body Type Name",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: double.infinity,
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _newBodyTypeNameCtrl,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "Name",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                              onSubmitted: (_) => _saveNewBodyType(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: _saveNewBodyType,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              _isAddingBodyType = false;
-                              _newBodyTypeNameCtrl.clear();
-                              _newBodyTypeImageMock = null;
-                            });
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  void _saveNewBodyType() {
-    final val = _newBodyTypeNameCtrl.text.trim();
-    if (val.isNotEmpty) {
-      setState(() {
-        if (!_bodyTypes.contains(val)) {
-          _bodyTypes.insert(0, val);
-        }
-        _selectedBodyType = val;
-        _isAddingBodyType = false;
-        _newBodyTypeNameCtrl.clear();
-        _newBodyTypeImageMock = null;
-      });
-    }
-  }
-
-  Widget _buildBodyTypeRowItem(
-    String bt,
-    bool isSelected, {
-    VoidCallback? onTapOverride,
-    VoidCallback? onStateChange,
-  }) {
-    final isHidden = _hiddenBodyTypes.contains(bt);
-    return InkWell(
-      onTap: onTapOverride ??
-          () {
-            setState(() {
-              _selectedBodyType = bt;
-            });
-            onStateChange?.call();
-          },
-      child: Container(
-        decoration: isSelected
-            ? const BoxDecoration(
-                border: Border(
-                  left: BorderSide(color: Color(0xFF2563EB), width: 3.5),
-                ),
-              )
-            : null,
-        padding: EdgeInsets.symmetric(
-            horizontal: isSelected ? 10.5 : 14, vertical: 10),
-        child: Row(
-          children: [
-            // Radio button
-            Icon(
-              isSelected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              size: 20,
-              color: isSelected
-                  ? const Color(0xFF10B981)
-                  : const Color(0xFFCBD5E1),
-            ),
-            const SizedBox(width: 12),
-
-            // Car icon badge
-            Container(
-              width: 38,
-              height: 26,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.directions_car_rounded,
-                  size: 16,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Body Type name
-            Expanded(
-              child: Text(
-                bt,
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
-                  decoration: isHidden ? TextDecoration.lineThrough : null,
-                  decorationColor: const Color(0xFF94A3B8),
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-
-            // Action 1: Eye (Toggle Hide & Select)
-            InkWell(
-              onTap: () {
-                setState(() {
-                  // Toggle hide
-                  if (_hiddenBodyTypes.contains(bt)) {
-                    _hiddenBodyTypes.remove(bt);
-                  } else {
-                    _hiddenBodyTypes.add(bt);
-                  }
-                  // Also select this body type
-                  _selectedBodyType = bt;
-                });
-                onStateChange?.call();
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: Icon(
-                  isHidden
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 19,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF14B8A6),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 2: Edit
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedBodyType = bt;
-                });
-                onStateChange?.call();
-                _editBodyTypeDialog(bt, onUpdated: onStateChange);
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.edit_outlined,
-                  size: 18,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 3: Delete
-            InkWell(
-              onTap: () => _deleteBodyTypeDialog(bt, onDeleted: onStateChange),
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 19,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _editBodyTypeDialog(String bt, {VoidCallback? onUpdated}) {
-    final editCtrl = TextEditingController(text: bt);
-    bool hasImage = true;
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDState) {
-            return Dialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Edit Body Type ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Body Type Image",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Dashed border container with car illustration or upload placeholder
-                    _buildDashedBorderContainer(
-                      height: 88,
-                      onTap: () {
-                        setDState(() {
-                          hasImage = !hasImage;
-                        });
-                      },
-                      child: hasImage
-                          ? Stack(
-                              children: [
-                                Center(
-                                  child: SizedBox(
-                                    width: 120,
-                                    height: 56,
-                                    child: CustomPaint(
-                                      painter: CarIllustrationPainter(),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 6,
-                                  right: 6,
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      setDState(() {
-                                        hasImage = false;
-                                      });
-                                    },
-                                    child: Container(
-                                      width: 18,
-                                      height: 18,
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFEF4444),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: const Icon(
-                                        Icons.close_rounded,
-                                        size: 13,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.image_outlined,
-                                  size: 30,
-                                  color: Color(0xFF818CF8),
-                                ),
-                                const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1E293B),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    "No file chosen",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Text(
-                      "Body Type Name",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: double.infinity,
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: editCtrl,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "Name",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () {
-                            final newName = editCtrl.text.trim();
-                            if (newName.isNotEmpty) {
-                              setState(() {
-                                final idx = _bodyTypes.indexOf(bt);
-                                if (idx != -1) {
-                                  _bodyTypes[idx] = newName;
-                                }
-                                if (_selectedBodyType == bt) {
-                                  _selectedBodyType = newName;
-                                }
-                                if (_hiddenBodyTypes.contains(bt)) {
-                                  _hiddenBodyTypes.remove(bt);
-                                  _hiddenBodyTypes.add(newName);
-                                }
-                              });
-                              onUpdated?.call();
-                            }
-                            Navigator.pop(ctx);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _deleteBodyTypeDialog(String bt, {VoidCallback? onDeleted}) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.delete_outline_rounded,
-                    color: Color(0xFFDC2626), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                "Delete Body Type",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            "Are you sure you want to remove \"$bt\"? This action cannot be undone.",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: const Color(0xFF475569),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _bodyTypes.remove(bt);
-                  if (_selectedBodyType == bt) {
-                    _selectedBodyType = "Select";
-                  }
-                });
-                onDeleted?.call();
-                Navigator.pop(ctx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-              child: Text(
-                "Delete",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showAddBodyTypeDialog({VoidCallback? onAdded}) {
-    final addCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFDCFCE7),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.add_rounded,
-                    color: Color(0xFF059669), size: 20),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                "Add Body Type",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Body Type Name *",
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: addCtrl,
-                autofocus: true,
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  color: const Color(0xFF0F172A),
-                ),
-                decoration: InputDecoration(
-                  hintText: "e.g. CONVERTIBLE, VAN...",
-                  hintStyle: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                  ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final val = addCtrl.text.trim();
-                if (val.isNotEmpty && !_bodyTypes.contains(val)) {
-                  setState(() {
-                    _bodyTypes.insert(0, val);
-                    _selectedBodyType = val;
-                  });
-                  onAdded?.call();
-                }
-                Navigator.pop(ctx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF059669),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-              child: Text(
-                "Save",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  // ================= EXTERIOR COLOR CARD (IMAGE 2) =================
-  Widget _buildExteriorColorCard() {
-    final search = _exteriorColorSearchCtrl.text.trim().toLowerCase();
-    final filtered = _exteriorColors.where((item) {
-      final name = (item["name"] as String).toLowerCase();
-      return name.contains(search);
-    }).toList();
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header (Collapsible)
-          InkWell(
-            onTap: () {
-              setState(() {
-                _exteriorColorExpanded = !_exteriorColorExpanded;
-              });
-            },
-            onLongPress: _showColorPicker,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.palette_outlined,
-                    color: Color(0xFF10B981),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 12),
-                  RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: "Exterior Color",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
-                          ),
-                        ),
-                        TextSpan(
-                          text: " *",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.red,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!_exteriorColorExpanded &&
-                      _selectedExteriorColor != "Select") ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _selectedExteriorColor,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF15803D),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  Icon(
-                    _exteriorColorExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_up_rounded,
-                    size: 22,
-                    color: const Color(0xFF64748B),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          if (_exteriorColorExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Search Bar: Find color...
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-              child: TextField(
-                controller: _exteriorColorSearchCtrl,
-                onChanged: (_) => setState(() {}),
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: const Color(0xFF0F172A),
-                ),
-                decoration: InputDecoration(
-                  hintText: "Find color...",
-                  hintStyle: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF003366)),
-                  ),
-                  isDense: true,
-                ),
-              ),
-            ),
-
-            // List of Exterior Colors
-            Container(
-              constraints: const BoxConstraints(maxHeight: 280),
-              child: filtered.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Center(
-                        child: Text(
-                          "No color found",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: const Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      padding: EdgeInsets.zero,
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF1F5F9),
-                      ),
-                      itemBuilder: (ctx, i) {
-                        final item = filtered[i];
-                        final name = item["name"] as String;
-                        final color = item["color"] as Color;
-                        final border = (item["border"] ?? false) as bool;
-                        final isSelected = _selectedExteriorColor == name;
-                        return _buildExteriorColorRowItem(
-                          name,
-                          color,
-                          border,
-                          isSelected,
-                        );
-                      },
-                    ),
-            ),
-
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Footer Button: + Add Color
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _isAddingExteriorColor = !_isAddingExteriorColor;
-                });
-              },
-              onLongPress: _showAddExteriorColorDialog,
-              borderRadius: _isAddingExteriorColor
-                  ? BorderRadius.zero
-                  : const BorderRadius.vertical(bottom: Radius.circular(10)),
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: _isAddingExteriorColor
-                      ? BorderRadius.zero
-                      : const BorderRadius.vertical(
-                          bottom: Radius.circular(10)),
-                ),
-                child: Text(
-                  "+ Add Color",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF059669),
-                  ),
-                ),
-              ),
-            ),
-
-            // Inline Add Color Form (Matching Image: media_1795420672799_121eec9c.png)
-            if (_isAddingExteriorColor) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Add Color ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Color Swatch (Image)",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Dashed border container
-                    _buildDashedBorderContainer(
-                      height: 88,
-                      onTap: () {
-                        setState(() {
-                          if (_newExteriorColorImageMock == null) {
-                            _newExteriorColorImageMock = "swatch.png";
-                          } else {
-                            _newExteriorColorImageMock = null;
-                          }
-                        });
-                      },
-                      child: _newExteriorColorImageMock == null
-                          ? const Center(
-                              child: Icon(
-                                Icons.image_outlined,
-                                size: 32,
-                                color: Color(0xFF818CF8),
-                              ),
-                            )
-                          : Stack(
-                              children: [
-                                Center(
-                                  child: Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      color: _parseHexColor(
-                                          _newExteriorColorCodeCtrl.text
-                                              .trim()),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: const Color(0xFFCBD5E1),
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 6,
-                                  right: 6,
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      setState(() {
-                                        _newExteriorColorImageMock = null;
-                                      });
-                                    },
-                                    child: Container(
-                                      width: 18,
-                                      height: 18,
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFEF4444),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: const Icon(
-                                        Icons.close_rounded,
-                                        size: 13,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Text(
-                      "Color Code",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: double.infinity,
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.colorize_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _newExteriorColorCodeCtrl,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "#000000",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Text(
-                      "Color Name",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: double.infinity,
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _newExteriorColorNameCtrl,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "Name",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                              onSubmitted: (_) => _saveNewExteriorColor(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: _saveNewExteriorColor,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              _isAddingExteriorColor = false;
-                              _newExteriorColorNameCtrl.clear();
-                              _newExteriorColorCodeCtrl.text = "#000000";
-                              _newExteriorColorImageMock = null;
-                            });
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  void _saveNewExteriorColor() {
-    final name = _newExteriorColorNameCtrl.text.trim();
-    final code = _newExteriorColorCodeCtrl.text.trim();
-    if (name.isNotEmpty) {
-      final parsedColor = _parseHexColor(code.isNotEmpty ? code : "#000000");
-      setState(() {
-        final exists = _exteriorColors.any(
-            (c) => (c["name"] as String).toLowerCase() == name.toLowerCase());
-        if (!exists) {
-          _exteriorColors.insert(0, {
-            "name": name,
-            "code": code.isNotEmpty ? code : "#000000",
-            "color": parsedColor,
-            "border": parsedColor == Colors.white,
-          });
-        }
-        _selectedExteriorColor = name;
-        _isAddingExteriorColor = false;
-        _newExteriorColorNameCtrl.clear();
-        _newExteriorColorCodeCtrl.text = "#000000";
-        _newExteriorColorImageMock = null;
-      });
-    }
-  }
-
-  Widget _buildExteriorColorRowItem(
-    String name,
-    Color color,
-    bool border,
-    bool isSelected, {
-    VoidCallback? onTapOverride,
-    VoidCallback? onStateChange,
-  }) {
-    final isHidden = _hiddenExteriorColors.contains(name);
-    return InkWell(
-      onTap: onTapOverride ??
-          () {
-            setState(() {
-              _selectedExteriorColor = name;
-            });
-            onStateChange?.call();
-          },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            // Radio button
-            Icon(
-              isSelected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              size: 20,
-              color: isSelected
-                  ? const Color(0xFF10B981)
-                  : const Color(0xFFCBD5E1),
-            ),
-            const SizedBox(width: 12),
-
-            // Color circle
-            Container(
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: border ? const Color(0xFFCBD5E1) : color,
-                  width: 1,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Color name
-            Expanded(
-              child: Text(
-                name,
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
-                  decoration: isHidden ? TextDecoration.lineThrough : null,
-                  decorationColor: const Color(0xFF94A3B8),
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-
-            // Action 1: Eye (Toggle Hide & Select)
-            InkWell(
-              onTap: () {
-                setState(() {
-                  // Toggle hide
-                  if (_hiddenExteriorColors.contains(name)) {
-                    _hiddenExteriorColors.remove(name);
-                  } else {
-                    _hiddenExteriorColors.add(name);
-                  }
-                  // Also select this exterior color
-                  _selectedExteriorColor = name;
-                });
-                onStateChange?.call();
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: Icon(
-                  isHidden
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 19,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF14B8A6),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 2: Edit
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedExteriorColor = name;
-                });
-                onStateChange?.call();
-                _editExteriorColorDialog(name, onUpdated: onStateChange);
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.edit_outlined,
-                  size: 18,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 3: Delete
-            InkWell(
-              onTap: () =>
-                  _deleteExteriorColorDialog(name, onDeleted: onStateChange),
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 19,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Color _parseHexColor(String hex) {
-    try {
-      final clean = hex.replaceAll("#", "").trim();
-      if (clean.length == 6) {
-        return Color(int.parse("0xFF$clean"));
-      } else if (clean.length == 8) {
-        return Color(int.parse("0x$clean"));
-      }
-    } catch (_) {}
-    return const Color(0xFF1E293B);
-  }
-
-  void _editExteriorColorDialog(String name, {VoidCallback? onUpdated}) {
-    final existing = _exteriorColors.firstWhere(
-      (c) => c["name"] == name,
-      orElse: () => {"name": name, "color": const Color(0xFF000000)},
-    );
-    final existingColor =
-        (existing["color"] as Color?) ?? const Color(0xFF000000);
-    final initialCode = (existing["code"] as String?) ??
-        '#${existingColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
-    final codeCtrl = TextEditingController(text: initialCode);
-    final nameCtrl = TextEditingController(text: name);
-    bool hasImage = false;
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDState) {
-            return Dialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Edit Color ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Color Swatch (Image)",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Dashed border container
-                    _buildDashedBorderContainer(
-                      height: 88,
-                      onTap: () {
-                        setDState(() {
-                          hasImage = !hasImage;
-                        });
-                      },
-                      child: hasImage
-                          ? Stack(
-                              children: [
-                                Center(
-                                  child: Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          _parseHexColor(codeCtrl.text.trim()),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: const Color(0xFFCBD5E1),
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 6,
-                                  right: 6,
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      setDState(() {
-                                        hasImage = false;
-                                      });
-                                    },
-                                    child: Container(
-                                      width: 18,
-                                      height: 18,
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFEF4444),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: const Icon(
-                                        Icons.close_rounded,
-                                        size: 13,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : const Center(
-                              child: Icon(
-                                Icons.image_outlined,
-                                size: 32,
-                                color: Color(0xFF818CF8),
-                              ),
-                            ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Text(
-                      "Color Code",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: double.infinity,
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.colorize_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: codeCtrl,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "#000000",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    Text(
-                      "Color Name",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: double.infinity,
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: nameCtrl,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "Color Name",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () {
-                            final newName = nameCtrl.text.trim();
-                            final newCode = codeCtrl.text.trim();
-                            if (newName.isNotEmpty) {
-                              setState(() {
-                                for (var c in _exteriorColors) {
-                                  if (c["name"] == name) {
-                                    c["name"] = newName;
-                                    if (newCode.isNotEmpty) {
-                                      c["code"] = newCode;
-                                      c["color"] = _parseHexColor(newCode);
-                                    }
-                                    break;
-                                  }
-                                }
-                                if (_selectedExteriorColor == name) {
-                                  _selectedExteriorColor = newName;
-                                }
-                                if (_hiddenExteriorColors.contains(name)) {
-                                  _hiddenExteriorColors.remove(name);
-                                  _hiddenExteriorColors.add(newName);
-                                }
-                              });
-                              onUpdated?.call();
-                            }
-                            Navigator.pop(ctx);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _deleteExteriorColorDialog(String name, {VoidCallback? onDeleted}) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.delete_outline_rounded,
-                    color: Color(0xFFDC2626), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                "Delete Exterior Color",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            "Are you sure you want to remove \"$name\"? This action cannot be undone.",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: const Color(0xFF475569),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _exteriorColors.removeWhere((c) => c["name"] == name);
-                  if (_selectedExteriorColor == name) {
-                    _selectedExteriorColor = "Select";
-                  }
-                });
-                onDeleted?.call();
-                Navigator.pop(ctx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-              child: Text(
-                "Delete",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showAddExteriorColorDialog({VoidCallback? onAdded}) {
-    final addCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFDCFCE7),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.add_rounded,
-                    color: Color(0xFF059669), size: 20),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                "Add Exterior Color",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Color Name *",
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: addCtrl,
-                autofocus: true,
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  color: const Color(0xFF0F172A),
-                ),
-                decoration: InputDecoration(
-                  hintText: "e.g. Bronze, Maroon...",
-                  hintStyle: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                  ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final val = addCtrl.text.trim();
-                if (val.isNotEmpty) {
-                  final exists = _exteriorColors.any((c) =>
-                      (c["name"] as String).toLowerCase() == val.toLowerCase());
-                  if (!exists) {
-                    setState(() {
-                      _exteriorColors.insert(0, {
-                        "name": val,
-                        "color": const Color(0xFF94A3B8),
-                        "border": false,
-                      });
-                      _selectedExteriorColor = val;
-                    });
-                    onAdded?.call();
-                  }
-                }
-                Navigator.pop(ctx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF059669),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-              child: Text(
-                "Save",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _saveDraft() {
-    setState(() {
-      _publishingStatus = "Draft";
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Vehicle saved as Draft successfully!"),
-        backgroundColor: Color(0xFF4F46E5),
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
-
-  void _showVehiclePreview() {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.preview_rounded,
-                    color: Color(0xFF2563EB), size: 20),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  "Vehicle Preview",
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _carNameCtrl.text.isNotEmpty
-                    ? _carNameCtrl.text
-                    : "${_selectedManufacturer != 'Select' ? _selectedManufacturer : ''} ${_selectedModel != 'Select manufacturer first' ? _selectedModel : 'Vehicle Listing'}",
-                style: GoogleFonts.poppins(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                "UID: ${widget.carUid} • Status: $_publishingStatus",
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: const Color(0xFF10B981),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                "Asking Price: ₹${_askingPriceCtrl.text.isNotEmpty ? _askingPriceCtrl.text : 'N/A'}",
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF003366),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                "Location: $_location • Homepage: $_homepageVisibility",
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  color: const Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                "Features: ${_selectedFeatures.isNotEmpty ? _selectedFeatures.length : 0} selected • Photos: ${_uploadedImages.length}/20",
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  color: const Color(0xFF64748B),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Close",
-                style: GoogleFonts.poppins(
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF003366),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showPublishingStatusPicker() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header with Title and Close 'X' (Image 1)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Select Publishing Status",
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    color: const Color(0xFF0F172A),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-              // Options: Published, Draft, Under Review, Archived (Image 1)
-              ..._publishingOptions.map((item) {
-                final isSelected = _publishingStatus == item;
-                return Column(
-                  children: [
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _publishingStatus = item;
-                        });
-                        Navigator.pop(ctx);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              item,
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                color: isSelected
-                                    ? const Color(0xFF2563EB)
-                                    : const Color(0xFF0F172A),
-                              ),
-                            ),
-                            if (isSelected)
-                              const Icon(
-                                Icons.check_circle,
-                                size: 20,
-                                color: Color(0xFF2563EB),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
-                  ],
-                );
-              }),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _showLocationPicker() {
-    final locations = [
-      "Dehradun (UK-07)",
-      "Delhi NCR",
-      "Haridwar (UK-08)",
-      "Rishikesh (UK-14)",
-      "Noida (UP-16)",
-      "Gurgaon (HR-26)",
-      "Chandigarh",
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.45,
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Select Location",
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: locations.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (ctx, i) {
-                    final loc = locations[i];
-                    final isSelected = _location == loc;
-                    return ListTile(
-                      title: Text(
-                        loc,
-                        style: GoogleFonts.poppins(
-                          fontSize: 13.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.normal,
-                          color: isSelected
-                              ? const Color(0xFF2563EB)
-                              : const Color(0xFF0F172A),
-                        ),
-                      ),
-                      trailing: isSelected
-                          ? const Icon(Icons.check_circle,
-                              color: Color(0xFF2563EB))
-                          : null,
-                      onTap: () {
-                        setState(() => _location = loc);
-                        Navigator.pop(ctx);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _showHomepagePicker() {
-    final options = ["Show", "Hide"];
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Homepage Visibility",
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Divider(height: 1),
-              ...options.map((opt) {
-                final isSelected = _homepageVisibility == opt;
-                return ListTile(
-                  title: Text(
-                    opt == "Show"
-                        ? "Show (Visible on homepage)"
-                        : "Hide (Hidden from homepage)",
-                    style: GoogleFonts.poppins(
-                      fontSize: 13.5,
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.normal,
-                      color: isSelected
-                          ? const Color(0xFF2563EB)
-                          : const Color(0xFF0F172A),
-                    ),
-                  ),
-                  trailing: isSelected
-                      ? const Icon(Icons.check_circle, color: Color(0xFF2563EB))
-                      : null,
-                  onTap: () {
-                    setState(() => _homepageVisibility = opt);
-                    Navigator.pop(ctx);
-                  },
-                );
-              }),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _showSchedulePicker() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Publishing Schedule",
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Divider(height: 1),
-              ListTile(
-                title: Text(
-                  "Immediately",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: _scheduleOption == "Immediately"
-                        ? FontWeight.w600
-                        : FontWeight.normal,
-                    color: _scheduleOption == "Immediately"
-                        ? const Color(0xFF2563EB)
-                        : const Color(0xFF0F172A),
-                  ),
-                ),
-                trailing: _scheduleOption == "Immediately"
-                    ? const Icon(Icons.check_circle, color: Color(0xFF2563EB))
-                    : null,
-                onTap: () {
-                  setState(() => _scheduleOption = "Immediately");
-                  Navigator.pop(ctx);
-                },
-              ),
-              ListTile(
-                title: Text(
-                  "Pick Custom Date & Time",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: _scheduleOption != "Immediately"
-                        ? FontWeight.w600
-                        : FontWeight.normal,
-                    color: _scheduleOption != "Immediately"
-                        ? const Color(0xFF2563EB)
-                        : const Color(0xFF0F172A),
-                  ),
-                ),
-                trailing: const Icon(Icons.calendar_month_outlined,
-                    color: Color(0xFF64748B)),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime.now(),
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
-                  );
-                  if (picked != null) {
-                    setState(() {
-                      _scheduleOption =
-                          DateFormat('dd MMM yyyy').format(picked);
-                    });
-                  }
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ================= HOME SECTIONS CARD (IMAGE 1) =================
-  Widget _buildHomeSectionsCard() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header (Collapsible)
-          InkWell(
-            onTap: () {
-              setState(() {
-                _homeSectionsExpanded = !_homeSectionsExpanded;
-              });
-            },
-            onLongPress: _showHomeSectionsPicker,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.desktop_windows_outlined,
-                    color: Color(0xFFEF4444),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    "Home Sections",
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  if (!_homeSectionsExpanded &&
-                      _selectedHomeSections.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEE2E2),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        "${_selectedHomeSections.length} selected",
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFFDC2626),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  Icon(
-                    _homeSectionsExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_up_rounded,
-                    size: 22,
-                    color: const Color(0xFF64748B),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          if (_homeSectionsExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // List of Home Sections (No search bar as per Image 1)
-            Container(
-              constraints: const BoxConstraints(maxHeight: 300),
-              child: _homeSectionsList.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Center(
-                        child: Text(
-                          "No home sections found",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: const Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      padding: EdgeInsets.zero,
-                      itemCount: _homeSectionsList.length,
-                      separatorBuilder: (_, __) => const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF1F5F9),
-                      ),
-                      itemBuilder: (ctx, i) {
-                        final item = _homeSectionsList[i];
-                        final name = item["name"] as String;
-                        final hasPriceTabs =
-                            item["hasPriceTabs"] as bool? ?? false;
-                        final isSelected = _selectedHomeSections.contains(name);
-                        return _buildHomeSectionRowItem(
-                            name, hasPriceTabs, isSelected);
-                      },
-                    ),
-            ),
-
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Footer Button: + Add Entry
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _isAddingHomeSection = !_isAddingHomeSection;
-                });
-              },
-              borderRadius: _isAddingHomeSection
-                  ? BorderRadius.zero
-                  : const BorderRadius.vertical(bottom: Radius.circular(10)),
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: _isAddingHomeSection
-                      ? BorderRadius.zero
-                      : const BorderRadius.vertical(
-                          bottom: Radius.circular(10)),
-                ),
-                child: Text(
-                  "+ Add Entry",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF059669),
-                  ),
-                ),
-              ),
-            ),
-
-            // Inline Add Home Panel Form (Image 2)
-            if (_isAddingHomeSection) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Add Home Panel ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Panel Name",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Panel Name input field (height 44px)
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 11),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.horizontal(
-                                  left: Radius.circular(5)),
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFCBD5E1)),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _newHomeSectionNameCtrl,
-                              autofocus: true,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText:
-                                    "Name (e.g. Explore Hatchbacks by Price, Recently Added)",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 10),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Price Filter Tabs Card with Toggle
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.sell_outlined,
-                                      size: 16,
-                                      color: Color(0xFF10B981),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      "Price Filter Tabs",
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF334155),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  "Show / Hide budget tabs on homepage",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    color: const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _newHomeSectionHasPriceTabs =
-                                    !_newHomeSectionHasPriceTabs;
-                              });
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              width: 44,
-                              height: 24,
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                color: _newHomeSectionHasPriceTabs
-                                    ? const Color(0xFF14B8A6)
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: _newHomeSectionHasPriceTabs
-                                      ? const Color(0xFF14B8A6)
-                                      : const Color(0xFFCBD5E1),
-                                ),
-                              ),
-                              child: Align(
-                                alignment: _newHomeSectionHasPriceTabs
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                                child: Container(
-                                  width: 18,
-                                  height: 18,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: _newHomeSectionHasPriceTabs
-                                        ? Colors.white
-                                        : const Color(0xFF94A3B8),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Update and Cancel buttons
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: _saveNewHomeSection,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Update",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              _isAddingHomeSection = false;
-                              _newHomeSectionNameCtrl.clear();
-                              _newHomeSectionHasPriceTabs = false;
-                            });
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  void _saveNewHomeSection() {
-    final val = _newHomeSectionNameCtrl.text.trim();
-    if (val.isNotEmpty) {
-      setState(() {
-        final existingIndex = _homeSectionsList.indexWhere((item) =>
-            (item["name"] as String).toLowerCase() == val.toLowerCase());
-        if (existingIndex == -1) {
-          _homeSectionsList.insert(0, {
-            "name": val,
-            "hasPriceTabs": _newHomeSectionHasPriceTabs,
-          });
-        } else {
-          _homeSectionsList[existingIndex]["hasPriceTabs"] =
-              _newHomeSectionHasPriceTabs;
-        }
-        if (!_selectedHomeSections.contains(val)) {
-          _selectedHomeSections.add(val);
-        }
-        _isAddingHomeSection = false;
-        _newHomeSectionNameCtrl.clear();
-        _newHomeSectionHasPriceTabs = false;
-      });
-    }
-  }
-
-  Widget _buildHomeSectionRowItem(
-    String name,
-    bool hasPriceTabs,
-    bool isSelected, {
-    VoidCallback? onTapOverride,
-    VoidCallback? onStateChange,
-  }) {
-    final isHidden = _hiddenHomeSections.contains(name);
-    return InkWell(
-      onTap: onTapOverride ??
-          () {
-            setState(() {
-              if (isSelected) {
-                _selectedHomeSections.remove(name);
-              } else {
-                _selectedHomeSections.add(name);
-              }
-            });
-            onStateChange?.call();
-          },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            // Square Checkbox
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF10B981) : Colors.white,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: isSelected
-                      ? const Color(0xFF10B981)
-                      : const Color(0xFFCBD5E1),
-                  width: 1.5,
-                ),
-              ),
-              child: isSelected
-                  ? const Center(
-                      child: Icon(
-                        Icons.check_rounded,
-                        size: 13,
-                        color: Colors.white,
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 12),
-
-            // Section Name
-            Expanded(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      name,
-                      style: GoogleFonts.poppins(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                        color: isHidden
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF0F172A),
-                        decoration:
-                            isHidden ? TextDecoration.lineThrough : null,
-                        decorationColor: const Color(0xFF94A3B8),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (hasPriceTabs) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFECFDF5),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        "Price Tabs",
-                        style: GoogleFonts.poppins(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF059669),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // Action 1: Eye (Toggle Hide & Select)
-            InkWell(
-              onTap: () {
-                setState(() {
-                  if (_hiddenHomeSections.contains(name)) {
-                    _hiddenHomeSections.remove(name);
-                  } else {
-                    _hiddenHomeSections.add(name);
-                  }
-                  if (!_selectedHomeSections.contains(name)) {
-                    _selectedHomeSections.add(name);
-                  }
-                });
-                onStateChange?.call();
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: Icon(
-                  isHidden
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 19,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF14B8A6),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 2: Edit (Select & open edit dialog)
-            InkWell(
-              onTap: () {
-                setState(() {
-                  if (!_selectedHomeSections.contains(name)) {
-                    _selectedHomeSections.add(name);
-                  }
-                });
-                onStateChange?.call();
-                _editHomePanelCustomDialog(name, hasPriceTabs,
-                    onUpdated: onStateChange);
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.edit_outlined,
-                  size: 18,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 3: Delete
-            InkWell(
-              onTap: () =>
-                  _deleteHomeSectionDialog(name, onDeleted: onStateChange),
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 19,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Edit Home Panel Dialog (Image 3)
-  void _editHomePanelCustomDialog(
-    String name,
-    bool initialHasPriceTabs, {
-    VoidCallback? onUpdated,
-  }) {
-    final editCtrl = TextEditingController(text: name);
-    bool hasPriceTabs = initialHasPriceTabs;
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDState) {
-            return Dialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Edit Home Panel ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Panel Name",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Panel Name input
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 11),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.horizontal(
-                                  left: Radius.circular(5)),
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFCBD5E1)),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: editCtrl,
-                              autofocus: true,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: const InputDecoration(
-                                contentPadding: EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 10),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Price Filter Tabs card
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.sell_outlined,
-                                      size: 16,
-                                      color: Color(0xFF10B981),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      "Price Filter Tabs",
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF334155),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  "Show / Hide budget tabs on homepage",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    color: const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              setDState(() {
-                                hasPriceTabs = !hasPriceTabs;
-                              });
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              width: 44,
-                              height: 24,
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                color: hasPriceTabs
-                                    ? const Color(0xFF14B8A6)
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: hasPriceTabs
-                                      ? const Color(0xFF14B8A6)
-                                      : const Color(0xFFCBD5E1),
-                                ),
-                              ),
-                              child: Align(
-                                alignment: hasPriceTabs
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                                child: Container(
-                                  width: 18,
-                                  height: 18,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: hasPriceTabs
-                                        ? Colors.white
-                                        : const Color(0xFF94A3B8),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Update and Cancel buttons
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () {
-                            final val = editCtrl.text.trim();
-                            if (val.isNotEmpty) {
-                              setState(() {
-                                final idx = _homeSectionsList
-                                    .indexWhere((item) => item["name"] == name);
-                                if (idx != -1) {
-                                  _homeSectionsList[idx] = {
-                                    "name": val,
-                                    "hasPriceTabs": hasPriceTabs,
-                                  };
-                                }
-                                if (_selectedHomeSections.contains(name)) {
-                                  _selectedHomeSections.remove(name);
-                                  _selectedHomeSections.add(val);
-                                }
-                                if (_hiddenHomeSections.contains(name)) {
-                                  _hiddenHomeSections.remove(name);
-                                  _hiddenHomeSections.add(val);
-                                }
-                              });
-                              onUpdated?.call();
-                              Navigator.pop(ctx);
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Update",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _deleteHomeSectionDialog(String name, {VoidCallback? onDeleted}) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.delete_outline_rounded,
-                    color: Color(0xFFDC2626), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                "Delete Home Section",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            "Are you sure you want to remove \"$name\"? This action cannot be undone.",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: const Color(0xFF475569),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _homeSectionsList.removeWhere((item) => item["name"] == name);
-                  _selectedHomeSections.remove(name);
-                  _hiddenHomeSections.remove(name);
-                });
-                onDeleted?.call();
-                Navigator.pop(ctx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: Text(
-                "Delete",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showHomeSectionsPicker() {
-    final tempSelected = List<String>.from(_selectedHomeSections);
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (modalCtx, setModalState) {
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.65,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Select Home Sections",
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0F172A),
-                            ),
-                          ),
-                          Text(
-                            tempSelected.isEmpty
-                                ? "None selected"
-                                : "${tempSelected.length} sections selected",
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              color: const Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
-                      ElevatedButton(
-                        onPressed: () {
-                          setState(() {
-                            _selectedHomeSections = List.from(tempSelected);
-                          });
-                          Navigator.pop(ctx);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF003366),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 18, vertical: 8),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: Text("Done",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w600)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: ListView.separated(
-                      itemCount: _homeSectionsList.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (ctx, i) {
-                        final item = _homeSectionsList[i];
-                        final name = item["name"] as String;
-                        final hasPriceTabs =
-                            item["hasPriceTabs"] as bool? ?? false;
-                        final isChecked = tempSelected.contains(name);
-                        return _buildHomeSectionRowItem(
-                          name,
-                          hasPriceTabs,
-                          isChecked,
-                          onTapOverride: () {
-                            setModalState(() {
-                              if (isChecked) {
-                                tempSelected.remove(name);
-                              } else {
-                                tempSelected.add(name);
-                              }
-                            });
-                          },
-                          onStateChange: () {
-                            setModalState(() {});
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  // ================= RTO RULES CARD (IMAGE 1) =================
-  Widget _buildRtoRulesCard() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header (Collapsible)
-          InkWell(
-            onTap: () {
-              setState(() {
-                _rtoRulesExpanded = !_rtoRulesExpanded;
-              });
-            },
-            onLongPress: _showRtoRulesPicker,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.account_balance_outlined,
-                    color: Color(0xFFF43F5E),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    "RTO Rules",
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    _rtoRulesExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_up_rounded,
-                    size: 22,
-                    color: const Color(0xFF64748B),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          if (_rtoRulesExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // List of RTO Rules
-            Column(
-              children: List.generate(_rtoRulesList.length, (i) {
-                final item = _rtoRulesList[i];
-                final state = item['state'] as String? ?? "State";
-                final maxPrice = item['maxPrice'] as String? ?? "0";
-                final percentage = item['percentage'] as String? ?? "0";
-                final formattedRule = "$state: Max ₹$maxPrice ($percentage%)";
-                final isSelected = _selectedRtoRule == formattedRule;
-                final isHidden = _hiddenRtoRules.contains(formattedRule);
-
-                return Column(
-                  children: [
-                    if (i > 0)
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF1F5F9),
-                      ),
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _selectedRtoRule = formattedRule;
-                        });
-                      },
-                      child: Container(
-                        decoration: (isSelected && !isHidden)
-                            ? const BoxDecoration(
-                                border: Border(
-                                  left: BorderSide(
-                                    color: Color(0xFF2563EB),
-                                    width: 3.5,
-                                  ),
-                                ),
-                              )
-                            : null,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: (isSelected && !isHidden) ? 12.5 : 16,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          children: [
-                            // Rule Text (Blue when selected, strikethrough when hidden)
-                            Expanded(
-                              child: Text(
-                                formattedRule,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13.5,
-                                  fontWeight: (isSelected && !isHidden)
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                  color: isHidden
-                                      ? const Color(0xFF94A3B8)
-                                      : (isSelected
-                                          ? const Color(0xFF2563EB)
-                                          : const Color(0xFF0F172A)),
-                                  decoration: isHidden
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                  decorationColor: const Color(0xFF94A3B8),
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-
-                            // Action 1: Eye (Toggle Hide & Select)
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  if (_hiddenRtoRules.contains(formattedRule)) {
-                                    _hiddenRtoRules.remove(formattedRule);
-                                    _selectedRtoRule = formattedRule;
-                                  } else {
-                                    _hiddenRtoRules.add(formattedRule);
-                                    if (_selectedRtoRule == formattedRule) {
-                                      _selectedRtoRule = "";
-                                    }
-                                  }
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(4),
-                              child: Padding(
-                                padding: const EdgeInsets.all(5),
-                                child: Icon(
-                                  isHidden
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  size: 19,
-                                  color: isHidden
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF14B8A6),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-
-                            // Action 2: Edit (Select & Toggle Inline Edit Form)
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _selectedRtoRule = formattedRule;
-                                  if (_editingRtoRuleIndex == i) {
-                                    _editingRtoRuleIndex = null;
-                                  } else {
-                                    _editingRtoRuleIndex = i;
-                                    _isAddingRtoRule = false;
-                                    _editRtoState = state;
-                                    _editRtoMaxPriceCtrl.text = maxPrice;
-                                    _editRtoPercentageCtrl.text = percentage;
-                                  }
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(4),
-                              child: const Padding(
-                                padding: EdgeInsets.all(5),
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  size: 18,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-
-                            // Action 3: Delete
-                            InkWell(
-                              onTap: () =>
-                                  _deleteRtoRuleDialog(i, formattedRule),
-                              borderRadius: BorderRadius.circular(4),
-                              child: const Padding(
-                                padding: EdgeInsets.all(5),
-                                child: Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 19,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // Inline Edit RTO Rule Form (Image 3)
-                    if (_editingRtoRuleIndex == i) ...[
-                      const Divider(
-                          height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  "Edit Rto ",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF1E293B),
-                                  ),
-                                ),
-                                Text(
-                                  "State",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF4338CA),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-
-                            // State Dropdown
-                            _buildRtoStateDropdown(
-                              value: _editRtoState,
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() => _editRtoState = val);
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Max Price Limit
-                            Text(
-                              "Max Price Limit",
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
-                                color: const Color(0xFF475569),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            _buildRtoPrefixInput(
-                              prefix: "₹",
-                              controller: _editRtoMaxPriceCtrl,
-                              hintText: "Max Price",
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Percentage
-                            Text(
-                              "Percentage",
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
-                                color: const Color(0xFF475569),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            _buildRtoPercentageInput(
-                              controller: _editRtoPercentageCtrl,
-                              hintText: "Percentage",
-                            ),
-                            const SizedBox(height: 14),
-
-                            // Save and Cancel buttons
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                ElevatedButton(
-                                  onPressed: () => _saveEditedRtoRule(i),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF14B8A6),
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 18, vertical: 8),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    "Save",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                ElevatedButton(
-                                  onPressed: () {
-                                    setState(() {
-                                      _editingRtoRuleIndex = null;
-                                    });
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF818CF8),
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 16, vertical: 8),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    "Cancel",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                );
-              }),
-            ),
-
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Footer Button: + Add Entry
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _isAddingRtoRule = !_isAddingRtoRule;
-                  if (_isAddingRtoRule) {
-                    _editingRtoRuleIndex = null;
-                  }
-                });
-              },
-              borderRadius: _isAddingRtoRule
-                  ? BorderRadius.zero
-                  : const BorderRadius.vertical(bottom: Radius.circular(10)),
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: _isAddingRtoRule
-                      ? BorderRadius.zero
-                      : const BorderRadius.vertical(
-                          bottom: Radius.circular(10)),
-                ),
-                child: Text(
-                  "+ Add Entry",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF059669),
-                  ),
-                ),
-              ),
-            ),
-
-            // Inline Add RTO Rule Form (Image 2)
-            if (_isAddingRtoRule) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Add RTO Rule ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "State",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // State Dropdown
-                    _buildRtoStateDropdown(
-                      value: _newRtoState,
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _newRtoState = val);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Max Price Limit
-                    Text(
-                      "Max Price Limit",
-                      style: GoogleFonts.poppins(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF475569),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    _buildRtoPrefixInput(
-                      prefix: "₹",
-                      controller: _newRtoMaxPriceCtrl,
-                      hintText: "Max Price",
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Percentage
-                    Text(
-                      "Percentage",
-                      style: GoogleFonts.poppins(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF475569),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    _buildRtoPercentageInput(
-                      controller: _newRtoPercentageCtrl,
-                      hintText: "Percentage",
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Save and Cancel buttons
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: _saveNewRtoRule,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              _isAddingRtoRule = false;
-                              _newRtoMaxPriceCtrl.clear();
-                              _newRtoPercentageCtrl.clear();
-                            });
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRtoStateDropdown({
-    required String value,
-    required ValueChanged<String?> onChanged,
-  }) {
-    return Container(
-      height: 44,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(5)),
-              border: Border(
-                right: BorderSide(color: Color(0xFFCBD5E1)),
-              ),
-            ),
-            child: const Icon(
-              Icons.map_outlined,
-              size: 18,
-              color: Color(0xFF64748B),
-            ),
-          ),
-          Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value:
-                    _indianStates.contains(value) ? value : _indianStates.first,
-                isExpanded: true,
-                icon: const Padding(
-                  padding: EdgeInsets.only(right: 12),
-                  child: Icon(Icons.arrow_drop_down, color: Color(0xFF64748B)),
-                ),
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  color: const Color(0xFF0F172A),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                items: _indianStates.map((s) {
-                  return DropdownMenuItem<String>(
-                    value: s,
-                    child: Text(
-                      s,
-                      style: GoogleFonts.poppins(
-                        fontSize: 13.5,
-                        color: s == "State"
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF0F172A),
-                      ),
-                    ),
-                  );
-                }).toList(),
-                onChanged: onChanged,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRtoPrefixInput({
-    required String prefix,
-    required TextEditingController controller,
-    required String hintText,
-  }) {
-    return Container(
-      height: 44,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(5)),
-              border: Border(
-                right: BorderSide(color: Color(0xFFCBD5E1)),
-              ),
-            ),
-            child: Text(
-              prefix,
-              style: GoogleFonts.poppins(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
-              ),
-            ),
-          ),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              style: GoogleFonts.poppins(
-                fontSize: 13.5,
-                color: const Color(0xFF0F172A),
-              ),
-              decoration: InputDecoration(
-                hintText: hintText,
-                hintStyle: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: const Color(0xFF94A3B8),
-                ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRtoPercentageInput({
-    required TextEditingController controller,
-    required String hintText,
-  }) {
-    return Container(
-      height: 44,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(5)),
-              border: Border(
-                right: BorderSide(color: Color(0xFFCBD5E1)),
-              ),
-            ),
-            child: Text(
-              "%",
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
-              ),
-            ),
-          ),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              style: GoogleFonts.poppins(
-                fontSize: 13.5,
-                color: const Color(0xFF0F172A),
-              ),
-              decoration: InputDecoration(
-                hintText: hintText,
-                hintStyle: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: const Color(0xFF94A3B8),
-                ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-            ),
-          ),
-          // Stepper up/down
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              InkWell(
-                onTap: () {
-                  final cur = double.tryParse(controller.text) ?? 0;
-                  final next = cur + 1;
-                  controller.text = next == next.toInt()
-                      ? next.toInt().toString()
-                      : next.toStringAsFixed(2);
-                },
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                  child: Icon(Icons.arrow_drop_up,
-                      size: 16, color: Color(0xFF64748B)),
-                ),
-              ),
-              InkWell(
-                onTap: () {
-                  final cur = double.tryParse(controller.text) ?? 0;
-                  if (cur > 0) {
-                    final next = cur - 1;
-                    final valid = next < 0 ? 0.0 : next;
-                    controller.text = valid == valid.toInt()
-                        ? valid.toInt().toString()
-                        : valid.toStringAsFixed(2);
-                  }
-                },
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                  child: Icon(Icons.arrow_drop_down,
-                      size: 16, color: Color(0xFF64748B)),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _saveNewRtoRule() {
-    final state = _newRtoState == "State" ? "Gujarat" : _newRtoState;
-    final maxPrice = _newRtoMaxPriceCtrl.text.trim().isEmpty
-        ? "500,000"
-        : _newRtoMaxPriceCtrl.text.trim();
-    final percentage = _newRtoPercentageCtrl.text.trim().isEmpty
-        ? "12.00"
-        : _newRtoPercentageCtrl.text.trim();
-
-    final formattedRule = "$state: Max ₹$maxPrice ($percentage%)";
-    setState(() {
-      _rtoRulesList.insert(0, {
-        "state": state,
-        "maxPrice": maxPrice,
-        "percentage": percentage,
-      });
-      _selectedRtoRule = formattedRule;
-      _isAddingRtoRule = false;
-      _newRtoMaxPriceCtrl.clear();
-      _newRtoPercentageCtrl.clear();
-      _newRtoState = "State";
-    });
-  }
-
-  void _saveEditedRtoRule(int index) {
-    if (index >= 0 && index < _rtoRulesList.length) {
-      final state = _editRtoState == "State"
-          ? (_rtoRulesList[index]["state"] as String? ?? "Gujarat")
-          : _editRtoState;
-      final maxPrice = _editRtoMaxPriceCtrl.text.trim().isEmpty
-          ? (_rtoRulesList[index]["maxPrice"] as String? ?? "500,000")
-          : _editRtoMaxPriceCtrl.text.trim();
-      final percentage = _editRtoPercentageCtrl.text.trim().isEmpty
-          ? (_rtoRulesList[index]["percentage"] as String? ?? "0")
-          : _editRtoPercentageCtrl.text.trim();
-
-      final oldRuleString =
-          "${_rtoRulesList[index]['state']}: Max ₹${_rtoRulesList[index]['maxPrice']} (${_rtoRulesList[index]['percentage']}%)";
-      final newRuleString = "$state: Max ₹$maxPrice ($percentage%)";
-
-      setState(() {
-        _rtoRulesList[index] = {
-          "state": state,
-          "maxPrice": maxPrice,
-          "percentage": percentage,
-        };
-        if (_selectedRtoRule == oldRuleString) {
-          _selectedRtoRule = newRuleString;
-        }
-        if (_hiddenRtoRules.contains(oldRuleString)) {
-          _hiddenRtoRules.remove(oldRuleString);
-          _hiddenRtoRules.add(newRuleString);
-        }
-        _editingRtoRuleIndex = null;
-      });
-    }
-  }
-
-  void _deleteRtoRuleDialog(int index, String ruleString) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.delete_outline_rounded,
-                    color: Color(0xFFDC2626), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                "Delete RTO Rule",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            "Are you sure you want to remove \"$ruleString\"? This action cannot be undone.",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: const Color(0xFF475569),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  if (index >= 0 && index < _rtoRulesList.length) {
-                    _rtoRulesList.removeAt(index);
-                  }
-                  if (_selectedRtoRule == ruleString) {
-                    _selectedRtoRule = _rtoRulesList.isNotEmpty
-                        ? "${_rtoRulesList.first['state']}: Max ₹${_rtoRulesList.first['maxPrice']} (${_rtoRulesList.first['percentage']}%)"
-                        : "Select";
-                  }
-                  _hiddenRtoRules.remove(ruleString);
-                  if (_editingRtoRuleIndex == index) {
-                    _editingRtoRuleIndex = null;
-                  }
-                });
-                Navigator.pop(ctx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: Text(
-                "Delete",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showRtoRulesPicker() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.45,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Select RTO Rule",
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: _rtoRulesList.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (ctx, i) {
-                    final item = _rtoRulesList[i];
-                    final state = item['state'] as String? ?? "State";
-                    final maxPrice = item['maxPrice'] as String? ?? "0";
-                    final percentage = item['percentage'] as String? ?? "0";
-                    final formattedRule =
-                        "$state: Max ₹$maxPrice ($percentage%)";
-                    final isSelected = _selectedRtoRule == formattedRule;
-                    return ListTile(
-                      title: Text(
-                        formattedRule,
-                        style: GoogleFonts.poppins(
-                          fontSize: 13.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.normal,
-                          color: isSelected
-                              ? const Color(0xFF2563EB)
-                              : const Color(0xFF0F172A),
-                        ),
-                      ),
-                      trailing: isSelected
-                          ? const Icon(Icons.check_circle,
-                              color: Color(0xFF2563EB))
-                          : null,
-                      onTap: () {
-                        setState(() {
-                          _selectedRtoRule = formattedRule;
-                        });
-                        Navigator.pop(ctx);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ================= TCS RULES CARD (IMAGE 1) =================
-  Widget _buildTcsRulesCard() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header (Collapsible)
-          InkWell(
-            onTap: () {
-              setState(() {
-                _tcsRulesExpanded = !_tcsRulesExpanded;
-              });
-            },
-            onLongPress: _showTcsRulesPicker,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.percent,
-                    color: Color(0xFF0D9488),
-                    size: 19,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    "TCS Rules",
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    _tcsRulesExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_up_rounded,
-                    size: 22,
-                    color: const Color(0xFF64748B),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          if (_tcsRulesExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // List of TCS Rules
-            Column(
-              children: List.generate(_tcsRulesList.length, (i) {
-                final item = _tcsRulesList[i];
-                final abovePrice = item['abovePrice'] as String? ?? "0";
-                final percentage = item['percentage'] as String? ?? "0";
-                final formattedRule = "Above ₹$abovePrice @ $percentage%";
-                final isSelected = _selectedTcsRule == formattedRule;
-                final isHidden = _hiddenTcsRules.contains(formattedRule);
-
-                return Column(
-                  children: [
-                    if (i > 0)
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF1F5F9),
-                      ),
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _selectedTcsRule = formattedRule;
-                        });
-                      },
-                      child: Container(
-                        decoration: (isSelected && !isHidden)
-                            ? const BoxDecoration(
-                                border: Border(
-                                  left: BorderSide(
-                                    color: Color(0xFF2563EB),
-                                    width: 3.5,
-                                  ),
-                                ),
-                              )
-                            : null,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: (isSelected && !isHidden) ? 12.5 : 16,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          children: [
-                            // Rule Text (Blue when selected, strikethrough when hidden)
-                            Expanded(
-                              child: Text(
-                                formattedRule,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13.5,
-                                  fontWeight: (isSelected && !isHidden)
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                  color: isHidden
-                                      ? const Color(0xFF94A3B8)
-                                      : (isSelected
-                                          ? const Color(0xFF2563EB)
-                                          : const Color(0xFF0F172A)),
-                                  decoration: isHidden
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                  decorationColor: const Color(0xFF94A3B8),
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-
-                            // Action 1: Eye (Toggle Hide & Select)
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  if (_hiddenTcsRules.contains(formattedRule)) {
-                                    _hiddenTcsRules.remove(formattedRule);
-                                    _selectedTcsRule = formattedRule;
-                                  } else {
-                                    _hiddenTcsRules.add(formattedRule);
-                                    if (_selectedTcsRule == formattedRule) {
-                                      _selectedTcsRule = "";
-                                    }
-                                  }
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(4),
-                              child: Padding(
-                                padding: const EdgeInsets.all(5),
-                                child: Icon(
-                                  isHidden
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  size: 19,
-                                  color: isHidden
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF14B8A6),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-
-                            // Action 2: Edit (Select & Toggle Inline Edit Form)
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _selectedTcsRule = formattedRule;
-                                  if (_editingTcsRuleIndex == i) {
-                                    _editingTcsRuleIndex = null;
-                                  } else {
-                                    _editingTcsRuleIndex = i;
-                                    _isAddingTcsRule = false;
-                                    _editTcsAbovePriceCtrl.text = abovePrice;
-                                    _editTcsPercentageCtrl.text = percentage;
-                                  }
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(4),
-                              child: const Padding(
-                                padding: EdgeInsets.all(5),
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  size: 18,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-
-                            // Action 3: Delete
-                            InkWell(
-                              onTap: () =>
-                                  _deleteTcsRuleDialog(i, formattedRule),
-                              borderRadius: BorderRadius.circular(4),
-                              child: const Padding(
-                                padding: EdgeInsets.all(5),
-                                child: Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 19,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // Inline Edit TCS Rule Form (Image 3)
-                    if (_editingTcsRuleIndex == i) ...[
-                      const Divider(
-                          height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  "Edit Tcs ",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF1E293B),
-                                  ),
-                                ),
-                                Text(
-                                  "Above Price",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF4338CA),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-
-                            // Above Price Input
-                            _buildRtoPrefixInput(
-                              prefix: "₹",
-                              controller: _editTcsAbovePriceCtrl,
-                              hintText: "Above Price",
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Percentage Label
-                            Text(
-                              "Percentage",
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
-                                color: const Color(0xFF475569),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            _buildRtoPrefixInput(
-                              prefix: "%",
-                              controller: _editTcsPercentageCtrl,
-                              hintText: "Percentage",
-                            ),
-                            const SizedBox(height: 14),
-
-                            // Save and Cancel buttons
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                ElevatedButton(
-                                  onPressed: () => _saveEditedTcsRule(i),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF14B8A6),
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 18, vertical: 8),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    "Save",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                ElevatedButton(
-                                  onPressed: () {
-                                    setState(() {
-                                      _editingTcsRuleIndex = null;
-                                    });
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF818CF8),
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 16, vertical: 8),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    "Cancel",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                );
-              }),
-            ),
-
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Footer Button: + Add Entry
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _isAddingTcsRule = !_isAddingTcsRule;
-                  if (_isAddingTcsRule) {
-                    _editingTcsRuleIndex = null;
-                  }
-                });
-              },
-              borderRadius: _isAddingTcsRule
-                  ? BorderRadius.zero
-                  : const BorderRadius.vertical(bottom: Radius.circular(10)),
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: _isAddingTcsRule
-                      ? BorderRadius.zero
-                      : const BorderRadius.vertical(
-                          bottom: Radius.circular(10)),
-                ),
-                child: Text(
-                  "+ Add Entry",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF059669),
-                  ),
-                ),
-              ),
-            ),
-
-            // Inline Add TCS Rule Form (Image 2)
-            if (_isAddingTcsRule) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Add Tcs ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Above Price",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Above Price Input
-                    _buildRtoPrefixInput(
-                      prefix: "₹",
-                      controller: _newTcsAbovePriceCtrl,
-                      hintText: "Above Price",
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Percentage Label
-                    Text(
-                      "Percentage",
-                      style: GoogleFonts.poppins(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF475569),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    _buildRtoPrefixInput(
-                      prefix: "%",
-                      controller: _newTcsPercentageCtrl,
-                      hintText: "Percentage",
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Save and Cancel buttons
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: _saveNewTcsRule,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              _isAddingTcsRule = false;
-                              _newTcsAbovePriceCtrl.clear();
-                              _newTcsPercentageCtrl.clear();
-                            });
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  void _saveNewTcsRule() {
-    final abovePrice = _newTcsAbovePriceCtrl.text.trim().isEmpty
-        ? "500,000"
-        : _newTcsAbovePriceCtrl.text.trim();
-    final percentage = _newTcsPercentageCtrl.text.trim().isEmpty
-        ? "12.00"
-        : _newTcsPercentageCtrl.text.trim();
-
-    final formattedRule = "Above ₹$abovePrice @ $percentage%";
-    setState(() {
-      _tcsRulesList.insert(0, {
-        "abovePrice": abovePrice,
-        "percentage": percentage,
-      });
-      _selectedTcsRule = formattedRule;
-      _isAddingTcsRule = false;
-      _newTcsAbovePriceCtrl.clear();
-      _newTcsPercentageCtrl.clear();
-    });
-  }
-
-  void _saveEditedTcsRule(int index) {
-    if (index >= 0 && index < _tcsRulesList.length) {
-      final abovePrice = _editTcsAbovePriceCtrl.text.trim().isEmpty
-          ? (_tcsRulesList[index]["abovePrice"] as String? ?? "500,000")
-          : _editTcsAbovePriceCtrl.text.trim();
-      final percentage = _editTcsPercentageCtrl.text.trim().isEmpty
-          ? (_tcsRulesList[index]["percentage"] as String? ?? "12.00")
-          : _editTcsPercentageCtrl.text.trim();
-
-      final oldRuleString =
-          "Above ₹${_tcsRulesList[index]['abovePrice']} @ ${_tcsRulesList[index]['percentage']}%";
-      final newRuleString = "Above ₹$abovePrice @ $percentage%";
-
-      setState(() {
-        _tcsRulesList[index] = {
-          "abovePrice": abovePrice,
-          "percentage": percentage,
-        };
-        if (_selectedTcsRule == oldRuleString) {
-          _selectedTcsRule = newRuleString;
-        }
-        if (_hiddenTcsRules.contains(oldRuleString)) {
-          _hiddenTcsRules.remove(oldRuleString);
-          _hiddenTcsRules.add(newRuleString);
-        }
-        _editingTcsRuleIndex = null;
-      });
-    }
-  }
-
-  void _deleteTcsRuleDialog(int index, String ruleString) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.delete_outline_rounded,
-                    color: Color(0xFFDC2626), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                "Delete TCS Rule",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            "Are you sure you want to remove \"$ruleString\"? This action cannot be undone.",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: const Color(0xFF475569),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  if (index >= 0 && index < _tcsRulesList.length) {
-                    _tcsRulesList.removeAt(index);
-                  }
-                  if (_selectedTcsRule == ruleString) {
-                    _selectedTcsRule = _tcsRulesList.isNotEmpty
-                        ? "Above ₹${_tcsRulesList.first['abovePrice']} @ ${_tcsRulesList.first['percentage']}%"
-                        : "Select";
-                  }
-                  _hiddenTcsRules.remove(ruleString);
-                  if (_editingTcsRuleIndex == index) {
-                    _editingTcsRuleIndex = null;
-                  }
-                });
-                Navigator.pop(ctx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: Text(
-                "Delete",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showTcsRulesPicker() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.45,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Select TCS Rule",
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: _tcsRulesList.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (ctx, i) {
-                    final item = _tcsRulesList[i];
-                    final abovePrice = item['abovePrice'] as String? ?? "0";
-                    final percentage = item['percentage'] as String? ?? "0";
-                    final formattedRule = "Above ₹$abovePrice @ $percentage%";
-                    final isSelected = _selectedTcsRule == formattedRule;
-                    return ListTile(
-                      title: Text(
-                        formattedRule,
-                        style: GoogleFonts.poppins(
-                          fontSize: 13.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.normal,
-                          color: isSelected
-                              ? const Color(0xFF2563EB)
-                              : const Color(0xFF0F172A),
-                        ),
-                      ),
-                      trailing: isSelected
-                          ? const Icon(Icons.check_circle,
-                              color: Color(0xFF2563EB))
-                          : null,
-                      onTap: () {
-                        setState(() {
-                          _selectedTcsRule = formattedRule;
-                        });
-                        Navigator.pop(ctx);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _showManufacturerPicker() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        String query = "";
-        return StatefulBuilder(
-          builder: (modalCtx, setModalState) {
-            final filtered = _manufacturers
-                .where((m) => m.toLowerCase().contains(query.toLowerCase()))
-                .toList();
-
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.75,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Select Manufacturer",
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    onChanged: (val) => setModalState(() => query = val),
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: const Color(0xFF0F172A),
-                    ),
-                    decoration: InputDecoration(
-                      hintText: "Search manufacturer...",
-                      hintStyle: GoogleFonts.poppins(
-                        fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
-                      ),
-                      prefixIcon: const Icon(Icons.search,
-                          size: 20, color: Color(0xFF94A3B8)),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF003366)),
-                      ),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? Center(
-                            child: Text(
-                              "No manufacturer found",
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: const Color(0xFF94A3B8),
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: Color(0xFFF1F5F9),
-                            ),
-                            itemBuilder: (ctx, i) {
-                              final item = filtered[i];
-                              final isSelected = _selectedManufacturer == item;
-                              return _buildManufacturerRowItem(
-                                item,
-                                isSelected,
-                                onTapOverride: () {
-                                  setState(() {
-                                    _selectedManufacturer = item;
-                                    if (_selectedModel ==
-                                        "Select manufacturer first") {
-                                      _selectedModel = "Select model";
-                                    }
-                                  });
-                                  Navigator.pop(ctx);
-                                },
-                                onStateChange: () => setModalState(() {}),
-                              );
-                            },
-                          ),
-                  ),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                  InkWell(
-                    onTap: () {
-                      _showAddManufacturerDialog(
-                        onAdded: () => setModalState(() {}),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Center(
-                        child: Text(
-                          "+ Add Manufacturer",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF059669),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _showModelPicker() {
-    final hasMfg =
-        _selectedManufacturer.isNotEmpty && _selectedManufacturer != "Select";
-    List<String> defaultModels = [
-      "ALCAZAR",
-      "ALCAZAR 1.5 AT PLATINUM(O) 6S",
-      "ALCAZAR 1.5 MT PLATINUM 7S",
-      "Aura",
-      "AURA 1.2MT CNG S",
-      "AURA 1.2MT KAPPA S",
-      "Swift",
-      "Creta",
-      "Nexon",
-      "Thar",
-      "City",
-      "Fortuner",
-      "Seltos",
-      "Brezza",
-      "Baleno",
-      "Innova"
-    ];
-    List<String> baseModels = hasMfg
-        ? (_modelsByManufacturer[_selectedManufacturer] ?? defaultModels)
-        : defaultModels;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        String query = "";
-        bool isAdding = false;
-        final modalAddCtrl = TextEditingController();
-
-        return StatefulBuilder(
-          builder: (modalCtx, setModalState) {
-            final filtered = baseModels
-                .where((m) => m.toLowerCase().contains(query.toLowerCase()))
-                .toList();
-
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.75,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Select Model (${hasMfg ? _selectedManufacturer : 'All'})",
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    onChanged: (val) => setModalState(() => query = val),
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: const Color(0xFF0F172A),
-                    ),
-                    decoration: InputDecoration(
-                      hintText: "Search model...",
-                      hintStyle: GoogleFonts.poppins(
-                        fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
-                      ),
-                      prefixIcon: const Icon(Icons.search,
-                          size: 20, color: Color(0xFF94A3B8)),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF003366)),
-                      ),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? Center(
-                            child: Text(
-                              hasMfg
-                                  ? "No model found for $_selectedManufacturer"
-                                  : "Select Manufacturer First",
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: const Color(0xFF94A3B8),
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: Color(0xFFF1F5F9),
-                            ),
-                            itemBuilder: (ctx, i) {
-                              final item = filtered[i];
-                              final isSelected = _selectedModel == item;
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildModelRowItem(
-                                    item,
-                                    isSelected,
-                                    onTapOverride: () {
-                                      setState(() {
-                                        _selectedModel = item;
-                                        if (_carNameCtrl.text.isEmpty) {
-                                          _carNameCtrl.text = hasMfg
-                                              ? "$_selectedManufacturer $item"
-                                              : item;
-                                        }
-                                      });
-                                      Navigator.pop(ctx);
-                                    },
-                                    onStateChange: () => setModalState(() {}),
-                                  ),
-                                  if (_editingModel == item) ...[
-                                    _buildInlineEditModelForm(item,
-                                        onStateChange: () =>
-                                            setModalState(() {})),
-                                  ],
-                                ],
-                              );
-                            },
-                          ),
-                  ),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                  InkWell(
-                    onTap: () {
-                      setModalState(() {
-                        isAdding = !isAdding;
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Center(
-                        child: Text(
-                          "+ Add Model",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF059669),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Inline Add Model Form (Image: media_1795243797134_c5c8999b.png)
-                  if (isAdding) ...[
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                "Add Model ",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF0F172A),
-                                ),
-                              ),
-                              Text(
-                                "Model Name",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF4F46E5),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(6),
-                              border:
-                                  Border.all(color: const Color(0xFFCBD5E1)),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 10),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.horizontal(
-                                        left: Radius.circular(5)),
-                                    border: Border(
-                                      right:
-                                          BorderSide(color: Color(0xFFCBD5E1)),
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.edit_note_rounded,
-                                    size: 19,
-                                    color: Color(0xFF64748B),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: TextField(
-                                    controller: modalAddCtrl,
-                                    autofocus: true,
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      color: const Color(0xFF0F172A),
-                                    ),
-                                    decoration: InputDecoration(
-                                      hintText: "Name",
-                                      hintStyle: GoogleFonts.poppins(
-                                        fontSize: 13,
-                                        color: const Color(0xFF94A3B8),
-                                      ),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 10),
-                                      border: InputBorder.none,
-                                      isDense: true,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              ElevatedButton(
-                                onPressed: () {
-                                  final val = modalAddCtrl.text.trim();
-                                  if (val.isNotEmpty) {
-                                    final targetMfg =
-                                        _selectedManufacturer != "Select"
-                                            ? _selectedManufacturer
-                                            : (_manufacturers.isNotEmpty
-                                                ? _manufacturers.first
-                                                : "Maruti Suzuki");
-                                    setState(() {
-                                      if (!_modelsByManufacturer
-                                          .containsKey(targetMfg)) {
-                                        _modelsByManufacturer[targetMfg] = [];
-                                      }
-                                      if (!_modelsByManufacturer[targetMfg]!
-                                          .contains(val)) {
-                                        _modelsByManufacturer[targetMfg]!
-                                            .insert(0, val);
-                                      }
-                                      _selectedModel = val;
-                                      if (_carNameCtrl.text.isEmpty) {
-                                        _carNameCtrl.text =
-                                            _selectedManufacturer != "Select"
-                                                ? "$_selectedManufacturer $val"
-                                                : val;
-                                      }
-                                    });
-                                    setModalState(() {
-                                      isAdding = false;
-                                      modalAddCtrl.clear();
-                                    });
-                                  }
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF14B8A6),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 18, vertical: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                ),
-                                child: Text(
-                                  "Save",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              ElevatedButton(
-                                onPressed: () {
-                                  setModalState(() {
-                                    isAdding = false;
-                                    modalAddCtrl.clear();
-                                  });
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF818CF8),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                ),
-                                child: Text(
-                                  "Cancel",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _showBodyTypePicker() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        String query = "";
-        bool isAdding = false;
-        final modalAddCtrl = TextEditingController();
-
-        return StatefulBuilder(
-          builder: (modalCtx, setModalState) {
-            final filtered = _bodyTypes
-                .where((b) => b.toLowerCase().contains(query.toLowerCase()))
-                .toList();
-
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.75,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Select Body Type",
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    onChanged: (val) => setModalState(() => query = val),
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: const Color(0xFF0F172A),
-                    ),
-                    decoration: InputDecoration(
-                      hintText: "Search body type...",
-                      hintStyle: GoogleFonts.poppins(
-                        fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
-                      ),
-                      prefixIcon: const Icon(Icons.search,
-                          size: 20, color: Color(0xFF94A3B8)),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF003366)),
-                      ),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? Center(
-                            child: Text(
-                              "No body type found",
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: const Color(0xFF94A3B8),
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: Color(0xFFF1F5F9),
-                            ),
-                            itemBuilder: (ctx, i) {
-                              final item = filtered[i];
-                              final isSelected = _selectedBodyType == item;
-                              return _buildBodyTypeRowItem(
-                                item,
-                                isSelected,
-                                onTapOverride: () {
-                                  setState(() => _selectedBodyType = item);
-                                  Navigator.pop(ctx);
-                                },
-                                onStateChange: () => setModalState(() {}),
-                              );
-                            },
-                          ),
-                  ),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                  InkWell(
-                    onTap: () {
-                      setModalState(() {
-                        isAdding = !isAdding;
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Center(
-                        child: Text(
-                          "+ Add Body Type",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF059669),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Inline Add Body Type Form
-                  if (isAdding) ...[
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                "Add Body Type ",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF0F172A),
-                                ),
-                              ),
-                              Text(
-                                "Body Type Name",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF4F46E5),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(6),
-                              border:
-                                  Border.all(color: const Color(0xFFCBD5E1)),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 10),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.horizontal(
-                                        left: Radius.circular(5)),
-                                    border: Border(
-                                      right:
-                                          BorderSide(color: Color(0xFFCBD5E1)),
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.edit_note_rounded,
-                                    size: 19,
-                                    color: Color(0xFF64748B),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: TextField(
-                                    controller: modalAddCtrl,
-                                    autofocus: true,
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      color: const Color(0xFF0F172A),
-                                    ),
-                                    decoration: InputDecoration(
-                                      hintText: "Name",
-                                      hintStyle: GoogleFonts.poppins(
-                                        fontSize: 13,
-                                        color: const Color(0xFF94A3B8),
-                                      ),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 10),
-                                      border: InputBorder.none,
-                                      isDense: true,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              ElevatedButton(
-                                onPressed: () {
-                                  final val = modalAddCtrl.text.trim();
-                                  if (val.isNotEmpty) {
-                                    setState(() {
-                                      if (!_bodyTypes.contains(val)) {
-                                        _bodyTypes.insert(0, val);
-                                      }
-                                      _selectedBodyType = val;
-                                    });
-                                    setModalState(() {
-                                      isAdding = false;
-                                      modalAddCtrl.clear();
-                                    });
-                                  }
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF14B8A6),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 18, vertical: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                ),
-                                child: Text(
-                                  "Save",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              ElevatedButton(
-                                onPressed: () {
-                                  setModalState(() {
-                                    isAdding = false;
-                                    modalAddCtrl.clear();
-                                  });
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF818CF8),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                ),
-                                child: Text(
-                                  "Cancel",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _showColorPicker() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        String query = "";
-        bool isAdding = false;
-        final modalAddCtrl = TextEditingController();
-
-        return StatefulBuilder(
-          builder: (modalCtx, setModalState) {
-            final filtered = _exteriorColors.where((item) {
-              final name = (item["name"] as String).toLowerCase();
-              return name.contains(query.toLowerCase());
-            }).toList();
-
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.75,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Select Exterior Color",
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    onChanged: (val) => setModalState(() => query = val),
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: const Color(0xFF0F172A),
-                    ),
-                    decoration: InputDecoration(
-                      hintText: "Search color...",
-                      hintStyle: GoogleFonts.poppins(
-                        fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
-                      ),
-                      prefixIcon: const Icon(Icons.search,
-                          size: 20, color: Color(0xFF94A3B8)),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF003366)),
-                      ),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? Center(
-                            child: Text(
-                              "No color found",
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                color: const Color(0xFF94A3B8),
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: Color(0xFFF1F5F9),
-                            ),
-                            itemBuilder: (ctx, i) {
-                              final item = filtered[i];
-                              final name = item["name"] as String;
-                              final color = item["color"] as Color;
-                              final border = (item["border"] ?? false) as bool;
-                              final isSelected = _selectedExteriorColor == name;
-                              return _buildExteriorColorRowItem(
-                                name,
-                                color,
-                                border,
-                                isSelected,
-                                onTapOverride: () {
-                                  setState(() => _selectedExteriorColor = name);
-                                  Navigator.pop(ctx);
-                                },
-                                onStateChange: () => setModalState(() {}),
-                              );
-                            },
-                          ),
-                  ),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                  InkWell(
-                    onTap: () {
-                      setModalState(() {
-                        isAdding = !isAdding;
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Center(
-                        child: Text(
-                          "+ Add Color",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF059669),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Inline Add Color Form
-                  if (isAdding) ...[
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                "Add Color ",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF0F172A),
-                                ),
-                              ),
-                              Text(
-                                "Color Name",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF4F46E5),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(6),
-                              border:
-                                  Border.all(color: const Color(0xFFCBD5E1)),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 10),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.horizontal(
-                                        left: Radius.circular(5)),
-                                    border: Border(
-                                      right:
-                                          BorderSide(color: Color(0xFFCBD5E1)),
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.edit_note_rounded,
-                                    size: 19,
-                                    color: Color(0xFF64748B),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: TextField(
-                                    controller: modalAddCtrl,
-                                    autofocus: true,
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      color: const Color(0xFF0F172A),
-                                    ),
-                                    decoration: InputDecoration(
-                                      hintText: "Name",
-                                      hintStyle: GoogleFonts.poppins(
-                                        fontSize: 13,
-                                        color: const Color(0xFF94A3B8),
-                                      ),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 10),
-                                      border: InputBorder.none,
-                                      isDense: true,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              ElevatedButton(
-                                onPressed: () {
-                                  final val = modalAddCtrl.text.trim();
-                                  if (val.isNotEmpty) {
-                                    final exists = _exteriorColors.any((c) =>
-                                        (c["name"] as String).toLowerCase() ==
-                                        val.toLowerCase());
-                                    if (!exists) {
-                                      setState(() {
-                                        _exteriorColors.insert(0, {
-                                          "name": val,
-                                          "color": const Color(0xFF94A3B8),
-                                          "border": false,
-                                        });
-                                        _selectedExteriorColor = val;
-                                      });
-                                    } else {
-                                      setState(() {
-                                        _selectedExteriorColor = val;
-                                      });
-                                    }
-                                    setModalState(() {
-                                      isAdding = false;
-                                      modalAddCtrl.clear();
-                                    });
-                                  }
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF14B8A6),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 18, vertical: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                ),
-                                child: Text(
-                                  "Save",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              ElevatedButton(
-                                onPressed: () {
-                                  setModalState(() {
-                                    isAdding = false;
-                                    modalAddCtrl.clear();
-                                  });
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF818CF8),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                ),
-                                child: Text(
-                                  "Cancel",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  // ================= FEATURES CARD (IMAGE 1) =================
-  Widget _buildFeaturesCard() {
-    final search = _featuresSearchCtrl.text.trim().toLowerCase();
-    final filtered =
-        _featuresList.where((f) => f.toLowerCase().contains(search)).toList();
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header (Collapsible)
-          InkWell(
-            onTap: () {
-              setState(() {
-                _featuresExpanded = !_featuresExpanded;
-              });
-            },
-            onLongPress: _showFeaturesPicker,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.format_list_bulleted_rounded,
-                    color: Color(0xFF10B981),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    "Features",
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  if (!_featuresExpanded && _selectedFeatures.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        "${_selectedFeatures.length} selected",
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF16A34A),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  Icon(
-                    _featuresExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_up_rounded,
-                    size: 22,
-                    color: const Color(0xFF64748B),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          if (_featuresExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Search Bar: Find features...
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-              child: TextField(
-                controller: _featuresSearchCtrl,
-                onChanged: (_) => setState(() {}),
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: const Color(0xFF0F172A),
-                ),
-                decoration: InputDecoration(
-                  hintText: "Find features...",
-                  hintStyle: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF003366)),
-                  ),
-                  isDense: true,
-                ),
-              ),
-            ),
-
-            // List of Features
-            Container(
-              constraints: const BoxConstraints(maxHeight: 280),
-              child: filtered.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Center(
-                        child: Text(
-                          "No features found",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: const Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      padding: EdgeInsets.zero,
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF1F5F9),
-                      ),
-                      itemBuilder: (ctx, i) {
-                        final feature = filtered[i];
-                        final isSelected = _selectedFeatures.contains(feature);
-                        return _buildFeatureRowItem(feature, isSelected);
-                      },
-                    ),
-            ),
-
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
-            // Footer Button: + Add Entry
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _isAddingFeature = !_isAddingFeature;
-                });
-              },
-              borderRadius: _isAddingFeature
-                  ? BorderRadius.zero
-                  : const BorderRadius.vertical(bottom: Radius.circular(10)),
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: _isAddingFeature
-                      ? BorderRadius.zero
-                      : const BorderRadius.vertical(
-                          bottom: Radius.circular(10)),
-                ),
-                child: Text(
-                  "+ Add Entry",
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF059669),
-                  ),
-                ),
-              ),
-            ),
-
-            // Inline Add Feature Form (Image 2)
-            if (_isAddingFeature) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Add Feature ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Feature Name",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Feature Name input field (height 44px)
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 11),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.horizontal(
-                                  left: Radius.circular(5)),
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFCBD5E1)),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _newFeatureNameCtrl,
-                              autofocus: true,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "Name",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 10),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Save and Cancel buttons
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: _saveNewFeature,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              _isAddingFeature = false;
-                              _newFeatureNameCtrl.clear();
-                            });
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  void _saveNewFeature() {
-    final val = _newFeatureNameCtrl.text.trim();
-    if (val.isNotEmpty) {
-      setState(() {
-        if (!_featuresList.contains(val)) {
-          _featuresList.insert(0, val);
-        }
-        if (!_selectedFeatures.contains(val)) {
-          _selectedFeatures.add(val);
-        }
-        _isAddingFeature = false;
-        _newFeatureNameCtrl.clear();
-      });
-    }
-  }
-
-  Widget _buildFeatureRowItem(
-    String feature,
-    bool isSelected, {
-    VoidCallback? onTapOverride,
-    VoidCallback? onStateChange,
-  }) {
-    final isHidden = _hiddenFeatures.contains(feature);
-    return InkWell(
-      onTap: onTapOverride ??
-          () {
-            setState(() {
-              if (isSelected) {
-                _selectedFeatures.remove(feature);
-              } else {
-                _selectedFeatures.add(feature);
-              }
-            });
-            onStateChange?.call();
-          },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            // Checkbox (Square matching Image 1)
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF10B981) : Colors.white,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: isSelected
-                      ? const Color(0xFF10B981)
-                      : const Color(0xFFCBD5E1),
-                  width: 1.5,
-                ),
-              ),
-              child: isSelected
-                  ? const Center(
-                      child: Icon(
-                        Icons.check_rounded,
-                        size: 13,
-                        color: Colors.white,
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 12),
-
-            // Feature Name
-            Expanded(
-              child: Text(
-                feature,
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
-                  decoration: isHidden ? TextDecoration.lineThrough : null,
-                  decorationColor: const Color(0xFF94A3B8),
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-
-            // Action 1: Eye (Toggle Hide & Select checkbox)
-            InkWell(
-              onTap: () {
-                setState(() {
-                  // Toggle hide
-                  if (_hiddenFeatures.contains(feature)) {
-                    _hiddenFeatures.remove(feature);
-                  } else {
-                    _hiddenFeatures.add(feature);
-                  }
-                  // Auto-select checkbox
-                  if (!_selectedFeatures.contains(feature)) {
-                    _selectedFeatures.add(feature);
-                  }
-                });
-                onStateChange?.call();
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: Icon(
-                  isHidden
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 19,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF14B8A6),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 2: Edit (Select checkbox & open edit dialog)
-            InkWell(
-              onTap: () {
-                setState(() {
-                  if (!_selectedFeatures.contains(feature)) {
-                    _selectedFeatures.add(feature);
-                  }
-                });
-                onStateChange?.call();
-                _editFeatureCustomDialog(feature, onUpdated: onStateChange);
-              },
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.edit_outlined,
-                  size: 18,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-
-            // Action 3: Delete
-            InkWell(
-              onTap: () =>
-                  _deleteFeatureDialogDirect(feature, onDeleted: onStateChange),
-              borderRadius: BorderRadius.circular(4),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 19,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Edit Feature Dialog (Image 3)
-  void _editFeatureCustomDialog(String feature, {VoidCallback? onUpdated}) {
-    final editCtrl = TextEditingController(text: feature);
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDState) {
-            return Dialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Edit Feature ",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          "Feature Name",
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Feature Name input
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 11),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.horizontal(
-                                  left: Radius.circular(5)),
-                              border: Border(
-                                right: BorderSide(color: Color(0xFFCBD5E1)),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.drive_file_rename_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: editCtrl,
-                              autofocus: true,
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              decoration: InputDecoration(
-                                hintText: "Name",
-                                hintStyle: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 10),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Save and Cancel buttons
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () {
-                            final val = editCtrl.text.trim();
-                            if (val.isNotEmpty) {
-                              setState(() {
-                                final idx = _featuresList.indexOf(feature);
-                                if (idx != -1) {
-                                  _featuresList[idx] = val;
-                                }
-                                if (_selectedFeatures.contains(feature)) {
-                                  _selectedFeatures.remove(feature);
-                                  _selectedFeatures.add(val);
-                                }
-                                if (_hiddenFeatures.contains(feature)) {
-                                  _hiddenFeatures.remove(feature);
-                                  _hiddenFeatures.add(val);
-                                }
-                              });
-                              onUpdated?.call();
-                              Navigator.pop(ctx);
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF14B8A6),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Save",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF818CF8),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: Text(
-                            "Cancel",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _deleteFeatureDialogDirect(String feature, {VoidCallback? onDeleted}) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(Icons.delete_outline_rounded,
-                    color: Color(0xFFDC2626), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                "Delete Feature",
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            "Are you sure you want to remove \"$feature\"? This action cannot be undone.",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: const Color(0xFF475569),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _featuresList.remove(feature);
-                  _selectedFeatures.remove(feature);
-                  _hiddenFeatures.remove(feature);
-                });
-                onDeleted?.call();
-                Navigator.pop(ctx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: Text(
-                "Delete",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showFeaturesPicker() {
-    List<String> tempSelected = List.from(_selectedFeatures);
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (modalCtx, setModalState) {
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.78,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Select Vehicle Features",
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0F172A),
-                            ),
-                          ),
-                          Text(
-                            "${tempSelected.length} features selected",
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              color: const Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () => _addNewFeatureDialog(
-                              modalCtx,
-                              setModalState,
-                              tempSelected,
-                            ),
-                            icon: const Icon(Icons.add, size: 14),
-                            label: Text(
-                              "Add",
-                              style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF003366),
-                              side: const BorderSide(color: Color(0xFFCBD5E1)),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 6),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8)),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          ElevatedButton(
-                            onPressed: () {
-                              setState(() {
-                                _selectedFeatures = List.from(tempSelected);
-                              });
-                              Navigator.pop(ctx);
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF003366),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 18, vertical: 8),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8)),
-                            ),
-                            child: Text(
-                              "Done",
-                              style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: ListView.separated(
-                      itemCount: _featuresList.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (ctx, i) {
-                        final feature = _featuresList[i];
-                        final isChecked = tempSelected.contains(feature);
-                        return InkWell(
-                          onTap: () {
-                            setModalState(() {
-                              if (isChecked) {
-                                tempSelected.remove(feature);
-                              } else {
-                                tempSelected.add(feature);
-                              }
-                            });
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 10),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: Checkbox(
-                                    value: isChecked,
-                                    activeColor: const Color(0xFF003366),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    side: const BorderSide(
-                                      color: Color(0xFF94A3B8),
-                                      width: 1.5,
-                                    ),
-                                    onChanged: (val) {
-                                      setModalState(() {
-                                        if (val == true) {
-                                          tempSelected.add(feature);
-                                        } else {
-                                          tempSelected.remove(feature);
-                                        }
-                                      });
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Text(
-                                    feature,
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: isChecked
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
-                                      color: _hiddenFeatures.contains(feature)
-                                          ? const Color(0xFF94A3B8)
-                                          : const Color(0xFF0F172A),
-                                      decoration:
-                                          _hiddenFeatures.contains(feature)
-                                              ? TextDecoration.lineThrough
-                                              : null,
-                                      decorationColor: const Color(0xFF94A3B8),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-
-                                // Action Buttons: Eye, Edit, Delete
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    // 1. Eye (Toggle Hide & Select)
-                                    InkWell(
-                                      onTap: () {
-                                        setState(() {
-                                          if (_hiddenFeatures
-                                              .contains(feature)) {
-                                            _hiddenFeatures.remove(feature);
-                                          } else {
-                                            _hiddenFeatures.add(feature);
-                                          }
-                                          if (!_selectedFeatures
-                                              .contains(feature)) {
-                                            _selectedFeatures.add(feature);
-                                          }
-                                        });
-                                        setModalState(() {
-                                          if (!tempSelected.contains(feature)) {
-                                            tempSelected.add(feature);
-                                          }
-                                        });
-                                      },
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(6),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFF0FDFA),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                        ),
-                                        child: Icon(
-                                          _hiddenFeatures.contains(feature)
-                                              ? Icons.visibility_off_outlined
-                                              : Icons.visibility_outlined,
-                                          size: 16,
-                                          color:
-                                              _hiddenFeatures.contains(feature)
-                                                  ? const Color(0xFF94A3B8)
-                                                  : const Color(0xFF14B8A6),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-
-                                    // 2. Edit
-                                    InkWell(
-                                      onTap: () {
-                                        setState(() {
-                                          if (!_selectedFeatures
-                                              .contains(feature)) {
-                                            _selectedFeatures.add(feature);
-                                          }
-                                        });
-                                        setModalState(() {
-                                          if (!tempSelected.contains(feature)) {
-                                            tempSelected.add(feature);
-                                          }
-                                        });
-                                        _editFeatureCustomDialog(
-                                          feature,
-                                          onUpdated: () => setModalState(() {}),
-                                        );
-                                      },
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(6),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFF8FAFC),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                        ),
-                                        child: const Icon(
-                                          Icons.edit_outlined,
-                                          size: 16,
-                                          color: Color(0xFF94A3B8),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-
-                                    // 3. Delete
-                                    InkWell(
-                                      onTap: () => _deleteFeatureDialogDirect(
-                                        feature,
-                                        onDeleted: () {
-                                          setModalState(() {
-                                            tempSelected.remove(feature);
-                                          });
-                                        },
-                                      ),
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(6),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFFEF2F2),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                        ),
-                                        child: const Icon(
-                                          Icons.delete_outline,
-                                          size: 16,
-                                          color: Color(0xFF94A3B8),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _addNewFeatureDialog(
-    BuildContext modalCtx,
-    StateSetter setModalState,
-    List<String> tempSelected,
-  ) {
-    final newCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dialogCtx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.add_circle_outline,
-                    color: Color(0xFF2563EB), size: 20),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  "Add New Feature",
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Feature Name",
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: newCtrl,
-                autofocus: true,
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: const Color(0xFF0F172A),
-                ),
-                decoration: InputDecoration(
-                  hintText: "e.g. Panoramic Sunroof",
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide:
-                        const BorderSide(color: Color(0xFF003366), width: 1.5),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx),
-              child: Text(
-                "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final name = newCtrl.text.trim();
-                if (name.isNotEmpty && !_featuresList.contains(name)) {
-                  setState(() {
-                    _featuresList.insert(0, name);
-                  });
-                  setModalState(() {
-                    tempSelected.add(name);
-                  });
-                }
-                Navigator.pop(dialogCtx);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF003366),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: Text("Add",
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  // ================= 3. IMAGE GALLERY CARD =================
-  Widget _buildImageGalleryCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header with Drag & sort toggle and 0/20 badge
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildLabel("Image gallery *"),
-              Row(
-                children: [
-                  Switch(
-                    value: _dragAndSortEnabled,
-                    activeThumbColor: const Color(0xFF003366),
-                    onChanged: (val) {
-                      setState(() => _dragAndSortEnabled = val);
-                    },
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    "Drag & sort",
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: const Color(0xFF475569),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      "${_uploadedImages.length}/20",
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // Upload Box (Dashed / Bordered Area)
-          InkWell(
-            onTap: _addMockImage,
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: const Color(0xFFCBD5E1),
-                  style: BorderStyle.solid,
-                ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE0F2FE),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.cloud_upload_outlined,
-                      size: 28,
-                      color: Color(0xFF0284C7),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    "Drag & drop or click to upload",
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    "JPG, PNG or WebP · up to 20 photos",
-                    style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Display uploaded image thumbnails if any
-          if (_uploadedImages.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: List.generate(_uploadedImages.length, (idx) {
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 70,
-                      height: 70,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE2E8F0),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.image,
-                          color: Color(0xFF64748B), size: 28),
-                    ),
-                    Positioned(
-                      top: -4,
-                      right: -4,
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _uploadedImages.removeAt(idx);
-                          });
-                        },
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                          ),
-                          padding: const EdgeInsets.all(2),
-                          child: const Icon(Icons.close,
-                              color: Colors.white, size: 12),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              }),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  // ================= 3. SEO & METADATA CARD =================
-  Widget _buildSeoMetadataCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: () {
-              setState(() {
-                _seoMetadataExpanded = !_seoMetadataExpanded;
-              });
-            },
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "SEO & metadata",
-                    style: GoogleFonts.poppins(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  Icon(
-                    _seoMetadataExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: const Color(0xFF64748B),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_seoMetadataExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. SEO meta title (Image 2)
-                  _buildLabel("SEO meta title"),
-                  const SizedBox(height: 6),
-                  _buildTextField(
-                    controller: _metaTitleCtrl,
-                    hintText: "Enter SEO-friendly page title",
-                  ),
-                  const SizedBox(height: 14),
-
-                  // 2. Permanent URL slug (Image 2)
-                  _buildLabel("Permanent URL slug"),
-                  const SizedBox(height: 6),
-                  _buildTextField(
-                    controller: _permanentUrlSlugCtrl,
-                    hintText: "caruid979",
-                  ),
-                  const SizedBox(height: 14),
-
-                  // 3. Keywords (Image 2)
-                  _buildLabel("Keywords"),
-                  const SizedBox(height: 6),
-                  _buildTextField(
-                    controller: _metaKeywordsCtrl,
-                    hintText: "Type and press Enter...",
-                  ),
-                  const SizedBox(height: 14),
-
-                  // 4. Meta description (Image 2)
-                  _buildLabel("Meta description"),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _metaDescriptionCtrl,
-                    maxLines: 4,
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: const Color(0xFF0F172A),
-                    ),
-                    decoration: InputDecoration(
-                      hintText: "Enter meta description",
-                      hintStyle: GoogleFonts.poppins(
-                        fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.all(12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                            color: Color(0xFF003366), width: 1.5),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  // ================= HELPER UI BUILDERS =================
-  Widget _buildResponsiveRow({required List<Widget> children}) {
-    return LayoutBuilder(
-      builder: (ctx, constraints) {
-        if (constraints.maxWidth > 580) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: children
-                .map((child) => Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: child,
-                      ),
-                    ))
-                .toList(),
-          );
-        } else {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: children
-                .map((child) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: child,
-                    ))
-                .toList(),
-          );
-        }
-      },
-    );
-  }
-
-  Widget _buildFlexibleField({
-    required String label,
-    required Widget child,
-    Color? labelColor,
-    int flex = 1,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildLabel(label, color: labelColor),
-        const SizedBox(height: 6),
-        child,
-      ],
-    );
-  }
-
-  Widget _buildLabel(String text, {Color? color}) {
-    final isRequired = text.contains("*");
-    final cleanText = text.replaceAll("*", "").trim();
-
-    return RichText(
-      text: TextSpan(
-        children: [
-          TextSpan(
-            text: cleanText,
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: color ?? const Color(0xFF334155),
-            ),
-          ),
-          if (isRequired)
-            TextSpan(
-              text: " *",
-              style: GoogleFonts.poppins(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.red,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String hintText,
-    String? suffixText,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      style: GoogleFonts.poppins(
-        fontSize: 13,
-        color: const Color(0xFF0F172A),
-      ),
-      decoration: InputDecoration(
-        hintText: hintText,
-        hintStyle: GoogleFonts.poppins(
-          fontSize: 12,
-          color: const Color(0xFF94A3B8),
-        ),
-        suffixText: suffixText,
-        suffixStyle: GoogleFonts.poppins(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: const Color(0xFF64748B),
-        ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDateField({
-    required TextEditingController controller,
-    required String hintText,
-  }) {
-    return TextFormField(
-      controller: controller,
-      readOnly: true,
-      onTap: () => _pickDate(controller),
-      style: GoogleFonts.poppins(
-        fontSize: 13,
-        color: const Color(0xFF0F172A),
-      ),
-      decoration: InputDecoration(
-        hintText: hintText,
-        hintStyle: GoogleFonts.poppins(
-          fontSize: 12,
-          color: const Color(0xFF94A3B8),
-        ),
-        suffixIcon: const Icon(
-          Icons.calendar_today_outlined,
-          size: 16,
-          color: Color(0xFF64748B),
-        ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDropdown({
-    required String value,
-    required List<String> items,
-    required ValueChanged<String?> onChanged,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: items.contains(value) ? value : items.first,
-          isExpanded: true,
-          icon: const Icon(Icons.keyboard_arrow_down_rounded,
-              color: Color(0xFF64748B)),
-          style: GoogleFonts.poppins(
-            fontSize: 12.5,
-            color: const Color(0xFF0F172A),
-          ),
-          onChanged: onChanged,
-          items: items.map((item) {
-            return DropdownMenuItem<String>(
-              value: item,
-              child: Text(
-                item,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
-                  fontSize: 12.5,
-                  color: item.startsWith("Select")
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
 }
 
-class _DashedRectPainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-  final double gap;
-  final double dash;
-  final double radius;
+class _SearchableLocationSheet extends StatefulWidget {
+  final List<String> options;
+  final String selectedOption;
+  final String hintText;
+  final String emptyText;
+  final bool compactOnKeyboard;
 
-  _DashedRectPainter({
-    this.color = const Color(0xFFCBD5E1),
-    this.strokeWidth = 1.2,
-    this.dash = 5,
-    this.gap = 3,
-    this.radius = 8,
+  const _SearchableLocationSheet({
+    required this.options,
+    required this.selectedOption,
+    this.hintText = "Search location...",
+    this.emptyText = "No location found",
+    this.compactOnKeyboard = false,
   });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final Paint paint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke;
-
-    final RRect rrect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(strokeWidth / 2, strokeWidth / 2, size.width - strokeWidth,
-          size.height - strokeWidth),
-      Radius.circular(radius),
-    );
-
-    final Path path = Path()..addRRect(rrect);
-    final Path dashPath = Path();
-
-    for (final ui.PathMetric metric in path.computeMetrics()) {
-      double distance = 0.0;
-      while (distance < metric.length) {
-        final double len =
-            (distance + dash < metric.length) ? dash : metric.length - distance;
-        dashPath.addPath(
-          metric.extractPath(distance, distance + len),
-          Offset.zero,
-        );
-        distance += dash + gap;
-      }
-    }
-
-    canvas.drawPath(dashPath, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  State<_SearchableLocationSheet> createState() =>
+      _SearchableLocationSheetState();
 }
 
-class CarIllustrationPainter extends CustomPainter {
+class _SearchableLocationSheetState extends State<_SearchableLocationSheet> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final strokePaint = Paint()
-      ..color = const Color(0xFF0F172A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final fillPaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-
-    final blackFill = Paint()
-      ..color = const Color(0xFF0F172A)
-      ..style = PaintingStyle.fill;
-
-    final w = size.width;
-    final h = size.height;
-
-    final wheelRadius = h * 0.22;
-    final wheelY = h * 0.78;
-    final frontWheelX = w * 0.72;
-    final rearWheelX = w * 0.28;
-
-    final body = Path();
-    body.moveTo(w * 0.12, wheelY);
-    body.cubicTo(w * 0.08, h * 0.55, w * 0.16, h * 0.40, w * 0.32, h * 0.28);
-    body.cubicTo(w * 0.42, h * 0.15, w * 0.58, h * 0.15, w * 0.70, h * 0.30);
-    body.cubicTo(w * 0.82, h * 0.42, w * 0.94, h * 0.55, w * 0.90, wheelY);
-    body.lineTo(frontWheelX + wheelRadius + 2, wheelY);
-    body.arcToPoint(
-      Offset(frontWheelX - wheelRadius - 2, wheelY),
-      radius: Radius.circular(wheelRadius + 2),
-      clockwise: false,
-    );
-    body.lineTo(rearWheelX + wheelRadius + 2, wheelY);
-    body.arcToPoint(
-      Offset(rearWheelX - wheelRadius - 2, wheelY),
-      radius: Radius.circular(wheelRadius + 2),
-      clockwise: false,
-    );
-    body.close();
-
-    canvas.drawPath(body, fillPaint);
-    canvas.drawPath(body, strokePaint);
-
-    // Front window
-    final frontWindow = Path();
-    frontWindow.moveTo(w * 0.52, h * 0.24);
-    frontWindow.lineTo(w * 0.65, h * 0.34);
-    frontWindow.cubicTo(
-        w * 0.68, h * 0.48, w * 0.64, h * 0.50, w * 0.52, h * 0.50);
-    frontWindow.close();
-    canvas.drawPath(frontWindow, blackFill);
-
-    // Rear window
-    final rearWindow = Path();
-    rearWindow.moveTo(w * 0.48, h * 0.24);
-    rearWindow.cubicTo(
-        w * 0.36, h * 0.30, w * 0.30, h * 0.42, w * 0.32, h * 0.50);
-    rearWindow.lineTo(w * 0.48, h * 0.50);
-    rearWindow.close();
-    canvas.drawPath(rearWindow, blackFill);
-
-    // Door handle
-    final handlePaint = Paint()
-      ..color = const Color(0xFF0F172A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-            center: Offset(w * 0.50, h * 0.57), width: 10, height: 4),
-        const Radius.circular(2),
-      ),
-      handlePaint,
-    );
-
-    // Headlight detail
-    canvas.drawArc(
-      Rect.fromCenter(
-          center: Offset(w * 0.83, h * 0.54), width: 10, height: 14),
-      -1.5,
-      3.0,
-      false,
-      strokePaint,
-    );
-
-    // Wheels
-    for (final wx in [rearWheelX, frontWheelX]) {
-      canvas.drawCircle(Offset(wx, wheelY), wheelRadius, blackFill);
-      canvas.drawCircle(Offset(wx, wheelY), wheelRadius * 0.45, fillPaint);
-    }
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget build(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? widget.options
+        : widget.options
+            .where((o) => o.toLowerCase().contains(_query.toLowerCase()))
+            .toList();
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final topPadding = MediaQuery.viewPaddingOf(context).top;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final sheetContent = Column(
+      children: [
+        const SizedBox(height: 10),
+        Container(
+          width: 40,
+          height: 4,
+          decoration: BoxDecoration(
+            color: const Color(0xFFCBD5E1),
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: TextField(
+            controller: _searchCtrl,
+            onChanged: (val) => setState(() => _query = val.trim()),
+            style: GoogleFonts.poppins(fontSize: 13.5),
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              hintStyle: GoogleFonts.poppins(
+                fontSize: 13,
+                color: const Color(0xFF94A3B8),
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: Color(0xFF64748B),
+              ),
+              suffixIcon: _query.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                    )
+                  : null,
+              isDense: true,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(
+                bottom: widget.compactOnKeyboard ? bottomInset : 0),
+            child: filtered.isEmpty
+                ? Center(
+                    child: Text(
+                      widget.emptyText,
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        color: const Color(0xFF94A3B8),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const Divider(
+                      height: 1,
+                      color: Color(0xFFF1F5F9),
+                    ),
+                    itemBuilder: (_, i) {
+                      final item = filtered[i];
+                      final isSelected = item == widget.selectedOption;
+                      return ListTile(
+                        dense: true,
+                        title: Text(
+                          item,
+                          style: GoogleFonts.poppins(
+                            fontSize: 13.5,
+                            fontWeight:
+                                isSelected ? FontWeight.w600 : FontWeight.w400,
+                            color: isSelected
+                                ? const Color(0xFF2563EB)
+                                : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? const Icon(
+                                Icons.check_circle_rounded,
+                                size: 18,
+                                color: Color(0xFF2563EB),
+                              )
+                            : null,
+                        onTap: () {
+                          FocusScope.of(context).unfocus();
+                          Navigator.pop(context, item);
+                        },
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+
+    if (widget.compactOnKeyboard) {
+      final fixedHeight = (screenHeight * 0.58).clamp(
+          320.0, (screenHeight - topPadding - 96).clamp(320.0, screenHeight));
+      return SafeArea(
+        top: false,
+        child: SizedBox(height: fixedHeight, child: sheetContent),
+      );
+    }
+
+    final availableHeight = (screenHeight - bottomInset - topPadding - 96)
+        .clamp(220.0, screenHeight);
+    final sheetHeight = (screenHeight * 0.52).clamp(220.0, availableHeight);
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: SizedBox(height: sheetHeight, child: sheetContent),
+      ),
+    );
+  }
 }
