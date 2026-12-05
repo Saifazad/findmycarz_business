@@ -1,10 +1,160 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants/api_config.dart';
 import '../core/network/dio_client.dart';
 import '../core/network/api_exceptions.dart';
 
-enum UserRole { superAdmin, partner, dealer, sourcingManager, unknown }
+bool _isModuleMatch(String targetNorm, List<int> targetIds, dynamic key) {
+  if (key == null) return false;
+  final id = int.tryParse(key.toString());
+  if (id != null && targetIds.contains(id)) return true;
+
+  final k = key.toString().toLowerCase().replaceAll(' ', '_').replaceAll('-', '_');
+  if (k == targetNorm) return true;
+
+  // Domain-specific strict match to avoid false positive substring collisions
+  if (targetNorm == 'cars') {
+    return k == 'cars' ||
+        k == 'car' ||
+        k == 'car_inventory' ||
+        k == 'vehicle_fleet' ||
+        k == 'vehicles';
+  }
+  if (targetNorm == 'car_loans') {
+    return k == 'car_loans' ||
+        k == 'car_loan' ||
+        k == 'used_car_loan' ||
+        k == 'new_car_loan' ||
+        k == 'loan_leads';
+  }
+  if (targetNorm == 'loan_against_property') {
+    return k == 'loan_against_property' ||
+        k == 'loan_against_property_enquiries' ||
+        k == 'lap' ||
+        k == 'property_loan';
+  }
+  if (targetNorm == 'owner_listed_cars') {
+    return k == 'owner_listed_cars' ||
+        k == 'owner_cars' ||
+        k == 'owner_listed';
+  }
+  if (targetNorm == 'contact') {
+    return k == 'contact' ||
+        k == 'contacts' ||
+        k == 'contact_enquiries' ||
+        k == 'customer_contact';
+  }
+  if (targetNorm == 'insurance') {
+    return k == 'insurance' ||
+        k == 'insurances' ||
+        k == 'insurance_leads';
+  }
+  if (targetNorm == 'blogs') {
+    return k == 'blogs' || k == 'blog';
+  }
+  if (targetNorm == 'testimonials') {
+    return k == 'testimonials' || k == 'testimonial' || k == 'reviews';
+  }
+  if (targetNorm == 'users') {
+    return k == 'users' || k == 'user' || k == 'customers';
+  }
+  if (targetNorm == 'administrator') {
+    return k == 'administrator' ||
+        k == 'administrators' ||
+        k == 'admin' ||
+        k == 'roles';
+  }
+  return false;
+}
+
+bool _hasViewPermission(dynamic val) {
+  if (val == null) return false;
+  if (val is bool) return val;
+  if (val is num) return val == 1;
+  if (val is String) {
+    final s = val.trim().toLowerCase();
+    return s == '1' || s == 'true' || s == 'active';
+  }
+  if (val is Map) {
+    final v = val['view'] ?? val['can_view'] ?? val['has_view'];
+    if (v != null) {
+      if (v is bool) return v;
+      if (v is num) return v == 1;
+      final s = v.toString().trim().toLowerCase();
+      return s == '1' || s == 'true';
+    }
+    // If no explicit view key, check any active read/manage permission
+    for (final entry in val.entries) {
+      final k = entry.key.toString().toLowerCase();
+      if (k.contains('view') || k == 'status' || k == 'add' || k == 'edit') {
+        final ev = entry.value;
+        if (ev == 1 || ev == true || ev == '1' || ev == 'true') return true;
+      }
+    }
+    return false;
+  }
+  return false;
+}
+
+bool checkStaffPermission(dynamic rawAccess, String moduleKey) {
+  if (rawAccess == null) return false;
+
+  dynamic data = rawAccess;
+  if (data is String) {
+    final t = data.trim();
+    if (t.startsWith('{') || t.startsWith('[')) {
+      try {
+        data = jsonDecode(t);
+      } catch (_) {}
+    }
+  }
+
+  // Standard Web CRM Module ID mapping
+  const Map<String, List<int>> moduleNameToIds = {
+    'administrator': [1],
+    'blogs': [2],
+    'car_loans': [3, 10],
+    'cars': [4],
+    'contact': [5],
+    'insurance': [6],
+    'loan_against_property': [7, 11],
+    'owner_listed_cars': [8],
+    'testimonials': [9],
+    'users': [12],
+  };
+
+  final targetNorm =
+      moduleKey.toLowerCase().replaceAll(' ', '_').replaceAll('-', '_');
+  final targetIds = moduleNameToIds[targetNorm] ?? [];
+
+  if (data is Map) {
+    for (var entry in data.entries) {
+      if (_isModuleMatch(targetNorm, targetIds, entry.key)) {
+        return _hasViewPermission(entry.value);
+      }
+    }
+  } else if (data is List) {
+    for (var item in data) {
+      if (item is Map) {
+        final id = item['module_id'] ?? item['id'];
+        final name = item['name'] ?? item['module_name'] ?? item['slug'];
+        if ((id != null && _isModuleMatch(targetNorm, targetIds, id)) ||
+            (name != null && _isModuleMatch(targetNorm, targetIds, name))) {
+          return _hasViewPermission(item);
+        }
+      } else if (item is int || item is String) {
+        if (_isModuleMatch(targetNorm, targetIds, item)) {
+          return true;
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+enum UserRole { superAdmin, administrator, unknown }
 
 class AuthViewModel extends ChangeNotifier {
   final DioClient _dioClient = DioClient();
@@ -17,10 +167,12 @@ class AuthViewModel extends ChangeNotifier {
   String? _userPhone;
   String? _adminCode;
   String? _avatarUrl;
+  String? _managerName;
   UserRole _role = UserRole.unknown;
   String? _roleName;
   String? _errorMessage;
   Map<String, dynamic> _capabilities = {};
+  Map<String, dynamic> _modularAccess = {};
 
   bool get isLoading => _isLoading;
   bool get isLoggedIn => _isLoggedIn;
@@ -31,13 +183,20 @@ class AuthViewModel extends ChangeNotifier {
   String? get adminCode => _adminCode;
   String? get avatarUrl => _avatarUrl;
   String? get profileImageUrl => _avatarUrl;
+  String? get managerName => _managerName;
   UserRole get role => _role;
   String? get roleName => _roleName;
   String? get errorMessage => _errorMessage;
   Map<String, dynamic> get capabilities => _capabilities;
+  Map<String, dynamic> get modularAccess => _modularAccess;
 
   bool get isSuperAdmin => _role == UserRole.superAdmin;
-  bool get isPartner => _role == UserRole.partner || _role == UserRole.dealer;
+  bool get isAdministrator => _role == UserRole.administrator;
+
+  bool hasModuleAccess(String moduleKey) {
+    if (isSuperAdmin) return true;
+    return checkStaffPermission(_modularAccess, moduleKey);
+  }
 
   static const String _kToken = "business_auth_token";
   static const String _kRole = "business_user_role";
@@ -46,6 +205,7 @@ class AuthViewModel extends ChangeNotifier {
   static const String _kEmail = "business_user_email";
   static const String _kPhone = "business_user_phone";
   static const String _kCode = "business_admin_code";
+  static const String _kModularAccess = "business_modular_access";
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -56,6 +216,16 @@ class AuthViewModel extends ChangeNotifier {
     _userEmail = prefs.getString(_kEmail);
     _userPhone = prefs.getString(_kPhone);
     _adminCode = prefs.getString(_kCode);
+
+    final savedAccess = prefs.getString(_kModularAccess);
+    if (savedAccess != null && savedAccess.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(savedAccess);
+        if (decoded is Map<String, dynamic>) {
+          _modularAccess = decoded;
+        }
+      } catch (_) {}
+    }
 
     if (_token != null && _token!.isNotEmpty) {
       _isLoggedIn = true;
@@ -91,11 +261,16 @@ class AuthViewModel extends ChangeNotifier {
         final data = response.data;
         if (data['status'] == true || data['token'] != null) {
           _token = data['token'] ?? data['access_token'];
-          final admin = data['administrator'] ?? data['user'] ?? {};
+          final admin = data['administrator'] ?? data['user'] ?? data['profile'] ?? {};
           _userName = admin['full_name'] ?? admin['username'] ?? 'Find My Car Admin';
           _userEmail = admin['email'] ?? emailOrPhone;
-          _roleName = admin['role_name'] ?? 'Super Admin';
+          _roleName = admin['role_name'] ??
+              (admin['role'] is Map ? admin['role']['name']?.toString() : null);
           _role = _parseRole(_roleName);
+
+          if (admin is Map<String, dynamic>) {
+            _extractProfileAndPermissions(admin, topLevelData: data);
+          }
 
           await _saveSession();
           _isLoggedIn = true;
@@ -123,30 +298,156 @@ class AuthViewModel extends ChangeNotifier {
     return false;
   }
 
+  static final Map<int, String> _moduleLookup = {};
+
   Future<bool> fetchMe() async {
-    try {
-      final response = await _dioClient.get(ApiConfig.authMe);
-      if (response.statusCode == 200 && response.data != null) {
-        final admin = response.data['administrator'] ?? {};
-        _userName = admin['full_name'] ?? _userName;
-        _userPhone = admin['phone'];
-        _adminCode = admin['administrator_id'];
-        _avatarUrl = admin['image_url'];
-        if (admin['capabilities'] is Map) {
-          _capabilities = Map<String, dynamic>.from(admin['capabilities']);
+    bool success = false;
+
+    // 0. Ensure dynamic module lookup (id -> module_name) is populated from meta/options
+    if (_moduleLookup.isEmpty) {
+      try {
+        final metaRes = await _dioClient.get(ApiConfig.administratorsMeta);
+        if (metaRes.statusCode == 200 && metaRes.data != null) {
+          final data = metaRes.data['data'] ?? metaRes.data;
+          final rawMods = data['modules'];
+          if (rawMods is List) {
+            for (var m in rawMods) {
+              if (m is Map) {
+                final id = int.tryParse(m['id']?.toString() ?? '');
+                final name = m['name']?.toString();
+                if (id != null && name != null && name.trim().isNotEmpty) {
+                  _moduleLookup[id] = name.trim().toLowerCase();
+                }
+              }
+            }
+          }
         }
-        await _saveSession();
-        notifyListeners();
-        return true;
+      } catch (_) {}
+    }
+
+    // 1. Primary: GET /api/admin/profile (Returns complete admin profile & modules_access in Web CRM)
+    try {
+      final profRes = await _dioClient.get(ApiConfig.profile);
+      if (profRes.statusCode == 200 && profRes.data != null) {
+        final data = profRes.data;
+        final prof = data['profile'] ?? data['data'] ?? data['administrator'] ?? data['user'];
+        if (prof is Map<String, dynamic>) {
+          _extractProfileAndPermissions(prof, topLevelData: data);
+          success = true;
+        }
       }
-      return false;
-    } on ApiException catch (e) {
-      if (e.statusCode == 401) {
-        await logout();
+    } catch (_) {}
+
+    // 2. Secondary: GET /api/admin/auth/me (Combine any additional role or admin metadata)
+    try {
+      final meRes = await _dioClient.get(ApiConfig.authMe);
+      if (meRes.statusCode == 200 && meRes.data != null) {
+        final data = meRes.data;
+        final admin = data['administrator'] ?? data['user'] ?? data['profile'] ?? data['data'];
+        if (admin is Map<String, dynamic>) {
+          _extractProfileAndPermissions(admin, topLevelData: data);
+          success = true;
+        }
       }
-      return false;
-    } catch (_) {
-      return false;
+    } catch (_) {}
+
+    if (success) {
+      await _saveSession();
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  void _extractProfileAndPermissions(Map<String, dynamic> source, {Map<String, dynamic>? topLevelData}) {
+    _userName = source['full_name'] ?? source['name'] ?? source['username'] ?? _userName;
+    _userPhone = source['phone'] ?? _userPhone;
+    _userEmail = source['email'] ?? _userEmail;
+    _adminCode = source['administrator_id'] ?? _adminCode;
+    _avatarUrl = source['image_url'] ?? source['image'] ?? _avatarUrl;
+
+    if (source['role_name'] != null) {
+      _roleName = source['role_name'];
+      _role = _parseRole(_roleName);
+    } else if (source['role'] is Map && source['role']['name'] != null) {
+      _roleName = source['role']['name'];
+      _role = _parseRole(_roleName);
+    }
+
+    if (source['is_super_admin'] == true || source['is_super_admin'] == 1) {
+      _role = UserRole.superAdmin;
+    }
+
+    if (source['parent'] is Map) {
+      _managerName = source['parent']['full_name'] ??
+          source['parent']['username'] ??
+          source['parent']['name'];
+    }
+
+    if (source['capabilities'] is Map) {
+      _capabilities = Map<String, dynamic>.from(source['capabilities']);
+    }
+
+    dynamic rawAccess = source['modules_access'] ??
+        source['modular_access'] ??
+        source['modules'] ??
+        source['permissions'] ??
+        source['role']?['modules_access'] ??
+        source['role']?['modular_access'] ??
+        source['role']?['permissions'] ??
+        source['role_modular_access'] ??
+        topLevelData?['modules_access'] ??
+        topLevelData?['modular_access'] ??
+        topLevelData?['permissions'];
+
+    if (rawAccess is String) {
+      final t = rawAccess.trim();
+      if (t.startsWith('{') || t.startsWith('[')) {
+        try {
+          rawAccess = jsonDecode(t);
+        } catch (_) {}
+      }
+    }
+
+    if (rawAccess is Map) {
+      rawAccess.forEach((k, v) {
+        final keyStr = k.toString();
+        _modularAccess[keyStr] = v;
+        final id = int.tryParse(keyStr);
+        if (id != null && _moduleLookup.containsKey(id)) {
+          final modName = _moduleLookup[id]!;
+          _modularAccess[modName] = v;
+          _modularAccess[modName.replaceAll(' ', '_')] = v;
+        }
+      });
+    } else if (rawAccess is List) {
+      for (var item in rawAccess) {
+        if (item is Map) {
+          final id = int.tryParse(item['module_id']?.toString() ??
+              item['id']?.toString() ??
+              '');
+          final rawName = item['name'] ?? item['module_name'] ?? item['slug'];
+          String? name = rawName?.toString().toLowerCase().replaceAll(' ', '_');
+
+          if (name == null && id != null && _moduleLookup.containsKey(id)) {
+            name = _moduleLookup[id]!.replaceAll(' ', '_');
+          }
+
+          if (id != null) {
+            _modularAccess[id.toString()] = item;
+          }
+          if (name != null) {
+            _modularAccess[name] = item;
+          }
+        } else if (item != null) {
+          final str = item.toString().toLowerCase().replaceAll(' ', '_');
+          _modularAccess[str] = true;
+          final id = int.tryParse(str);
+          if (id != null && _moduleLookup.containsKey(id)) {
+            _modularAccess[_moduleLookup[id]!.replaceAll(' ', '_')] = true;
+          }
+        }
+      }
     }
   }
 
@@ -171,6 +472,7 @@ class AuthViewModel extends ChangeNotifier {
     await prefs.remove(_kEmail);
     await prefs.remove(_kPhone);
     await prefs.remove(_kCode);
+    await prefs.remove(_kModularAccess);
 
     _isLoggedIn = false;
     _token = null;
@@ -178,6 +480,8 @@ class AuthViewModel extends ChangeNotifier {
     _userEmail = null;
     _userPhone = null;
     _adminCode = null;
+    _capabilities = {};
+    _modularAccess = {};
     _role = UserRole.unknown;
     notifyListeners();
   }
@@ -191,18 +495,20 @@ class AuthViewModel extends ChangeNotifier {
     if (_userEmail != null) await prefs.setString(_kEmail, _userEmail!);
     if (_userPhone != null) await prefs.setString(_kPhone, _userPhone!);
     if (_adminCode != null) await prefs.setString(_kCode, _adminCode!);
+    if (_modularAccess.isNotEmpty) {
+      await prefs.setString(_kModularAccess, jsonEncode(_modularAccess));
+    }
   }
 
   UserRole _parseRole(String? roleStr) {
     if (roleStr == null) return UserRole.superAdmin;
-    final r = roleStr.toLowerCase();
-    if (r.contains('super') || r.contains('admin') || r == 'sa') {
+    final r = roleStr.toLowerCase().trim();
+    if (r == 'super admin' ||
+        r == 'super_admin' ||
+        r == 'sa' ||
+        r == 'superadmin') {
       return UserRole.superAdmin;
-    } else if (r.contains('partner') || r.contains('dealer') || r == 'd') {
-      return UserRole.partner;
-    } else if (r.contains('sm') || r.contains('sourcing')) {
-      return UserRole.sourcingManager;
     }
-    return UserRole.superAdmin;
+    return UserRole.administrator;
   }
 }

@@ -28,6 +28,28 @@ class _BlogsScreenState extends State<BlogsScreen> {
   final TextEditingController _searchController = TextEditingController();
   final List<BlogItem> _blogs = [];
 
+  String _formatBlogDate(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return "Recent";
+    try {
+      final dt = DateTime.parse(raw.trim());
+      return DateFormat("dd MMM, yyyy").format(dt);
+    } catch (_) {
+      return raw.trim();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() {
+      final text = _searchController.text.trim();
+      if (_searchQuery != text) {
+        _searchQuery = text;
+        _pagingController.refresh();
+      }
+    });
+  }
+
   late final PagingController<int, BlogItem> _pagingController =
       PagingController(
     getNextPageKey: (state) {
@@ -37,19 +59,82 @@ class _BlogsScreenState extends State<BlogsScreen> {
       return (state.keys!.last) + 1;
     },
     fetchPage: (pageKey) async {
-      final vm = context.read<CmsViewModel>();
-      final items = await vm.fetchBlogsPage(
-        pageKey: pageKey,
-        pageSize: _entriesPerPage,
-        searchQuery: _searchQuery,
-      );
-      if (mounted) {
-        setState(() {
-          if (pageKey == 1) _blogs.clear();
-          _blogs.addAll(items);
-        });
-      }
-      return items;
+      try {
+        final dio = DioClient();
+        final candidateEndpoints = [
+          ApiConfig.blogs,
+          "/blogs",
+          "/blog",
+          "/content/blogs",
+        ];
+
+        for (final endpoint in candidateEndpoints) {
+          try {
+            final response = await dio.get(
+              endpoint,
+              queryParameters: {
+                'page': pageKey,
+                if (_searchQuery.trim().isNotEmpty) 'search': _searchQuery.trim(),
+              },
+            );
+
+            if (response.statusCode == 200 && response.data != null) {
+              final data = response.data['data'] ?? response.data;
+              final list = data['blogs'] ??
+                  data['data'] ??
+                  data['list'] ??
+                  (data is List ? data : null);
+
+              if (list is List) {
+                final List<BlogItem> loaded = [];
+                for (var b in list) {
+                  if (b is Map) {
+                    final id = b['id']?.toString() ?? "BLOG-${loaded.length + 1}";
+                    final title = b['title']?.toString() ?? b['name']?.toString() ?? "Untitled";
+                    final author = b['author']?.toString() ??
+                        b['author_name']?.toString() ??
+                        b['created_by_name']?.toString() ??
+                        (b['user'] is Map ? b['user']['name']?.toString() : null) ??
+                        "Admin";
+                    final rawDate = b['created_at']?.toString() ??
+                        b['published_at']?.toString() ??
+                        b['date']?.toString();
+                    final date = _formatBlogDate(rawDate);
+                    final statusVal = b['status'] ?? b['is_active'];
+                    final isActive = statusVal == 1 || statusVal == '1' || statusVal == true;
+                    final image = b['image_url']?.toString() ??
+                        b['image']?.toString() ??
+                        b['feature_image']?.toString() ??
+                        b['thumbnail']?.toString();
+                    final desc = b['description']?.toString() ??
+                        b['content']?.toString() ??
+                        b['short_description']?.toString();
+
+                    loaded.add(BlogItem(
+                      id: id,
+                      title: title,
+                      author: author,
+                      date: date,
+                      isActive: isActive,
+                      imagePath: image,
+                      description: desc,
+                    ));
+                  }
+                }
+                return loaded;
+              }
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+
+      // Fallback to local memory cache if offline or initial load
+      final allFiltered = _filteredBlogs;
+      final startIndex = (pageKey - 1) * _entriesPerPage;
+      if (startIndex >= allFiltered.length) return [];
+      final endIndex =
+          (startIndex + _entriesPerPage).clamp(0, allFiltered.length);
+      return allFiltered.sublist(startIndex, endIndex);
     },
   );
 
@@ -188,8 +273,13 @@ class _BlogsScreenState extends State<BlogsScreen> {
                       ),
                     ),
                     onPressed: () async {
-                      final messenger = ScaffoldMessenger.of(context);
-                      final vm = context.read<CmsViewModel>();
+                      try {
+                        await DioClient().delete("${ApiConfig.blogs}/${blog.id}");
+                      } catch (_) {}
+                      setState(() {
+                        _blogs.removeWhere((b) => b.id == blog.id);
+                      });
+                      _pagingController.refresh();
                       Navigator.pop(ctx);
                       try {
                         await vm.deleteBlog(blog.id);
@@ -550,7 +640,7 @@ class _BlogsScreenState extends State<BlogsScreen> {
                       : const Color(0xFFE2E8F0),
                   alignment: Alignment.center,
                   child: blog.imagePath != null
-                      ? (blog.imagePath!.startsWith('http')
+                      ? (blog.imagePath!.startsWith("http")
                           ? Image.network(
                               blog.imagePath!,
                               width: 80,

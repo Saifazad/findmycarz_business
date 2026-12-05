@@ -7,6 +7,7 @@ import '../../models/administrator_model.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/custom_back_button.dart';
+import '../dashboard/administrator_dashboard_screen.dart';
 import 'add_administrator_screen.dart';
 import 'staff_dashboard_screen.dart';
 
@@ -1086,12 +1087,147 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
   Future<void> _showAutoLoginConfirmation(
       BuildContext context, AdministratorItem admin) async {
     final vm = context.read<AdministratorsViewModel>();
-    await vm.autoLogin(admin);
-    if (!context.mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => StaffDashboardScreen(admin: admin),
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.key_rounded, color: Color(0xFF0284C7), size: 22),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              "Auto Login",
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          "Switch session and log in as ${admin.fullName} (@${admin.username})?\n\nYou can exit this session anytime from the banner at top of the screen.",
+          style: GoogleFonts.poppins(
+            fontSize: 13,
+            color: const Color(0xFF475569),
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              "Cancel",
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF64748B),
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+
+              // Show smooth loading dialog while permissions and details load
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => Center(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.12),
+                          blurRadius: 16,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator(
+                          color: Color(0xFF0284C7),
+                          strokeWidth: 3,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          "Switching to ${admin.fullName}...",
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          "Loading assigned modules & permissions",
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+
+              await vm.autoLogin(admin);
+
+              if (context.mounted) {
+                Navigator.of(context, rootNavigator: true).pop(); // dismiss loading dialog
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => AdministratorDashboardScreen(
+                      isImpersonating: true,
+                      impersonatedAdmin: admin,
+                    ),
+                  ),
+                );
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      "Switched session to ${admin.fullName} (@${admin.username}) 🔑",
+                      style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
+                    ),
+                    backgroundColor: const Color(0xFF0284C7),
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0284C7),
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: Text(
+              "Login as Staff",
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -7,7 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../auth/login_screen.dart';
 import '../dashboard/admin_dashboard_screen.dart';
-import '../dashboard/partner_dashboard_screen.dart';
+import '../dashboard/administrator_dashboard_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -76,7 +76,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       if (authVM.isSuperAdmin) {
         targetScreen = const AdminDashboardScreen();
       } else {
-        targetScreen = const PartnerDashboardScreen();
+        targetScreen = const AdministratorDashboardScreen();
       }
     } else {
       targetScreen = const LoginScreen();
