@@ -23,6 +23,7 @@ class AdminDashboardModel {
 
   final List<CrmLeadModel> recentLeads;
   final List<RecentCarItem> recentCars;
+  final Map<String, String> availableMonths;
 
   AdminDashboardModel({
     this.totalCars = 0,
@@ -45,6 +46,7 @@ class AdminDashboardModel {
     LoanCategoryStats? lapLoans,
     List<CrmLeadModel>? recentLeads,
     List<RecentCarItem>? recentCars,
+    Map<String, String>? availableMonths,
   })  : usedCarLoans = usedCarLoans ??
             LoanCategoryStats(name: "Used Car Loan", colorHex: "#2563eb"),
         newCarLoans = newCarLoans ??
@@ -62,7 +64,8 @@ class AdminDashboardModel {
         lapLoans = lapLoans ??
             LoanCategoryStats(name: "Loan Against Property", colorHex: "#f59e0b"),
         recentLeads = recentLeads ?? const [],
-        recentCars = recentCars ?? const [];
+        recentCars = recentCars ?? const [],
+        availableMonths = availableMonths ?? const {};
 
   factory AdminDashboardModel.fromJson(Map<String, dynamic> json) {
     final rootData = json['data'] is Map ? json['data'] as Map<String, dynamic> : json;
@@ -83,6 +86,19 @@ class AdminDashboardModel {
       parsedCars = (rootData['recent_cars'] as List)
           .map((e) => RecentCarItem.fromJson(e as Map<String, dynamic>))
           .toList();
+    }
+
+    // Parse available_months map if present
+    final Map<String, String> parsedMonths = {};
+    final rawMonths = rootData['available_months'] ?? json['available_months'];
+    if (rawMonths is Map) {
+      rawMonths.forEach((k, v) {
+        final key = k.toString().trim();
+        final val = v?.toString().trim() ?? '';
+        if (key.isNotEmpty && val.isNotEmpty) {
+          parsedMonths[key] = val;
+        }
+      });
     }
 
     return AdminDashboardModel(
@@ -106,6 +122,7 @@ class AdminDashboardModel {
       lapLoans: LoanCategoryStats.fromJson(loansData['LOAN_AGAINST_PROPERTIES'] ?? loansData['lap_loan']),
       recentLeads: parsedLeads,
       recentCars: parsedCars,
+      availableMonths: parsedMonths,
     );
   }
 

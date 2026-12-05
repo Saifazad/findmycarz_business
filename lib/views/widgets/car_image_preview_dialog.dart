@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 /// Opens a full-screen lightbox dialog to preview, zoom, and navigate vehicle images.
@@ -44,15 +45,25 @@ void showCarImagePreviewDialog(
                               color: Colors.white70,
                             ),
                           )
-                        : Image.asset(
-                            currentUrl,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.broken_image_outlined,
-                              size: 48,
-                              color: Colors.white70,
-                            ),
-                          ),
+                        : currentUrl.startsWith('assets/')
+                            ? Image.asset(
+                                currentUrl,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.broken_image_outlined,
+                                  size: 48,
+                                  color: Colors.white70,
+                                ),
+                              )
+                            : Image.file(
+                                File(currentUrl),
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.broken_image_outlined,
+                                  size: 48,
+                                  color: Colors.white70,
+                                ),
+                              ),
                   ),
                 ),
 

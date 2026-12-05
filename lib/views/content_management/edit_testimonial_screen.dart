@@ -1,6 +1,10 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../viewmodels/cms_viewmodel.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
 import 'testimonials_screen.dart';
@@ -29,6 +33,7 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
   late TextEditingController _photoPathCtrl;
   late int _rating;
   late bool _isActive;
+  bool _isLoadingTestimonial = false;
 
   final List<String> _stepTitles = ["Feedback", "Photo & Publish"];
   final List<String> _stepSubtitles = [
@@ -47,6 +52,39 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
         TextEditingController(text: widget.testimonial.photoPath ?? "");
     _rating = widget.testimonial.rating > 0 ? widget.testimonial.rating : 5;
     _isActive = widget.testimonial.isActive;
+    if (!widget.isAdd && widget.testimonial.id.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadTestimonialDetail(widget.testimonial.id.trim());
+      });
+    }
+  }
+
+  Future<void> _loadTestimonialDetail(String id) async {
+    setState(() => _isLoadingTestimonial = true);
+    try {
+      final detail =
+          await context.read<CmsViewModel>().fetchTestimonialDetail(id);
+      if (!mounted || detail == null) return;
+      setState(() {
+        if (detail.name.trim().isNotEmpty) _nameCtrl.text = detail.name;
+        if (detail.designation != null &&
+            detail.designation!.trim().isNotEmpty) {
+          _designationCtrl.text = detail.designation!;
+        }
+        if (detail.feedback.trim().isNotEmpty) {
+          _feedbackCtrl.text = detail.feedback;
+        }
+        if (detail.photoPath != null && detail.photoPath!.trim().isNotEmpty) {
+          _photoPathCtrl.text = detail.photoPath!;
+        }
+        if (detail.rating > 0) _rating = detail.rating;
+        _isActive = detail.isActive;
+      });
+    } catch (_) {
+      // Keep list-passed testimonial values if detail fetch fails
+    } finally {
+      if (mounted) setState(() => _isLoadingTestimonial = false);
+    }
   }
 
   @override
@@ -57,6 +95,66 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
     _feedbackCtrl.dispose();
     _photoPathCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickClientPhoto() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+      if (!mounted || picked == null) return;
+      setState(() {
+        _photoPathCtrl.text = picked.path;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      _showError("Unable to open gallery");
+    }
+  }
+
+  Widget _buildPhotoPreview(String path, bool isDark) {
+    Widget fallback(_, __, ___) => Container(
+          height: 120,
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            path,
+            style: GoogleFonts.poppins(
+              fontSize: 12,
+              color: isDark ? Colors.white54 : Colors.grey.shade600,
+            ),
+          ),
+        );
+
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Image.network(
+        path,
+        height: 120,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: fallback,
+      );
+    }
+    if (path.startsWith('assets/')) {
+      return Image.asset(
+        path,
+        height: 120,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: fallback,
+      );
+    }
+    return Image.file(
+      File(path),
+      height: 120,
+      width: double.infinity,
+      fit: BoxFit.cover,
+      errorBuilder: fallback,
+    );
   }
 
   void _scrollToTop() {
@@ -114,22 +212,59 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
     );
   }
 
-  void _saveTestimonial() {
+  Future<void> _saveTestimonial() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       _showError("Client name is required");
       return;
     }
 
-    widget.testimonial.name = name;
-    widget.testimonial.designation = _designationCtrl.text.trim().isNotEmpty
+    final designation = _designationCtrl.text.trim().isNotEmpty
         ? _designationCtrl.text.trim()
         : null;
-    widget.testimonial.feedback = _feedbackCtrl.text.trim();
-    widget.testimonial.rating = _rating;
-    widget.testimonial.photoPath = _photoPathCtrl.text.trim().isNotEmpty
+    final feedback = _feedbackCtrl.text.trim();
+    final photoPath = _photoPathCtrl.text.trim().isNotEmpty
         ? _photoPathCtrl.text.trim()
         : null;
+
+    setState(() => _isLoadingTestimonial = true);
+    try {
+      final vm = context.read<CmsViewModel>();
+      if (widget.isAdd) {
+        await vm.createTestimonial(
+          name: name,
+          designation: designation,
+          feedback: feedback,
+          rating: _rating,
+          isActive: _isActive,
+          photoPath: photoPath,
+        );
+      } else {
+        await vm.updateTestimonial(
+          id: widget.testimonial.id,
+          name: name,
+          designation: designation,
+          feedback: feedback,
+          rating: _rating,
+          isActive: _isActive,
+          photoPath: photoPath,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingTestimonial = false);
+        _showError(e.toString().replaceFirst('Exception: ', ''));
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _isLoadingTestimonial = false);
+
+    widget.testimonial.name = name;
+    widget.testimonial.designation = designation;
+    widget.testimonial.feedback = feedback;
+    widget.testimonial.rating = _rating;
+    widget.testimonial.photoPath = photoPath;
     widget.testimonial.isActive = _isActive;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -362,6 +497,12 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
                           ? const Color(0xFF1E293B)
                           : const Color(0xFFF1F5F9),
                     ),
+                    if (_isLoadingTestimonial)
+                      const LinearProgressIndicator(
+                        minHeight: 2.5,
+                        color: AppColors.primary,
+                        backgroundColor: Color(0xFFE2E8F0),
+                      ),
 
                     // ================= 3. SCROLLABLE FORM BODY =================
                     Expanded(
@@ -389,12 +530,13 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
                       child: Row(
                         children: [
                           if (_currentStep > 0) ...[
-                            // Back Button (Compact proportional width for mobile)
-                            SizedBox(
-                              width: 95,
+                            // Back Button
+                            Expanded(
+                              flex: 2,
                               child: OutlinedButton(
                                 onPressed: _previousStep,
                                 style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 46),
                                   side: const BorderSide(
                                     color: AppColors.primary,
                                     width: 1.5,
@@ -404,9 +546,9 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
                                       ? const Color(0xFF1E293B)
                                       : Colors.white,
                                   padding:
-                                      const EdgeInsets.symmetric(vertical: 13),
+                                      const EdgeInsets.symmetric(vertical: 12),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(9),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                 ),
                                 child: Text(
@@ -422,20 +564,22 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
                             const SizedBox(width: 12),
                           ],
 
-                          // Next / Update Button (Expanded with FittedBox for perfect mobile rendering)
+                          // Next / Update Button
                           Expanded(
+                            flex: 3,
                             child: ElevatedButton(
                               onPressed: _nextStep,
                               style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(0, 46),
                                 backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 13,
-                                  horizontal: 10,
+                                  vertical: 12,
+                                  horizontal: 14,
                                 ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(9),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
                               ),
                               child: FittedBox(
@@ -622,31 +766,8 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.asset(
-                              _photoPathCtrl.text,
-                              height: 120,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
-                                height: 120,
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? const Color(0xFF0F172A)
-                                      : const Color(0xFFF8FAFC),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  _photoPathCtrl.text,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? Colors.white54
-                                        : Colors.grey.shade600,
-                                  ),
-                                ),
-                              ),
-                            ),
+                            child: _buildPhotoPreview(
+                                _photoPathCtrl.text, isDark),
                           ),
                           Positioned(
                             top: 8,
@@ -674,11 +795,7 @@ class _EditTestimonialScreenState extends State<EditTestimonialScreen> {
                         ],
                       )
                     : InkWell(
-                        onTap: () {
-                          setState(() {
-                            _photoPathCtrl.text = "assets/images/app_logo.png";
-                          });
-                        },
+                        onTap: _pickClientPhoto,
                         borderRadius: BorderRadius.circular(8),
                         child: CustomPaint(
                           painter: _TestimonialDashedRectPainter(

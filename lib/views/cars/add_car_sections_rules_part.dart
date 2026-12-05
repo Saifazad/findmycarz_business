@@ -1,4 +1,4 @@
-﻿part of 'add_car_screen.dart';
+part of 'add_car_screen.dart';
 
 extension _AddCarSectionsRulesPart on _AddCarScreenState {
   // ================= HOME SECTIONS CARD (IMAGE 1) =================
@@ -1194,7 +1194,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                   } else {
                                     _editingRtoRuleIndex = i;
                                     _isAddingRtoRule = false;
-                                    _editRtoState = state;
+                                    _editRtoState = "State";
                                     _editRtoMaxPriceCtrl.text = maxPrice;
                                     _editRtoPercentageCtrl.text = percentage;
                                   }
@@ -1571,35 +1571,54 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
             ),
           ),
           Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value:
-                    _indianStates.contains(value) ? value : _indianStates.first,
-                isExpanded: true,
-                icon: const Padding(
-                  padding: EdgeInsets.only(right: 12),
-                  child: Icon(Icons.arrow_drop_down, color: Color(0xFF64748B)),
-                ),
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  color: const Color(0xFF0F172A),
-                ),
+            child: InkWell(
+              onTap: () async {
+                final displayValue =
+                    _indianStates.contains(value) ? value : _indianStates.first;
+                final selected = await showModalBottomSheet<String>(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.white,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(16)),
+                  ),
+                  builder: (_) => _SearchableLocationSheet(
+                    options: _indianStates,
+                    selectedOption: displayValue,
+                    hintText: "Search state...",
+                    emptyText: "No state found",
+                    compactOnKeyboard: true,
+                  ),
+                );
+                if (selected != null) {
+                  onChanged(selected);
+                }
+              },
+              child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                items: _indianStates.map((s) {
-                  return DropdownMenuItem<String>(
-                    value: s,
-                    child: Text(
-                      s,
-                      style: GoogleFonts.poppins(
-                        fontSize: 13.5,
-                        color: s == "State"
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF0F172A),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _indianStates.contains(value)
+                            ? value
+                            : _indianStates.first,
+                        style: GoogleFonts.poppins(
+                          fontSize: 13.5,
+                          color: (_indianStates.contains(value)
+                                      ? value
+                                      : _indianStates.first) ==
+                                  "State"
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF0F172A),
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  );
-                }).toList(),
-                onChanged: onChanged,
+                    const Icon(Icons.arrow_drop_down, color: Color(0xFF64748B)),
+                  ],
+                ),
               ),
             ),
           ),

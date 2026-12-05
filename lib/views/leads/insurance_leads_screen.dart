@@ -7,7 +7,6 @@ import '../../models/insurance_lead_model.dart';
 import '../../viewmodels/leads_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
-import '../widgets/crm_detail_dialog.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
 
@@ -65,170 +64,579 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
 
   int get _selectedCount => _leads.where((l) => l.isSelected).length;
 
+  void _showConfirmDeleteDialog(VoidCallback onConfirm) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: const Color(0xFFEF4D56),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "Confirm Delete?",
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => Navigator.pop(ctx),
+                    child: const Icon(Icons.close, color: Colors.white, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+              child: Text(
+                "This action cannot be undone. Checks for dependencies will be performed.",
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: _isDarkMode ? Colors.white70 : const Color(0xFF4A5568),
+                  height: 1.4,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF95A0C5),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(
+                      "Cancel",
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF4D56),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      onConfirm();
+                    },
+                    child: Text(
+                      "Delete",
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _deleteSelected() {
     final count = _selectedCount;
     if (count == 0) return;
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-        title: Text(
-          "Delete Selected Leads",
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            color: _isDarkMode ? Colors.white : Colors.black87,
-          ),
+    _showConfirmDeleteDialog(() {
+      setState(() {
+        _leads.removeWhere((l) => l.isSelected);
+        _selectAll = false;
+      });
+      _pagingController.refresh();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("$count lead(s) deleted successfully!"),
+          backgroundColor: const Color(0xFFDC2626),
         ),
-        content: Text(
-          "Are you sure you want to delete $count selected lead(s)?",
-          style: GoogleFonts.poppins(
-            color: _isDarkMode ? Colors.white70 : Colors.black54,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626)),
-            onPressed: () {
-              setState(() {
-                _leads.removeWhere((l) => l.isSelected);
-                _selectAll = false;
-              });
-              _pagingController.refresh();
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text("$count lead(s) deleted successfully!"),
-                  backgroundColor: const Color(0xFFDC2626),
-                ),
-              );
-            },
-            child: const Text("Delete", style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
+      );
+    });
   }
 
   void _deleteLead(InsuranceLead lead) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-        title: Text(
-          "Delete Lead",
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            color: _isDarkMode ? Colors.white : Colors.black87,
-          ),
+    _showConfirmDeleteDialog(() {
+      setState(() {
+        _leads.removeWhere((l) => l.id == lead.id);
+        if (_leads.isEmpty) {
+          _selectAll = false;
+        } else {
+          _selectAll = _leads.every((l) => l.isSelected);
+        }
+      });
+      _pagingController.refresh();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Lead ${lead.id} deleted successfully!"),
+          backgroundColor: const Color(0xFFDC2626),
         ),
-        content: Text(
-          "Are you sure you want to delete lead ${lead.id}?",
-          style: GoogleFonts.poppins(
-            color: _isDarkMode ? Colors.white70 : Colors.black54,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626)),
-            onPressed: () {
-              setState(() {
-                _leads.removeWhere((l) => l.id == lead.id);
-                if (_leads.isEmpty) {
-                  _selectAll = false;
-                } else {
-                  _selectAll = _leads.every((l) => l.isSelected);
-                }
-              });
-              _pagingController.refresh();
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text("Lead ${lead.id} deleted successfully!"),
-                  backgroundColor: const Color(0xFFDC2626),
-                ),
-              );
-            },
-            child: const Text("Delete", style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
+      );
+    });
   }
 
   void _viewLeadDetails(InsuranceLead lead) {
-    showCrmDetailDialog(
+    final isDark = context.read<ThemeViewModel>().isDarkMode;
+    final labelColor = isDark ? Colors.white54 : const Color(0xFF94A3B8);
+    final valueColor = isDark ? Colors.white : const Color(0xFF1E293B);
+    final cardBorder = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
+    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+
+    showDialog(
       context: context,
-      isDarkMode: _isDarkMode,
-      headerIcon: Icons.shield_outlined,
-      title: "Insurance Lead Details",
-      badgeText: lead.id,
-      summaryIcon: Icons.directions_car_filled_outlined,
-      summaryTitle: lead.ownerName,
-      summarySubtitle: "Reg: ${lead.regNumber} • ${lead.city}",
-      rows: [
-        CrmDetailRow(
-          icon: Icons.calendar_today_outlined,
-          label: "Submitted Date",
-          value: lead.date,
-        ),
-        CrmDetailRow(
-          icon: Icons.phone_outlined,
-          label: "Phone",
-          value: lead.phone,
-        ),
-        CrmDetailRow(
-          icon: Icons.mail_outline_rounded,
-          label: "Email",
-          value: lead.email,
-        ),
-        CrmDetailRow(
-          icon: Icons.location_on_outlined,
-          label: "City",
-          value: lead.city,
-        ),
-        CrmDetailRow(
-          icon: Icons.verified_user_outlined,
-          label: "Insurance Info",
-          value:
-              "Current: ${lead.currentInsurance} • Prev Claim: ${lead.previousClaim} (${lead.previousInsuranceCompany})",
-        ),
-        CrmDetailRow(
-          icon: Icons.notes_outlined,
-          label: "Description",
-          value: lead.description,
-        ),
-        CrmDetailRow(
-          icon: Icons.info_outline_rounded,
-          label: "Status",
-          value: lead.status,
-          customValue: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: lead.statusColor.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              lead.status,
-              style: GoogleFonts.poppins(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: lead.statusColor,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        contentPadding: EdgeInsets.zero,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        content: SizedBox(
+          width: MediaQuery.of(ctx).size.width,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header
+              Container(
+                color: isDark
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFFF8FAFC),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: "Insurance Lead: ",
+                              style: GoogleFonts.poppins(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: valueColor,
+                              ),
+                            ),
+                            TextSpan(
+                              text: lead.id.isNotEmpty ? lead.id : "-",
+                              style: GoogleFonts.poppins(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF22C55E),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(ctx),
+                      borderRadius: BorderRadius.circular(20),
+                      child: const Icon(
+                        Icons.close,
+                        color: Color(0xFF16A34A),
+                        size: 20,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              Divider(height: 1, thickness: 1, color: cardBorder),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. OWNER DETAILS
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: cardBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "OWNER DETAILS",
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: labelColor,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              lead.ownerName.isNotEmpty ? lead.ownerName : "-",
+                              style: GoogleFonts.poppins(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: valueColor,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.phone_outlined,
+                                  size: 16,
+                                  color: Color(0xFF22C55E),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    lead.phone.isNotEmpty ? lead.phone : "-",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13.5,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF334155),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.mail_outline_rounded,
+                                  size: 16,
+                                  color: Color(0xFF22C55E),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    lead.email.isNotEmpty ? lead.email : "-",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13.5,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF334155),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // 2. VEHICLE DETAILS
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: cardBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "VEHICLE DETAILS",
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: labelColor,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: "Registration: ",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: valueColor,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: lead.regNumber.isNotEmpty
+                                        ? lead.regNumber
+                                        : "-",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13.5,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF334155),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: "City: ",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: valueColor,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: lead.city.isNotEmpty
+                                        ? lead.city
+                                        : "-",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13.5,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF334155),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // 3. INSURANCE HISTORY
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: cardBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "INSURANCE HISTORY",
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: labelColor,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          "Previous Claim",
+                                          textAlign: TextAlign.center,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 12,
+                                            color: labelColor,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          lead.previousClaim.isNotEmpty
+                                              ? lead.previousClaim
+                                              : "-",
+                                          textAlign: TextAlign.center,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: lead.previousClaim
+                                                        .toLowerCase() ==
+                                                    'no'
+                                                ? const Color(0xFF22C55E)
+                                                : const Color(0xFFEF4444),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  VerticalDivider(
+                                    width: 16,
+                                    thickness: 1,
+                                    color: cardBorder,
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          "Currently Insured",
+                                          textAlign: TextAlign.center,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 12,
+                                            color: labelColor,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          lead.currentInsurance.isNotEmpty
+                                              ? lead.currentInsurance
+                                              : "-",
+                                          textAlign: TextAlign.center,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: const Color(0xFF06B6D4),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  VerticalDivider(
+                                    width: 16,
+                                    thickness: 1,
+                                    color: cardBorder,
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          "Previous Company",
+                                          textAlign: TextAlign.center,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 12,
+                                            color: labelColor,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          lead.previousInsuranceCompany
+                                                  .isNotEmpty
+                                              ? lead.previousInsuranceCompany
+                                              : "-",
+                                          textAlign: TextAlign.center,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: valueColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // 4. NOTES / DESCRIPTION
+                      Container(
+                        constraints: const BoxConstraints(minHeight: 110),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: cardBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "NOTES / DESCRIPTION",
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: labelColor,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              lead.description.isNotEmpty
+                                  ? lead.description
+                                  : "-",
+                              style: GoogleFonts.poppins(
+                                fontSize: 13.5,
+                                color: isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF334155),
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: cardBorder),
+              Container(
+                color: isDark
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFFF8FAFC),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF95A0C5),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 22, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(
+                      "Close",
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 

@@ -14,6 +14,7 @@ class AdminDashboardViewModel extends ChangeNotifier {
   String? _selectedLeadStatus;
   String? _fromDate;
   String? _toDate;
+  String? _selectedMonth;
   int? _selectedSmId;
   int? _selectedAgentId;
 
@@ -45,6 +46,9 @@ class AdminDashboardViewModel extends ChangeNotifier {
       }
       if (_fromDate != null) queryParams['from_date'] = _fromDate;
       if (_toDate != null) queryParams['to_date'] = _toDate;
+      if (_selectedMonth != null && _selectedMonth!.isNotEmpty) {
+        queryParams['loan_month'] = _selectedMonth;
+      }
       if (_selectedSmId != null) queryParams['sm_id'] = _selectedSmId;
       if (_selectedAgentId != null) queryParams['agent_id'] = _selectedAgentId;
 
@@ -67,6 +71,18 @@ class AdminDashboardViewModel extends ChangeNotifier {
 
   void setLeadStatusFilter(String? status) {
     _selectedLeadStatus = status == "All" ? null : status;
+    fetchDashboardStats();
+  }
+
+  void setDateRangeFilter(String? fromDate, String? toDate) {
+    _fromDate = fromDate;
+    _toDate = toDate;
+    fetchDashboardStats();
+  }
+
+  void setMonthFilter(String? monthKey) {
+    final clean = monthKey?.trim();
+    _selectedMonth = (clean == null || clean.isEmpty) ? null : clean;
     fetchDashboardStats();
   }
 }

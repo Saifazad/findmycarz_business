@@ -64,7 +64,7 @@ class _BlogsScreenState extends State<BlogsScreen> {
     final newBlog = BlogItem(
       id: "BLOG-${DateTime.now().millisecondsSinceEpoch}",
       title: "",
-      author: "Admin",
+      author: "",
       date: "01 Sep, 2026",
       isActive: true,
       description: "",
@@ -79,9 +79,6 @@ class _BlogsScreenState extends State<BlogsScreen> {
       ),
     );
     if (result == true && mounted) {
-      setState(() {
-        _blogs.insert(0, newBlog);
-      });
       _pagingController.refresh();
     }
   }
@@ -190,18 +187,33 @@ class _BlogsScreenState extends State<BlogsScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    onPressed: () {
-                      setState(() {
-                        _blogs.removeWhere((b) => b.id == blog.id);
-                      });
-                      _pagingController.refresh();
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final vm = context.read<CmsViewModel>();
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Blog deleted successfully!"),
-                          backgroundColor: Color(0xFFEF4D56),
-                        ),
-                      );
+                      try {
+                        await vm.deleteBlog(blog.id);
+                        if (mounted) {
+                          setState(() {
+                            _blogs.removeWhere((b) => b.id == blog.id);
+                          });
+                          _pagingController.refresh();
+                        }
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text("Blog deleted successfully!"),
+                            backgroundColor: Color(0xFFEF4D56),
+                          ),
+                        );
+                      } catch (e) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                                e.toString().replaceFirst('Exception: ', '')),
+                            backgroundColor: const Color(0xFFEF4D56),
+                          ),
+                        );
+                      }
                     },
                     child: Text(
                       "Delete",

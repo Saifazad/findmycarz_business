@@ -1,4 +1,4 @@
-﻿part of 'add_car_screen.dart';
+part of 'add_car_screen.dart';
 
 extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
   // ================= FEATURES CARD (IMAGE 1) =================
@@ -336,19 +336,59 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
     );
   }
 
-  void _saveNewFeature() {
+  Future<void> _saveNewFeature() async {
     final val = _newFeatureNameCtrl.text.trim();
-    if (val.isNotEmpty) {
-      setState(() {
-        if (!_featuresList.contains(val)) {
-          _featuresList.insert(0, val);
-        }
-        if (!_selectedFeatures.contains(val)) {
-          _selectedFeatures.add(val);
-        }
-        _isAddingFeature = false;
-        _newFeatureNameCtrl.clear();
-      });
+    if (val.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please enter Feature Name."),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final vm = context.read<InventoryViewModel>();
+    try {
+      final ok = await vm.createMasterFeature(name: val);
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          if (!_featuresList.contains(val)) {
+            _featuresList.insert(0, val);
+          }
+          if (!_selectedFeatures.contains(val)) {
+            _selectedFeatures.add(val);
+          }
+          _isAddingFeature = false;
+          _newFeatureNameCtrl.clear();
+        });
+        await _loadMasterFeatures();
+        if (!mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text("Feature '$val' added successfully!"),
+            backgroundColor: const Color(0xFF059669),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text("Failed to add feature."),
+            backgroundColor: Color(0xFFDC2626),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
     }
   }
 
@@ -712,14 +752,58 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _featuresList.remove(feature);
-                  _selectedFeatures.remove(feature);
-                  _hiddenFeatures.remove(feature);
-                });
-                onDeleted?.call();
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                final id = _featureIdsByName[feature.toLowerCase()] ?? '';
+                if (id.isEmpty) {
+                  Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text("Feature ID not found."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(ctx);
+                try {
+                  final ok = await vm.deleteMasterFeature(id);
+                  if (!mounted) return;
+                  if (ok) {
+                    setState(() {
+                      _featuresList.remove(feature);
+                      _selectedFeatures.remove(feature);
+                      _hiddenFeatures.remove(feature);
+                    });
+                    await _loadMasterFeatures();
+                    onDeleted?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content:
+                            Text("Feature '$feature' deleted successfully!"),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to delete feature."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e.toString().replaceFirst('Exception: ', ''),
+                      ),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
@@ -1115,17 +1199,60 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 final name = newCtrl.text.trim();
-                if (name.isNotEmpty && !_featuresList.contains(name)) {
-                  setState(() {
-                    _featuresList.insert(0, name);
-                  });
-                  setModalState(() {
-                    tempSelected.add(name);
-                  });
+                if (name.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text("Please enter Feature Name."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
                 }
-                Navigator.pop(dialogCtx);
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                try {
+                  final ok = await vm.createMasterFeature(name: name);
+                  if (!mounted) return;
+                  if (ok) {
+                    if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                    if (!_featuresList.contains(name)) {
+                      setState(() {
+                        _featuresList.insert(0, name);
+                      });
+                    }
+                    setModalState(() {
+                      if (!tempSelected.contains(name)) {
+                        tempSelected.add(name);
+                      }
+                    });
+                    await _loadMasterFeatures();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text("Feature '$name' added successfully!"),
+                        backgroundColor: const Color(0xFF059669),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to add feature."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e.toString().replaceFirst('Exception: ', ''),
+                      ),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF003366),
@@ -1210,7 +1337,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
 
           // Upload Box (Dashed / Bordered Area)
           InkWell(
-            onTap: _addMockImage,
+            onTap: _pickGalleryImages,
             borderRadius: BorderRadius.circular(10),
             child: Container(
               width: double.infinity,
@@ -1267,20 +1394,56 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               spacing: 8,
               runSpacing: 8,
               children: List.generate(_uploadedImages.length, (idx) {
+                final path = _uploadedImages[idx];
+                const fallbackIcon =
+                    Icon(Icons.image, color: Color(0xFF64748B), size: 28);
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Container(
-                      width: 70,
-                      height: 70,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE2E8F0),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                    GestureDetector(
+                      onTap: () => showCarImagePreviewDialog(
+                        context,
+                        _uploadedImages,
+                        initialIndex: idx,
                       ),
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.image,
-                          color: Color(0xFF64748B), size: 28),
+                      child: Container(
+                        width: 70,
+                        height: 70,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE2E8F0),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                        ),
+                        alignment: Alignment.center,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(7),
+                          child: path.startsWith('http')
+                              ? Image.network(
+                                  path,
+                                  width: 70,
+                                  height: 70,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => fallbackIcon,
+                                )
+                              : path.startsWith('assets/')
+                                  ? Image.asset(
+                                      path,
+                                      width: 70,
+                                      height: 70,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          fallbackIcon,
+                                    )
+                                  : Image.file(
+                                      File(path),
+                                      width: 70,
+                                      height: 70,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          fallbackIcon,
+                                    ),
+                        ),
+                      ),
                     ),
                     Positioned(
                       top: -4,
@@ -1617,25 +1780,89 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
         child: DropdownButton<String>(
           value: items.contains(value) ? value : items.first,
           isExpanded: true,
+          borderRadius: BorderRadius.circular(12),
+          elevation: 6,
+          dropdownColor: Colors.white,
           icon: const Icon(Icons.keyboard_arrow_down_rounded,
               color: Color(0xFF64748B)),
           style: GoogleFonts.poppins(
             fontSize: 12.5,
             color: const Color(0xFF0F172A),
           ),
+          selectedItemBuilder: (context) {
+            return items.map((item) {
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  item,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12.5,
+                    color: item.startsWith("Select")
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF0F172A),
+                  ),
+                ),
+              );
+            }).toList();
+          },
           onChanged: onChanged,
           items: items.map((item) {
+            final currentValue = items.contains(value) ? value : items.first;
+            final isSelected = item == currentValue;
+            final lower = item.toLowerCase();
+            final IconData iconData;
+            if (item.startsWith("Select")) {
+              iconData = Icons.list_alt_rounded;
+            } else if (lower.contains("yes") ||
+                lower.contains("enable") ||
+                lower.contains("active")) {
+              iconData = Icons.check_circle_outline_rounded;
+            } else if (lower.contains("no") ||
+                lower.contains("disable") ||
+                lower.contains("inactive")) {
+              iconData = Icons.cancel_outlined;
+            } else {
+              iconData = Icons.label_outline_rounded;
+            }
+
             return DropdownMenuItem<String>(
               value: item,
-              child: Text(
-                item,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
-                  fontSize: 12.5,
-                  color: item.startsWith("Select")
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
-                ),
+              child: Row(
+                children: [
+                  Icon(
+                    iconData,
+                    size: 17,
+                    color: isSelected
+                        ? AppColors.primary
+                        : (item.startsWith("Select")
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      item,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w400,
+                        color: isSelected
+                            ? AppColors.primary
+                            : (item.startsWith("Select")
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF0F172A)),
+                      ),
+                    ),
+                  ),
+                  if (isSelected)
+                    const Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                ],
               ),
             );
           }).toList(),

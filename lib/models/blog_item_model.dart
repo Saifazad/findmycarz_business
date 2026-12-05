@@ -28,7 +28,8 @@ class BlogItem {
       author = authorRaw.toString();
     }
     if (author.trim().isEmpty || author.trim().toLowerCase() == 'null') {
-      author = _pick(json, ['author_name', 'created_by', 'user_name'],
+      author = _pick(
+          json, ['writer', 'author_name', 'created_by', 'user_name'],
           fallback: 'Admin');
     }
 

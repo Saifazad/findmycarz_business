@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_colors.dart';
+import '../widgets/app_date_picker_theme.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
 import 'car_loans_screen.dart';
@@ -44,20 +45,23 @@ class _EditCarLoanScreenState extends State<EditCarLoanScreen> {
   void initState() {
     super.initState();
     _titleCtrl = TextEditingController(text: widget.loanItem.title);
-    _descCtrl = TextEditingController(
-      text: widget.loanItem.description.isNotEmpty
-          ? widget.loanItem.description
-          : "Same rule will be applicable for used car sale purchase and refinance. We align the car price with our selling price or current market value. Max eligibility is 100% of car valuation.",
-    );
+    _descCtrl = TextEditingController(text: widget.loanItem.description);
     _loanType = _loanTypes.contains(widget.loanItem.category)
         ? widget.loanItem.category
         : _loanTypes.first;
     _status = widget.loanItem.isActive ? "Active" : "Inactive";
     _visibility =
         widget.loanItem.visibility.toLowerCase() == "private" ? "Private" : "Public";
-    _publishDate = widget.loanItem.publishedDate.isNotEmpty
-        ? widget.loanItem.publishedDate
-        : "Dec 8, 2025 @ 16:09";
+    if (widget.loanItem.publishedDate.isNotEmpty) {
+      _publishDate = widget.loanItem.publishedDate;
+    } else {
+      final now = DateTime.now();
+      final mm = now.month.toString().padLeft(2, '0');
+      final dd = now.day.toString().padLeft(2, '0');
+      final hh = now.hour.toString().padLeft(2, '0');
+      final min = now.minute.toString().padLeft(2, '0');
+      _publishDate = _formatForDisplay("${now.year}-$mm-$dd $hh:$min");
+    }
     _tempStatus = _status;
     _tempVisibility = _visibility;
     _publishDateCtrl = TextEditingController(text: _formatForInput(_publishDate));
@@ -161,6 +165,7 @@ class _EditCarLoanScreenState extends State<EditCarLoanScreen> {
       initialDate: now,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
+      builder: buildAppDatePickerTheme,
     );
     if (pickedDate == null || !mounted) return;
 
@@ -387,6 +392,8 @@ class _EditCarLoanScreenState extends State<EditCarLoanScreen> {
                                 child: DropdownButton<String>(
                                   value: _loanType,
                                   isExpanded: true,
+                                  borderRadius: BorderRadius.circular(12),
+                                  elevation: 6,
                                   dropdownColor: isDark
                                       ? const Color(0xFF1E293B)
                                       : Colors.white,
@@ -401,10 +408,77 @@ class _EditCarLoanScreenState extends State<EditCarLoanScreen> {
                                         ? Colors.white
                                         : const Color(0xFF0F172A),
                                   ),
+                                  selectedItemBuilder: (context) {
+                                    return _loanTypes.map((type) {
+                                      return Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          type,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      );
+                                    }).toList();
+                                  },
                                   items: _loanTypes.map((type) {
+                                    final isSelected = type == _loanType;
+                                    final IconData iconData;
+                                    if (type.toLowerCase().contains("new")) {
+                                      iconData =
+                                          Icons.directions_car_filled_outlined;
+                                    } else if (type
+                                            .toLowerCase()
+                                            .contains("bt") ||
+                                        type.toLowerCase().contains("topup")) {
+                                      iconData =
+                                          Icons.account_balance_wallet_outlined;
+                                    } else if (type
+                                        .toLowerCase()
+                                        .contains("refinance")) {
+                                      iconData = Icons.autorenew_rounded;
+                                    } else {
+                                      iconData = Icons.directions_car_outlined;
+                                    }
+
                                     return DropdownMenuItem<String>(
                                       value: type,
-                                      child: Text(type),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            iconData,
+                                            size: 18,
+                                            color: isSelected
+                                                ? AppColors.primary
+                                                : (isDark
+                                                    ? Colors.white60
+                                                    : const Color(0xFF64748B)),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              type,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 13,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.w600
+                                                    : FontWeight.w400,
+                                                color: isSelected
+                                                    ? AppColors.primary
+                                                    : (isDark
+                                                        ? Colors.white
+                                                        : const Color(
+                                                            0xFF0F172A)),
+                                              ),
+                                            ),
+                                          ),
+                                          if (isSelected)
+                                            const Icon(
+                                              Icons.check_rounded,
+                                              size: 16,
+                                              color: AppColors.primary,
+                                            ),
+                                        ],
+                                      ),
                                     );
                                   }).toList(),
                                   onChanged: (val) {
@@ -1033,6 +1107,7 @@ class _EditCarLoanScreenState extends State<EditCarLoanScreen> {
 
   Widget _buildRichTextEditor(bool isDark) {
     return Container(
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(8),
@@ -1040,212 +1115,20 @@ class _EditCarLoanScreenState extends State<EditCarLoanScreen> {
           color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Toolbar Row 1: Source | B I U | Lists / Align / Link
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-              border: Border(
-                bottom: BorderSide(
-                  color: isDark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0),
-                ),
-              ),
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  Text(
-                    "Source",
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white70 : const Color(0xFF475569),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 1,
-                    height: 16,
-                    color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
-                  ),
-                  const SizedBox(width: 8),
-                  _buildToolbarButton("B", isBold: true, isDark: isDark),
-                  _buildToolbarButton("I", isItalic: true, isDark: isDark),
-                  _buildToolbarButton("U", isUnderline: true, isDark: isDark),
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 1,
-                    height: 16,
-                    color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.format_list_bulleted,
-                    size: 16,
-                    color: isDark ? Colors.white70 : const Color(0xFF475569),
-                  ),
-                  const SizedBox(width: 10),
-                  Icon(
-                    Icons.format_indent_increase,
-                    size: 16,
-                    color: isDark ? Colors.white70 : const Color(0xFF475569),
-                  ),
-                  const SizedBox(width: 10),
-                  Icon(
-                    Icons.link,
-                    size: 16,
-                    color: isDark ? Colors.white70 : const Color(0xFF475569),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Toolbar Row 2: Scrollbar indicator < ======= >
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1A2436) : const Color(0xFFF1F5F9),
-              border: Border(
-                bottom: BorderSide(
-                  color: isDark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0),
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.arrow_left,
-                  size: 16,
-                  color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                ),
-                Expanded(
-                  child: Container(
-                    height: 8,
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.arrow_right,
-                  size: 16,
-                  color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                ),
-              ],
-            ),
-          ),
-
-          // Toolbar Row 3: [Style ∨] [Format ∨] [Size ∨]
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-              border: Border(
-                bottom: BorderSide(
-                  color: isDark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0),
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                _buildToolbarDropdownPill("Style", isDark),
-                const SizedBox(width: 8),
-                _buildToolbarDropdownPill("Format", isDark),
-                const SizedBox(width: 8),
-                _buildToolbarDropdownPill("Size", isDark),
-              ],
-            ),
-          ),
-
-          // Content Multiline Text Field
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: _descCtrl,
-              maxLines: 7,
-              minLines: 5,
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                height: 1.5,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-              ),
-              decoration: const InputDecoration(
-                hintText: "Write car loan description here...",
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildToolbarButton(
-    String label, {
-    bool isBold = false,
-    bool isItalic = false,
-    bool isUnderline = false,
-    required bool isDark,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Text(
-        label,
+      child: TextField(
+        controller: _descCtrl,
+        maxLines: 7,
+        minLines: 5,
         style: GoogleFonts.poppins(
           fontSize: 13,
-          fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-          fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
-          decoration:
-              isUnderline ? TextDecoration.underline : TextDecoration.none,
-          color: isDark ? Colors.white70 : const Color(0xFF475569),
+          height: 1.5,
+          color: isDark ? Colors.white : const Color(0xFF0F172A),
         ),
-      ),
-    );
-  }
-
-  Widget _buildToolbarDropdownPill(String label, bool isDark) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : Colors.white,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: GoogleFonts.poppins(
-                fontSize: 11.5,
-                color: isDark ? Colors.white70 : const Color(0xFF64748B),
-              ),
-            ),
-            Icon(
-              Icons.keyboard_arrow_down,
-              size: 14,
-              color: isDark ? Colors.white54 : const Color(0xFF64748B),
-            ),
-          ],
+        decoration: const InputDecoration(
+          hintText: "Write car loan description here...",
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: EdgeInsets.zero,
         ),
       ),
     );

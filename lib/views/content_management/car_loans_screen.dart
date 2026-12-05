@@ -63,11 +63,10 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
   void _openAddLoanScreen() async {
     final newItem = CarLoanContentItem(
       id: "LOAN-${DateTime.now().millisecondsSinceEpoch}",
-      title: "Sale Purchase",
+      title: "",
       category: "Used Car Loan",
-      description:
-          "Same rule will be applicable for used car sale purchase and refinance. We align the car price with our selling price or current market value. Max eligibility is 100% of car valuation.",
-      publishedDate: "Dec 8, 2025 @ 16:09",
+      description: "",
+      publishedDate: "",
       isActive: true,
     );
     final result = await Navigator.push(

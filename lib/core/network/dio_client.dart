@@ -21,8 +21,8 @@ class DioClient {
         connectTimeout: const Duration(milliseconds: ApiConfig.connectTimeout),
         receiveTimeout: const Duration(milliseconds: ApiConfig.receiveTimeout),
         responseType: ResponseType.json,
+        contentType: Headers.jsonContentType,
         headers: {
-          'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
       ),
@@ -32,6 +32,13 @@ class DioClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          if (options.data is FormData) {
+            final formData = options.data as FormData;
+            options.headers.remove('Content-Type');
+            options.headers.remove('content-type');
+            options.contentType =
+                'multipart/form-data; boundary=${formData.boundary}';
+          }
           try {
             final prefs = await SharedPreferences.getInstance();
             final token = prefs.getString('business_auth_token');

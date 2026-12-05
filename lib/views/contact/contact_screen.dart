@@ -7,7 +7,6 @@ import '../../models/contact_enquiry_model.dart';
 import '../../viewmodels/leads_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
-import '../widgets/crm_detail_dialog.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
 
@@ -64,144 +63,395 @@ class _ContactScreenState extends State<ContactScreen> {
 
   int get _selectedCount => _enquiries.where((e) => e.isSelected).length;
 
+  void _showConfirmDeleteDialog(VoidCallback onConfirm) {
+    final isDark = context.read<ThemeViewModel>().isDarkMode;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: const Color(0xFFEF4D56),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "Confirm Delete?",
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => Navigator.pop(ctx),
+                    child: const Icon(Icons.close, color: Colors.white, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+              child: Text(
+                "This action cannot be undone. Checks for dependencies will be performed.",
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: isDark ? Colors.white70 : const Color(0xFF4A5568),
+                  height: 1.4,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF95A0C5),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(
+                      "Cancel",
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF4D56),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      onConfirm();
+                    },
+                    child: Text(
+                      "Delete",
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _deleteSelected() {
     final count = _selectedCount;
     if (count == 0) return;
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-        title: Text(
-          "Delete Selected Enquiries",
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            color: _isDarkMode ? Colors.white : Colors.black87,
-          ),
+    _showConfirmDeleteDialog(() {
+      setState(() {
+        _enquiries.removeWhere((e) => e.isSelected);
+        _selectAll = false;
+      });
+      _pagingController.refresh();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("$count enquiry(ies) deleted successfully!"),
+          backgroundColor: const Color(0xFFDC2626),
         ),
-        content: Text(
-          "Are you sure you want to delete $count selected enquiry(ies)?",
-          style: GoogleFonts.poppins(
-            color: _isDarkMode ? Colors.white70 : Colors.black54,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626)),
-            onPressed: () {
-              setState(() {
-                _enquiries.removeWhere((e) => e.isSelected);
-                _selectAll = false;
-              });
-              _pagingController.refresh();
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text("$count enquiry(ies) deleted successfully!"),
-                  backgroundColor: const Color(0xFFDC2626),
-                ),
-              );
-            },
-            child: const Text("Delete", style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
+      );
+    });
   }
 
   void _deleteSingleEnquiry(ContactEnquiry enquiry) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-        title: Text(
-          "Delete Enquiry",
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            color: _isDarkMode ? Colors.white : Colors.black87,
-          ),
+    _showConfirmDeleteDialog(() {
+      setState(() {
+        _enquiries.removeWhere((e) => e.id == enquiry.id);
+        if (_enquiries.isEmpty) {
+          _selectAll = false;
+        } else {
+          _selectAll = _enquiries.every((e) => e.isSelected);
+        }
+      });
+      _pagingController.refresh();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Enquiry deleted successfully!"),
+          backgroundColor: Color(0xFFDC2626),
         ),
-        content: Text(
-          "Are you sure you want to delete enquiry from ${enquiry.name}?",
-          style: GoogleFonts.poppins(
-            color: _isDarkMode ? Colors.white70 : Colors.black54,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626)),
-            onPressed: () {
-              setState(() {
-                _enquiries.removeWhere((e) => e.id == enquiry.id);
-                if (_enquiries.isEmpty) {
-                  _selectAll = false;
-                } else {
-                  _selectAll = _enquiries.every((e) => e.isSelected);
-                }
-              });
-              _pagingController.refresh();
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("Enquiry deleted successfully!"),
-                  backgroundColor: Color(0xFFDC2626),
-                ),
-              );
-            },
-            child: const Text("Delete", style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
+      );
+    });
   }
 
   void _viewEnquiryDetails(ContactEnquiry enquiry) {
-    showCrmDetailDialog(
+    final isDark = context.read<ThemeViewModel>().isDarkMode;
+    final labelColor =
+        isDark ? Colors.white54 : const Color(0xFF94A3B8);
+    final valueColor =
+        isDark ? Colors.white : const Color(0xFF1E293B);
+
+    showDialog(
       context: context,
-      isDarkMode: _isDarkMode,
-      headerIcon: Icons.mail_outline_rounded,
-      title: "Enquiry Details",
-      badgeText: enquiry.id.isNotEmpty ? "#${enquiry.id}" : "",
-      summaryIcon: Icons.person_outline_rounded,
-      summaryTitle: enquiry.name,
-      summarySubtitle: "${enquiry.city} • ${enquiry.date}",
-      rows: [
-        CrmDetailRow(
-          icon: Icons.calendar_today_outlined,
-          label: "Date & Time",
-          value: enquiry.date,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        contentPadding: EdgeInsets.zero,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        content: SizedBox(
+          width: MediaQuery.of(ctx).size.width,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header
+              Container(
+                color: isDark
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFFF8FAFC),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "Enquiry Details",
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: valueColor,
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(ctx),
+                      borderRadius: BorderRadius.circular(20),
+                      child: const Icon(
+                        Icons.close,
+                        color: Color(0xFF16A34A),
+                        size: 20,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "CLIENT INFORMATION",
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        color: labelColor,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: Icon(
+                            Icons.person_outline_rounded,
+                            color: Color(0xFF22C55E),
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                enquiry.name.isNotEmpty ? enquiry.name : "-",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: valueColor,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                enquiry.email.isNotEmpty ? enquiry.email : "-",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  color: labelColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: isDark
+                          ? Colors.white12
+                          : const Color(0xFFE2E8F0),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Phone",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: labelColor,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                enquiry.phone.isNotEmpty ? enquiry.phone : "-",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: valueColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "City",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: labelColor,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                enquiry.city.isNotEmpty ? enquiry.city : "-",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: valueColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      "Submitted On",
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: labelColor,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      enquiry.date.isNotEmpty ? enquiry.date : "-",
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: valueColor,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      "Message",
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: labelColor,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      width: double.infinity,
+                      constraints: const BoxConstraints(minHeight: 72),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF4F6FA),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        enquiry.message.isNotEmpty ? enquiry.message : "-",
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF334155),
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF95A0C5),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 22, vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(
+                          "Close",
+                          style: GoogleFonts.poppins(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        CrmDetailRow(
-          icon: Icons.location_on_outlined,
-          label: "City",
-          value: enquiry.city,
         ),
-        CrmDetailRow(
-          icon: Icons.phone_outlined,
-          label: "Phone",
-          value: enquiry.phone,
-        ),
-        CrmDetailRow(
-          icon: Icons.mail_outline_rounded,
-          label: "Email",
-          value: enquiry.email,
-        ),
-        CrmDetailRow(
-          icon: Icons.chat_bubble_outline_rounded,
-          label: "Message",
-          value: enquiry.message,
-        ),
-      ],
+      ),
     );
   }
 
@@ -734,12 +984,12 @@ class _ContactScreenState extends State<ContactScreen> {
                 children: [
                   InkWell(
                     onTap: () => _viewEnquiryDetails(enq),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(6),
                     child: Padding(
-                      padding: const EdgeInsets.all(4),
+                      padding: const EdgeInsets.all(8),
                       child: Icon(
                         Icons.visibility_outlined,
-                        size: 18,
+                        size: 20,
                         color: _isDarkMode
                             ? Colors.grey.shade400
                             : const Color(0xFF64748B),
