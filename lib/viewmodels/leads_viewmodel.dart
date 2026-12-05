@@ -87,12 +87,23 @@ class LeadsViewModel extends ChangeNotifier {
           final body = response.data;
           if (body is Map) {
             final summary = body['summary'];
+            final rtoAgentStats = currentPage == 1
+                ? (body['rto_agent_stats'] is Map
+                    ? body['rto_agent_stats'] as Map
+                    : (summary is Map && summary['rto_agent_stats'] is Map
+                        ? summary['rto_agent_stats'] as Map
+                        : null))
+                : null;
             if (summary is Map && currentPage == 1) {
               _summaryTotalLeads =
                   int.tryParse(summary['total_leads']?.toString() ?? '0') ?? 0;
               _summaryNewLeads =
                   int.tryParse(summary['new_leads']?.toString() ?? '0') ?? 0;
-              _summaryInPipeline = int.tryParse((summary['in_pipeline'] ??
+              _summaryInPipeline = int.tryParse((summary['in_process'] ??
+                              summary['in_process_leads'] ??
+                              summary['in process'] ??
+                              summary['inProcess'] ??
+                              summary['in_pipeline'] ??
                               summary['pipeline'] ??
                               summary['in_pipeline_leads'])
                           ?.toString() ??
@@ -105,19 +116,36 @@ class LeadsViewModel extends ChangeNotifier {
                               ?.toString() ??
                           '0') ??
                   0;
-              _summaryRunningCases = int.tryParse((summary['running_cases'] ??
+              final summaryRto =
+                  summary['rto'] is Map ? summary['rto'] as Map : const {};
+              _summaryRunningCases = int.tryParse((rtoAgentStats?['total_running'] ??
+                              summary['running_cases'] ??
                               summary['all_running_cases'] ??
-                              summary['rto_running'])
+                              summary['rto_running'] ??
+                              summary['running_rto'] ??
+                              summary['running'] ??
+                              summaryRto['running'])
                           ?.toString() ??
                       '0') ??
                   0;
               _summaryUnassignedRunning = int.tryParse(
-                      (summary['unassigned_cases'] ??
+                      (rtoAgentStats?['unassigned'] ??
+                                  summary['unassigned_cases'] ??
                                   summary['unassigned_running'] ??
-                                  summary['rto_unassigned'])
+                                  summary['rto_unassigned'] ??
+                                  summary['unassigned_leads'] ??
+                                  summary['unassigned'] ??
+                                  summaryRto['unassigned'])
                               ?.toString() ??
                           '0') ??
                   0;
+            } else if (rtoAgentStats != null && currentPage == 1) {
+              _summaryRunningCases = int.tryParse(
+                      rtoAgentStats['total_running']?.toString() ?? '0') ??
+                  _summaryRunningCases;
+              _summaryUnassignedRunning = int.tryParse(
+                      rtoAgentStats['unassigned']?.toString() ?? '0') ??
+                  _summaryUnassignedRunning;
             }
             final pagination = body['pagination'];
             if (pagination is Map) {
@@ -182,7 +210,11 @@ class LeadsViewModel extends ChangeNotifier {
             0;
         if (newVal > 0) _summaryNewLeads = newVal;
 
-        final pipelineVal = int.tryParse((statsMap['in_pipeline'] ??
+        final pipelineVal = int.tryParse((statsMap['in_process'] ??
+                    statsMap['in_process_leads'] ??
+                    statsMap['in process'] ??
+                    statsMap['inProcess'] ??
+                    statsMap['in_pipeline'] ??
                     statsMap['pipeline'] ??
                     statsMap['in_pipeline_leads'] ??
                     statsMap['pipeline_leads'])
@@ -199,7 +231,11 @@ class LeadsViewModel extends ChangeNotifier {
 
         final rtoMap =
             statsMap['rto'] is Map ? statsMap['rto'] as Map : const {};
-        final runningVal = int.tryParse((statsMap['running_cases'] ??
+        final rtoAgentStats = statsMap['rto_agent_stats'] is Map
+            ? statsMap['rto_agent_stats'] as Map
+            : const {};
+        final runningVal = int.tryParse((rtoAgentStats['total_running'] ??
+                    statsMap['running_cases'] ??
                     statsMap['all_running_cases'] ??
                     statsMap['rto_running'] ??
                     statsMap['running_rto'] ??
@@ -208,7 +244,8 @@ class LeadsViewModel extends ChangeNotifier {
             '');
         if (runningVal != null) _summaryRunningCases = runningVal;
 
-        final unassignedVal = int.tryParse((statsMap['unassigned_cases'] ??
+        final unassignedVal = int.tryParse((rtoAgentStats['unassigned'] ??
+                    statsMap['unassigned_cases'] ??
                     statsMap['unassigned_running'] ??
                     statsMap['rto_unassigned'] ??
                     statsMap['unassigned'] ??

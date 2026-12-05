@@ -232,14 +232,28 @@ class InventoryViewModel extends ChangeNotifier {
     return null;
   }
 
-  /// Fetch master brands/manufacturers with IDs from GET /master/brands
-  Future<List<Map<String, String>>> fetchMasterBrandsWithIds() async {
-    final response = await _dioClient.get(ApiConfig.masterBrands);
+  String _normalizeMasterImageUrl(String rawImg) {
+    final trimmed = rawImg.trim();
+    if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return '';
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    final cleaned = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
+    return '${ApiConfig.siteUrl}/$cleaned';
+  }
+
+  Future<List<Map<String, String>>> _fetchMasterItemsWithImages(
+    String endpoint, {
+    required List<String> wrapperKeys,
+    required List<String> idKeys,
+    required List<String> nameKeys,
+  }) async {
+    final response = await _dioClient.get(endpoint);
     if (response.statusCode == 200 && response.data != null) {
       final body = response.data;
       dynamic rawList = body is List ? body : const [];
       if (body is Map) {
-        for (final key in const ['data', 'brands', 'manufacturers']) {
+        for (final key in wrapperKeys) {
           if (body[key] is List) {
             rawList = body[key];
             break;
@@ -247,34 +261,181 @@ class InventoryViewModel extends ChangeNotifier {
         }
       }
       if (rawList is List) {
-        final brands = <Map<String, String>>[];
+        final items = <Map<String, String>>[];
         final seen = <String>{};
         for (final item in rawList) {
           String id = '';
           String name = '';
+          String image = '';
           if (item is String) {
             name = item.trim();
           } else if (item is Map) {
             final map = Map<String, dynamic>.from(item);
-            id = (map['id'] ?? map['brand_id'] ?? '').toString().trim();
-            name = (map['name'] ??
-                    map['brand_name'] ??
-                    map['manufacturer_name'] ??
-                    map['title'] ??
-                    map['label'] ??
-                    '')
-                .toString()
-                .trim();
+            for (final k in idKeys) {
+              final rawId = (map[k] ?? '').toString().trim();
+              if (rawId.isNotEmpty && rawId.toLowerCase() != 'null') {
+                id = rawId;
+                break;
+              }
+            }
+            for (final k in nameKeys) {
+              final rawName = (map[k] ?? '').toString().trim();
+              if (rawName.isNotEmpty && rawName.toLowerCase() != 'null') {
+                name = rawName;
+                break;
+              }
+            }
+            for (final key in const [
+              'image_url',
+              'logo_url',
+              'icon_url',
+              'image',
+              'logo',
+              'icon',
+              'thumb',
+            ]) {
+              image = _normalizeMasterImageUrl((map[key] ?? '').toString());
+              if (image.isNotEmpty) break;
+            }
           }
           if (name.isNotEmpty && seen.add(name.toLowerCase())) {
-            brands.add({'id': id, 'name': name});
+            items.add({'id': id, 'name': name, 'image': image});
           }
         }
-        return brands;
+        return items;
       }
     }
     return const [];
   }
+
+  /// Create a master data item via POST /fmc@1357admin/api/master-data/store
+  Future<bool> _createMasterDataItem({
+    required String type,
+    required String name,
+    String? imagePath,
+    Map<String, dynamic>? extraFields,
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return false;
+
+    final formMap = <String, dynamic>{
+      'type': type,
+      'name': cleanName,
+    };
+
+    if (extraFields != null) {
+      extraFields.forEach((key, value) {
+        if (value != null && value.toString().trim().isNotEmpty) {
+          formMap[key] = value.toString().trim();
+        }
+      });
+    }
+
+    final cleanPath = (imagePath ?? '').trim();
+    if (cleanPath.isNotEmpty &&
+        !cleanPath.startsWith('http') &&
+        cleanPath != 'logo.png' &&
+        cleanPath != 'body_type.png' &&
+        cleanPath != 'swatch.png') {
+      final fileName = cleanPath.split(RegExp(r'[/\\]')).last;
+      formMap['image'] =
+          await MultipartFile.fromFile(cleanPath, filename: fileName);
+    }
+
+    final response = await _dioClient.post(
+      '${ApiConfig.siteUrl}/fmc@1357admin/api/master-data/store',
+      data: FormData.fromMap(formMap),
+    );
+
+    return response.statusCode == 200 || response.statusCode == 201;
+  }
+
+  /// Create a new brand/manufacturer via POST /fmc@1357admin/api/master-data/store
+  Future<bool> createMasterBrand({
+    required String name,
+    String? imagePath,
+  }) =>
+      _createMasterDataItem(
+        type: 'brand',
+        name: name,
+        imagePath: imagePath,
+      );
+
+  /// Create a new body type via POST /fmc@1357admin/api/master-data/store
+  Future<bool> createMasterBodyType({
+    required String name,
+    String? imagePath,
+  }) =>
+      _createMasterDataItem(
+        type: 'body_type',
+        name: name,
+        imagePath: imagePath,
+      );
+
+  /// Create a new exterior color via POST /fmc@1357admin/api/master-data/store
+  Future<bool> createMasterColor({
+    required String name,
+    String? colorCode,
+    String? imagePath,
+  }) =>
+      _createMasterDataItem(
+        type: 'color',
+        name: name,
+        imagePath: imagePath,
+        extraFields: {
+          if (colorCode != null && colorCode.trim().isNotEmpty)
+            'color_code': colorCode.trim(),
+        },
+      );
+
+  /// Create a new feature via POST /fmc@1357admin/api/master-data/store
+  Future<bool> createMasterFeature({required String name}) =>
+      _createMasterDataItem(
+        type: 'feature',
+        name: name,
+      );
+
+  /// Delete a master data item via POST /fmc@1357admin/api/master-data/delete
+  Future<bool> _deleteMasterDataItem({
+    required String type,
+    required String id,
+  }) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+
+    final response = await _dioClient.post(
+      '${ApiConfig.siteUrl}/fmc@1357admin/api/master-data/delete',
+      data: FormData.fromMap({
+        'type': type,
+        'id': cleanId,
+      }),
+    );
+
+    return response.statusCode == 200 || response.statusCode == 204;
+  }
+
+  /// Delete a body type via POST /fmc@1357admin/api/master-data/delete
+  Future<bool> deleteMasterBodyType(String id) =>
+      _deleteMasterDataItem(type: 'body_type', id: id);
+
+  /// Delete a feature via POST /fmc@1357admin/api/master-data/delete
+  Future<bool> deleteMasterFeature(String id) =>
+      _deleteMasterDataItem(type: 'feature', id: id);
+
+  /// Fetch master brands/manufacturers with IDs from GET /master/brands
+  Future<List<Map<String, String>>> fetchMasterBrandsWithIds() =>
+      _fetchMasterItemsWithImages(
+        ApiConfig.masterBrands,
+        wrapperKeys: const ['data', 'brands', 'manufacturers'],
+        idKeys: const ['id', 'brand_id'],
+        nameKeys: const [
+          'name',
+          'brand_name',
+          'manufacturer_name',
+          'title',
+          'label',
+        ],
+      );
 
   /// Fetch master brands/manufacturers from GET /master/brands
   Future<List<String>> fetchMasterBrands() async {
@@ -291,11 +452,29 @@ class InventoryViewModel extends ChangeNotifier {
         nameKeys: const ['name', 'model_name', 'title', 'label'],
       );
 
+  /// Fetch master body types with images from GET /master/body-types
+  Future<List<Map<String, String>>> fetchMasterBodyTypesWithImages() =>
+      _fetchMasterItemsWithImages(
+        ApiConfig.masterBodyTypes,
+        wrapperKeys: const ['data', 'body_types', 'bodyTypes'],
+        idKeys: const ['id', 'body_type_id'],
+        nameKeys: const ['name', 'body_type_name', 'body_type', 'title', 'label'],
+      );
+
   /// Fetch master body types from GET /master/body-types
   Future<List<String>> fetchMasterBodyTypes() => _fetchMasterNameList(
         ApiConfig.masterBodyTypes,
         wrapperKeys: const ['data', 'body_types', 'bodyTypes'],
         nameKeys: const ['name', 'body_type_name', 'body_type', 'title', 'label'],
+      );
+
+  /// Fetch master vehicle features with IDs from GET /master/features
+  Future<List<Map<String, String>>> fetchMasterFeaturesWithIds() =>
+      _fetchMasterItemsWithImages(
+        ApiConfig.masterFeatures,
+        wrapperKeys: const ['data', 'features'],
+        idKeys: const ['id', 'feature_id'],
+        nameKeys: const ['name', 'feature_name', 'title', 'label'],
       );
 
   /// Fetch master vehicle features from GET /master/features

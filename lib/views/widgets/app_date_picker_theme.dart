@@ -18,8 +18,9 @@ Widget buildAppDatePickerTheme(BuildContext ctx, Widget? child) {
         headerBackgroundColor: const Color(0xFF003366),
         headerForegroundColor: Colors.white,
         headerHelpStyle: GoogleFonts.poppins(
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
         ),
         headerHeadlineStyle: GoogleFonts.poppins(
           fontSize: 20,

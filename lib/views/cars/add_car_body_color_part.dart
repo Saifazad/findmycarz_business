@@ -206,14 +206,17 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
 
                     // Dashed border container for image
                     _buildDashedBorderContainer(
-                      onTap: () {
-                        setState(() {
-                          if (_newBodyTypeImageMock == null) {
-                            _newBodyTypeImageMock = "body_type.png";
-                          } else {
-                            _newBodyTypeImageMock = null;
-                          }
-                        });
+                      onTap: () async {
+                        if (_newBodyTypeImageMock != null) {
+                          setState(() => _newBodyTypeImageMock = null);
+                          return;
+                        }
+                        final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                        );
+                        if (picked != null && mounted) {
+                          setState(() => _newBodyTypeImageMock = picked.path);
+                        }
                       },
                       child: _newBodyTypeImageMock == null
                           ? Column(
@@ -246,12 +249,21 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: Color(0xFF14B8A6),
-                                  size: 20,
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.file(
+                                    File(_newBodyTypeImageMock!),
+                                    width: 38,
+                                    height: 38,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const Icon(
+                                      Icons.check_circle_rounded,
+                                      color: Color(0xFF14B8A6),
+                                      size: 20,
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 10),
                                 Text(
                                   "Image selected",
                                   style: GoogleFonts.poppins(
@@ -397,18 +409,61 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
     );
   }
 
-  void _saveNewBodyType() {
+  Future<void> _saveNewBodyType() async {
     final val = _newBodyTypeNameCtrl.text.trim();
-    if (val.isNotEmpty) {
-      setState(() {
-        if (!_bodyTypes.contains(val)) {
-          _bodyTypes.insert(0, val);
-        }
-        _selectedBodyType = val;
-        _isAddingBodyType = false;
-        _newBodyTypeNameCtrl.clear();
-        _newBodyTypeImageMock = null;
-      });
+    if (val.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please enter Body Type Name."),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final vm = context.read<InventoryViewModel>();
+    try {
+      final ok = await vm.createMasterBodyType(
+        name: val,
+        imagePath: _newBodyTypeImageMock,
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          if (!_bodyTypes.contains(val)) {
+            _bodyTypes.insert(0, val);
+          }
+          _selectedBodyType = val;
+          _isAddingBodyType = false;
+          _newBodyTypeNameCtrl.clear();
+          _newBodyTypeImageMock = null;
+        });
+        await _loadMasterBodyTypes();
+        if (!mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text("Body Type '$val' added successfully!"),
+            backgroundColor: const Color(0xFF059669),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text("Failed to add body type."),
+            backgroundColor: Color(0xFFDC2626),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
     }
   }
 
@@ -451,22 +506,41 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
             ),
             const SizedBox(width: 12),
 
-            // Car icon badge
-            Container(
-              width: 38,
-              height: 26,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.directions_car_rounded,
-                  size: 16,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
+            // Body Type image / fallback
+            Builder(
+              builder: (_) {
+                final imgUrl = _bodyTypeImagesByName[bt.toLowerCase()] ?? '';
+                final fallback = Text(
+                  bt.isNotEmpty ? bt.substring(0, 1).toUpperCase() : "B",
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF003366),
+                  ),
+                );
+                return Container(
+                  width: 38,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Center(
+                    child: imgUrl.isNotEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: Image.network(
+                              imgUrl,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => fallback,
+                            ),
+                          )
+                        : fallback,
+                  ),
+                );
+              },
             ),
             const SizedBox(width: 12),
 
@@ -862,15 +936,58 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _bodyTypes.remove(bt);
-                  if (_selectedBodyType == bt) {
-                    _selectedBodyType = "Select";
-                  }
-                });
-                onDeleted?.call();
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                final id = _bodyTypeIdsByName[bt.toLowerCase()] ?? '';
+                if (id.isEmpty) {
+                  Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text("Body Type ID not found."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(ctx);
+                try {
+                  final ok = await vm.deleteMasterBodyType(id);
+                  if (!mounted) return;
+                  if (ok) {
+                    setState(() {
+                      _bodyTypes.remove(bt);
+                      if (_selectedBodyType == bt) {
+                        _selectedBodyType = "Select";
+                      }
+                    });
+                    await _loadMasterBodyTypes();
+                    onDeleted?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text("Body Type '$bt' deleted successfully!"),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to delete body type."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e.toString().replaceFirst('Exception: ', ''),
+                      ),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
@@ -965,16 +1082,57 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 final val = addCtrl.text.trim();
-                if (val.isNotEmpty && !_bodyTypes.contains(val)) {
-                  setState(() {
-                    _bodyTypes.insert(0, val);
-                    _selectedBodyType = val;
-                  });
-                  onAdded?.call();
+                if (val.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text("Please enter Body Type Name."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
                 }
-                Navigator.pop(ctx);
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                try {
+                  final ok = await vm.createMasterBodyType(name: val);
+                  if (!mounted) return;
+                  if (ok) {
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    setState(() {
+                      if (!_bodyTypes.contains(val)) {
+                        _bodyTypes.insert(0, val);
+                      }
+                      _selectedBodyType = val;
+                    });
+                    await _loadMasterBodyTypes();
+                    onAdded?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text("Body Type '$val' added successfully!"),
+                        backgroundColor: const Color(0xFF059669),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to add body type."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e.toString().replaceFirst('Exception: ', ''),
+                      ),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF059669),
@@ -1223,14 +1381,18 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     // Dashed border container
                     _buildDashedBorderContainer(
                       height: 88,
-                      onTap: () {
-                        setState(() {
-                          if (_newExteriorColorImageMock == null) {
-                            _newExteriorColorImageMock = "swatch.png";
-                          } else {
-                            _newExteriorColorImageMock = null;
-                          }
-                        });
+                      onTap: () async {
+                        if (_newExteriorColorImageMock != null) {
+                          setState(() => _newExteriorColorImageMock = null);
+                          return;
+                        }
+                        final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                        );
+                        if (picked != null && mounted) {
+                          setState(
+                              () => _newExteriorColorImageMock = picked.path);
+                        }
                       },
                       child: _newExteriorColorImageMock == null
                           ? const Center(
@@ -1243,17 +1405,26 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           : Stack(
                               children: [
                                 Center(
-                                  child: Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      color: _parseHexColor(
-                                          _newExteriorColorCodeCtrl.text
-                                              .trim()),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: const Color(0xFFCBD5E1),
-                                        width: 1.5,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.file(
+                                      File(_newExteriorColorImageMock!),
+                                      width: 56,
+                                      height: 56,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        width: 38,
+                                        height: 38,
+                                        decoration: BoxDecoration(
+                                          color: _parseHexColor(
+                                              _newExteriorColorCodeCtrl.text
+                                                  .trim()),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: const Color(0xFFCBD5E1),
+                                            width: 1.5,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1477,28 +1648,73 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
     );
   }
 
-  void _saveNewExteriorColor() {
+  Future<void> _saveNewExteriorColor() async {
     final name = _newExteriorColorNameCtrl.text.trim();
     final code = _newExteriorColorCodeCtrl.text.trim();
-    if (name.isNotEmpty) {
-      final parsedColor = _parseHexColor(code.isNotEmpty ? code : "#000000");
-      setState(() {
-        final exists = _exteriorColors.any(
-            (c) => (c["name"] as String).toLowerCase() == name.toLowerCase());
-        if (!exists) {
-          _exteriorColors.insert(0, {
-            "name": name,
-            "code": code.isNotEmpty ? code : "#000000",
-            "color": parsedColor,
-            "border": parsedColor == Colors.white,
-          });
-        }
-        _selectedExteriorColor = name;
-        _isAddingExteriorColor = false;
-        _newExteriorColorNameCtrl.clear();
-        _newExteriorColorCodeCtrl.text = "#000000";
-        _newExteriorColorImageMock = null;
-      });
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please enter Color Name."),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final vm = context.read<InventoryViewModel>();
+    final parsedColor = _parseHexColor(code.isNotEmpty ? code : "#000000");
+
+    try {
+      final ok = await vm.createMasterColor(
+        name: name,
+        colorCode: code.isNotEmpty ? code : "#000000",
+        imagePath: _newExteriorColorImageMock,
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          final exists = _exteriorColors.any((c) =>
+              (c["name"] as String).toLowerCase() == name.toLowerCase());
+          if (!exists) {
+            _exteriorColors.insert(0, {
+              "name": name,
+              "code": code.isNotEmpty ? code : "#000000",
+              "color": parsedColor,
+              "border": parsedColor == Colors.white,
+            });
+          }
+          _selectedExteriorColor = name;
+          _isAddingExteriorColor = false;
+          _newExteriorColorNameCtrl.clear();
+          _newExteriorColorCodeCtrl.text = "#000000";
+          _newExteriorColorImageMock = null;
+        });
+        await _loadMasterColors();
+        if (!mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text("Color '$name' added successfully!"),
+            backgroundColor: const Color(0xFF059669),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text("Failed to add color."),
+            backgroundColor: Color(0xFFDC2626),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
     }
   }
 
@@ -2122,24 +2338,64 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 final val = addCtrl.text.trim();
-                if (val.isNotEmpty) {
-                  final exists = _exteriorColors.any((c) =>
-                      (c["name"] as String).toLowerCase() == val.toLowerCase());
-                  if (!exists) {
-                    setState(() {
-                      _exteriorColors.insert(0, {
-                        "name": val,
-                        "color": const Color(0xFF94A3B8),
-                        "border": false,
-                      });
-                      _selectedExteriorColor = val;
-                    });
-                    onAdded?.call();
-                  }
+                if (val.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text("Please enter Color Name."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
                 }
-                Navigator.pop(ctx);
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                try {
+                  final ok = await vm.createMasterColor(name: val);
+                  if (!mounted) return;
+                  if (ok) {
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    final exists = _exteriorColors.any((c) =>
+                        (c["name"] as String).toLowerCase() ==
+                        val.toLowerCase());
+                    if (!exists) {
+                      setState(() {
+                        _exteriorColors.insert(0, {
+                          "name": val,
+                          "color": const Color(0xFF94A3B8),
+                          "border": false,
+                        });
+                        _selectedExteriorColor = val;
+                      });
+                    }
+                    await _loadMasterColors();
+                    onAdded?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text("Color '$val' added successfully!"),
+                        backgroundColor: const Color(0xFF059669),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to add color."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e.toString().replaceFirst('Exception: ', ''),
+                      ),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF059669),

@@ -336,19 +336,59 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
     );
   }
 
-  void _saveNewFeature() {
+  Future<void> _saveNewFeature() async {
     final val = _newFeatureNameCtrl.text.trim();
-    if (val.isNotEmpty) {
-      setState(() {
-        if (!_featuresList.contains(val)) {
-          _featuresList.insert(0, val);
-        }
-        if (!_selectedFeatures.contains(val)) {
-          _selectedFeatures.add(val);
-        }
-        _isAddingFeature = false;
-        _newFeatureNameCtrl.clear();
-      });
+    if (val.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please enter Feature Name."),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final vm = context.read<InventoryViewModel>();
+    try {
+      final ok = await vm.createMasterFeature(name: val);
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          if (!_featuresList.contains(val)) {
+            _featuresList.insert(0, val);
+          }
+          if (!_selectedFeatures.contains(val)) {
+            _selectedFeatures.add(val);
+          }
+          _isAddingFeature = false;
+          _newFeatureNameCtrl.clear();
+        });
+        await _loadMasterFeatures();
+        if (!mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text("Feature '$val' added successfully!"),
+            backgroundColor: const Color(0xFF059669),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text("Failed to add feature."),
+            backgroundColor: Color(0xFFDC2626),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
     }
   }
 
@@ -712,14 +752,58 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _featuresList.remove(feature);
-                  _selectedFeatures.remove(feature);
-                  _hiddenFeatures.remove(feature);
-                });
-                onDeleted?.call();
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                final id = _featureIdsByName[feature.toLowerCase()] ?? '';
+                if (id.isEmpty) {
+                  Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text("Feature ID not found."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(ctx);
+                try {
+                  final ok = await vm.deleteMasterFeature(id);
+                  if (!mounted) return;
+                  if (ok) {
+                    setState(() {
+                      _featuresList.remove(feature);
+                      _selectedFeatures.remove(feature);
+                      _hiddenFeatures.remove(feature);
+                    });
+                    await _loadMasterFeatures();
+                    onDeleted?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content:
+                            Text("Feature '$feature' deleted successfully!"),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to delete feature."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e.toString().replaceFirst('Exception: ', ''),
+                      ),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
@@ -1115,17 +1199,60 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 final name = newCtrl.text.trim();
-                if (name.isNotEmpty && !_featuresList.contains(name)) {
-                  setState(() {
-                    _featuresList.insert(0, name);
-                  });
-                  setModalState(() {
-                    tempSelected.add(name);
-                  });
+                if (name.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text("Please enter Feature Name."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
                 }
-                Navigator.pop(dialogCtx);
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                try {
+                  final ok = await vm.createMasterFeature(name: name);
+                  if (!mounted) return;
+                  if (ok) {
+                    if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                    if (!_featuresList.contains(name)) {
+                      setState(() {
+                        _featuresList.insert(0, name);
+                      });
+                    }
+                    setModalState(() {
+                      if (!tempSelected.contains(name)) {
+                        tempSelected.add(name);
+                      }
+                    });
+                    await _loadMasterFeatures();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text("Feature '$name' added successfully!"),
+                        backgroundColor: const Color(0xFF059669),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to add feature."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e.toString().replaceFirst('Exception: ', ''),
+                      ),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF003366),

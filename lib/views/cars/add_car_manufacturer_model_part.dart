@@ -220,14 +220,17 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
 
                     // Dashed border container for image
                     _buildDashedBorderContainer(
-                      onTap: () {
-                        setState(() {
-                          if (_newManufacturerImageMock == null) {
-                            _newManufacturerImageMock = "logo.png";
-                          } else {
-                            _newManufacturerImageMock = null;
-                          }
-                        });
+                      onTap: () async {
+                        if (_newManufacturerImageMock != null) {
+                          setState(() => _newManufacturerImageMock = null);
+                          return;
+                        }
+                        final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                        );
+                        if (picked != null && mounted) {
+                          setState(() => _newManufacturerImageMock = picked.path);
+                        }
                       },
                       child: _newManufacturerImageMock == null
                           ? const Icon(
@@ -238,12 +241,21 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: Color(0xFF14B8A6),
-                                  size: 20,
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.file(
+                                    File(_newManufacturerImageMock!),
+                                    width: 38,
+                                    height: 38,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const Icon(
+                                      Icons.check_circle_rounded,
+                                      color: Color(0xFF14B8A6),
+                                      size: 20,
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 10),
                                 Text(
                                   "Image selected",
                                   style: GoogleFonts.poppins(
@@ -528,102 +540,16 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
     );
   }
 
-  Widget _buildCircleRing() {
-    return Container(
-      width: 8,
-      height: 8,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFF475569), width: 1.1),
+  Widget _buildBrandLogoWidget(String mfg) {
+    final logoUrl = _brandImagesByName[mfg.toLowerCase()] ?? '';
+    final fallback = Text(
+      mfg.isNotEmpty ? mfg.substring(0, 1).toUpperCase() : "M",
+      style: GoogleFonts.poppins(
+        fontSize: 11,
+        fontWeight: FontWeight.bold,
+        color: const Color(0xFF003366),
       ),
     );
-  }
-
-  Widget _buildBrandLogoWidget(String mfg) {
-    Widget inner;
-    final upper = mfg.toUpperCase();
-
-    if (upper.contains("AUDI")) {
-      inner = SizedBox(
-        width: 24,
-        height: 10,
-        child: Stack(
-          alignment: Alignment.centerLeft,
-          children: [
-            Positioned(left: 0, child: _buildCircleRing()),
-            Positioned(left: 5, child: _buildCircleRing()),
-            Positioned(left: 10, child: _buildCircleRing()),
-            Positioned(left: 15, child: _buildCircleRing()),
-          ],
-        ),
-      );
-    } else if (upper.contains("BMW INDIA")) {
-      inner = const Icon(
-        Icons.directions_car_rounded,
-        size: 16,
-        color: Color(0xFF0F172A),
-      );
-    } else if (upper.contains("BMW")) {
-      inner = Container(
-        width: 14,
-        height: 14,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF0F172A), width: 1.2),
-          color: const Color(0xFF0284C7),
-        ),
-        child: Center(
-          child: Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      );
-    } else if (upper.contains("CITROEN")) {
-      inner = const Icon(
-        Icons.keyboard_double_arrow_up_rounded,
-        size: 16,
-        color: Color(0xFFE11D48),
-      );
-    } else if (upper.contains("FORCE")) {
-      inner = Container(
-        width: 14,
-        height: 14,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF2563EB), width: 1.2),
-        ),
-        child: const Center(
-          child: Text(
-            "F",
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF2563EB),
-            ),
-          ),
-        ),
-      );
-    } else if (upper.contains("MERCEDES")) {
-      inner = const Icon(
-        Icons.change_history_rounded,
-        size: 15,
-        color: Color(0xFF334155),
-      );
-    } else {
-      inner = Text(
-        mfg.isNotEmpty ? mfg.substring(0, 1).toUpperCase() : "M",
-        style: GoogleFonts.poppins(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          color: const Color(0xFF003366),
-        ),
-      );
-    }
 
     return Container(
       width: 38,
@@ -633,213 +559,71 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: Center(child: inner),
-    );
-  }
-
-  Widget _buildCircleRingDetailed({double size = 28, double stroke = 2.2}) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFF475569), width: stroke),
+      clipBehavior: Clip.antiAlias,
+      child: Center(
+        child: logoUrl.isNotEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(2),
+                child: Image.network(
+                  logoUrl,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => fallback,
+                ),
+              )
+            : fallback,
       ),
     );
   }
 
   Widget _buildBrandLogoDetailed(String mfg) {
-    final upper = mfg.toUpperCase();
-    if (upper.contains("AUDI")) {
+    final logoUrl = _brandImagesByName[mfg.toLowerCase()] ?? '';
+    final fallback = Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0xFFEFF6FF),
+            border: Border.all(color: const Color(0xFF3B82F6), width: 1.5),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            mfg.isNotEmpty ? mfg.substring(0, 1).toUpperCase() : "M",
+            style: GoogleFonts.poppins(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF1D4ED8),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          mfg,
+          style: GoogleFonts.poppins(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF0F172A),
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+
+    if (logoUrl.isNotEmpty) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           SizedBox(
-            width: 84,
-            height: 28,
-            child: Stack(
-              children: [
-                Positioned(
-                    left: 0,
-                    child: _buildCircleRingDetailed(size: 28, stroke: 2.2)),
-                Positioned(
-                    left: 18,
-                    child: _buildCircleRingDetailed(size: 28, stroke: 2.2)),
-                Positioned(
-                    left: 36,
-                    child: _buildCircleRingDetailed(size: 28, stroke: 2.2)),
-                Positioned(
-                    left: 54,
-                    child: _buildCircleRingDetailed(size: 28, stroke: 2.2)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            "Audi",
-            style: GoogleFonts.poppins(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFFE50914),
-              letterSpacing: 0.5,
-            ),
-          ),
-        ],
-      );
-    } else if (upper.contains("BMW INDIA")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.directions_car_rounded,
-            size: 30,
-            color: Color(0xFF0F172A),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "BMW INDIA",
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
-        ],
-      );
-    } else if (upper.contains("BMW")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF0F172A), width: 2),
-              color: const Color(0xFF0284C7),
-            ),
-            child: Center(
-              child: Container(
-                width: 14,
-                height: 14,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "BMW",
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
-        ],
-      );
-    } else if (upper.contains("CITROEN")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.keyboard_double_arrow_up_rounded,
-            size: 28,
-            color: Color(0xFFE11D48),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "CITROÃ‹N",
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFFE11D48),
-            ),
-          ),
-        ],
-      );
-    } else if (upper.contains("FORCE")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF2563EB), width: 2),
-            ),
-            child: const Center(
-              child: Text(
-                "F",
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF2563EB),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "FORCE",
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF2563EB),
-            ),
-          ),
-        ],
-      );
-    } else if (upper.contains("MERCEDES")) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.change_history_rounded,
-            size: 28,
-            color: Color(0xFF334155),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "Mercedes-Benz",
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF334155),
-            ),
-          ),
-        ],
-      );
-    } else {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFFEFF6FF),
-              border: Border.all(color: const Color(0xFF3B82F6), width: 1.5),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              mfg.isNotEmpty ? mfg.substring(0, 1).toUpperCase() : "M",
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF1D4ED8),
-              ),
+            height: 44,
+            child: Image.network(
+              logoUrl,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => fallback,
             ),
           ),
           const SizedBox(height: 4),
@@ -856,6 +640,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
         ],
       );
     }
+    return fallback;
   }
 
   void _editManufacturerDialog(String mfg, {VoidCallback? onUpdated}) {
@@ -1189,26 +974,62 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
     );
   }
 
-  void _saveNewManufacturer() {
+  Future<void> _saveNewManufacturer() async {
     final name = _newManufacturerNameCtrl.text.trim();
-    if (name.isNotEmpty) {
-      setState(() {
-        if (!_manufacturers.contains(name)) {
-          _manufacturers.insert(0, name);
-        }
-        _selectedManufacturer = name;
-        if (_selectedModel == "Select manufacturer first") {
-          _selectedModel = "Select model";
-        }
-        _isAddingManufacturer = false;
-        _newManufacturerNameCtrl.clear();
-        _newManufacturerImageMock = null;
-      });
+    if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please enter Manufacturer Name."),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final vm = context.read<InventoryViewModel>();
+    try {
+      final ok = await vm.createMasterBrand(
+        name: name,
+        imagePath: _newManufacturerImageMock,
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          if (!_manufacturers.contains(name)) {
+            _manufacturers.insert(0, name);
+          }
+          _selectedManufacturer = name;
+          if (_selectedModel == "Select manufacturer first") {
+            _selectedModel = "Select model";
+          }
+          _isAddingManufacturer = false;
+          _newManufacturerNameCtrl.clear();
+          _newManufacturerImageMock = null;
+        });
+        await _loadMasterBrands();
+        if (!mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text("Manufacturer '$name' added successfully!"),
+            backgroundColor: const Color(0xFF059669),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text("Failed to add manufacturer."),
+            backgroundColor: Color(0xFFDC2626),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
         SnackBar(
-          content: Text("Manufacturer '$name' added successfully!"),
-          backgroundColor: const Color(0xFF059669),
-          behavior: SnackBarBehavior.floating,
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
     }
@@ -1257,14 +1078,17 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     ),
                     const SizedBox(height: 10),
                     _buildDashedBorderContainer(
-                      onTap: () {
-                        setDState(() {
-                          if (mockImg == null) {
-                            mockImg = "logo.png";
-                          } else {
-                            mockImg = null;
-                          }
-                        });
+                      onTap: () async {
+                        if (mockImg != null) {
+                          setDState(() => mockImg = null);
+                          return;
+                        }
+                        final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                        );
+                        if (picked != null) {
+                          setDState(() => mockImg = picked.path);
+                        }
                       },
                       child: mockImg == null
                           ? const Icon(
@@ -1275,12 +1099,21 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: Color(0xFF14B8A6),
-                                  size: 20,
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.file(
+                                    File(mockImg!),
+                                    width: 38,
+                                    height: 38,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const Icon(
+                                      Icons.check_circle_rounded,
+                                      color: Color(0xFF14B8A6),
+                                      size: 20,
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 10),
                                 Text(
                                   "Image selected",
                                   style: GoogleFonts.poppins(
@@ -1362,21 +1195,68 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final val = addCtrl.text.trim();
-                            if (val.isNotEmpty &&
-                                !_manufacturers.contains(val)) {
-                              setState(() {
-                                _manufacturers.insert(0, val);
-                                _selectedManufacturer = val;
-                                if (_selectedModel ==
-                                    "Select manufacturer first") {
-                                  _selectedModel = "Select model";
-                                }
-                              });
-                              onAdded?.call();
+                            if (val.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content:
+                                      Text("Please enter Manufacturer Name."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
                             }
-                            Navigator.pop(ctx);
+                            final messenger = ScaffoldMessenger.of(context);
+                            final vm = context.read<InventoryViewModel>();
+                            try {
+                              final ok = await vm.createMasterBrand(
+                                name: val,
+                                imagePath: mockImg,
+                              );
+                              if (!mounted) return;
+                              if (ok) {
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                setState(() {
+                                  if (!_manufacturers.contains(val)) {
+                                    _manufacturers.insert(0, val);
+                                  }
+                                  _selectedManufacturer = val;
+                                  if (_selectedModel ==
+                                      "Select manufacturer first") {
+                                    _selectedModel = "Select model";
+                                  }
+                                });
+                                await _loadMasterBrands();
+                                onAdded?.call();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      "Manufacturer '$val' added successfully!",
+                                    ),
+                                    backgroundColor: const Color(0xFF059669),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content:
+                                        Text("Failed to add manufacturer."),
+                                    backgroundColor: Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    e.toString().replaceFirst('Exception: ', ''),
+                                  ),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF14B8A6),

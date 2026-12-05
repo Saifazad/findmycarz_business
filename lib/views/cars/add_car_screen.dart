@@ -190,6 +190,10 @@ class _AddCarScreenState extends State<AddCarScreen> {
   String _selectedManufacturer = "Select";
   String _selectedModel = "Select manufacturer first";
   final Map<String, String> _brandIdsByName = {};
+  final Map<String, String> _brandImagesByName = {};
+  final Map<String, String> _bodyTypeIdsByName = {};
+  final Map<String, String> _bodyTypeImagesByName = {};
+  final Map<String, String> _featureIdsByName = {};
   final Set<String> _loadedModelBrands = {};
   String _selectedBodyType = "Select";
   String _selectedExteriorColor = "Select";
@@ -477,10 +481,14 @@ class _AddCarScreenState extends State<AddCarScreen> {
         for (final item in brandItems) {
           final name = item['name'] ?? '';
           final id = item['id'] ?? '';
+          final image = item['image'] ?? '';
           if (name.isNotEmpty) {
             brands.add(name);
             if (id.isNotEmpty) {
               _brandIdsByName[name.toLowerCase()] = id;
+            }
+            if (image.isNotEmpty) {
+              _brandImagesByName[name.toLowerCase()] = image;
             }
           }
         }
@@ -600,13 +608,27 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
   Future<void> _loadMasterFeatures() async {
     try {
-      final features =
-          await context.read<InventoryViewModel>().fetchMasterFeatures();
-      if (!mounted || features.isEmpty) return;
+      final featureItems = await context
+          .read<InventoryViewModel>()
+          .fetchMasterFeaturesWithIds();
+      if (!mounted || featureItems.isEmpty) return;
+      final features = <String>[];
       setState(() {
-        _featuresList
-          ..clear()
-          ..addAll(features);
+        for (final item in featureItems) {
+          final name = item['name'] ?? '';
+          final id = item['id'] ?? '';
+          if (name.isNotEmpty) {
+            features.add(name);
+            if (id.isNotEmpty) {
+              _featureIdsByName[name.toLowerCase()] = id;
+            }
+          }
+        }
+        if (features.isNotEmpty) {
+          _featuresList
+            ..clear()
+            ..addAll(features);
+        }
         for (final sel in _selectedFeatures) {
           if (sel.isNotEmpty && !_featuresList.contains(sel)) {
             _featuresList.insert(0, sel);
@@ -620,13 +642,31 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
   Future<void> _loadMasterBodyTypes() async {
     try {
-      final bodyTypes =
-          await context.read<InventoryViewModel>().fetchMasterBodyTypes();
-      if (!mounted || bodyTypes.isEmpty) return;
+      final bodyTypeItems = await context
+          .read<InventoryViewModel>()
+          .fetchMasterBodyTypesWithImages();
+      if (!mounted || bodyTypeItems.isEmpty) return;
+      final bodyTypes = <String>[];
       setState(() {
-        _bodyTypes
-          ..clear()
-          ..addAll(bodyTypes);
+        for (final item in bodyTypeItems) {
+          final name = item['name'] ?? '';
+          final id = item['id'] ?? '';
+          final image = item['image'] ?? '';
+          if (name.isNotEmpty) {
+            bodyTypes.add(name);
+            if (id.isNotEmpty) {
+              _bodyTypeIdsByName[name.toLowerCase()] = id;
+            }
+            if (image.isNotEmpty) {
+              _bodyTypeImagesByName[name.toLowerCase()] = image;
+            }
+          }
+        }
+        if (bodyTypes.isNotEmpty) {
+          _bodyTypes
+            ..clear()
+            ..addAll(bodyTypes);
+        }
         if (_selectedBodyType != "Select" &&
             _selectedBodyType.isNotEmpty &&
             !_bodyTypes.contains(_selectedBodyType)) {
