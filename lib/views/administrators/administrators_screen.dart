@@ -1086,6 +1086,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
 
   Future<void> _showAutoLoginConfirmation(
       BuildContext context, AdministratorItem admin) async {
+    final messenger = ScaffoldMessenger.of(context);
     final vm = context.read<AdministratorsViewModel>();
 
     showDialog(
