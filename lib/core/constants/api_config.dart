@@ -22,6 +22,7 @@ class ApiConfig {
 
   // Legacy / Master Fallbacks
   static const String cars = "/cars";
+  static const String blogs = "/blogs";
   static const String outwardPayouts = "/payout/outward-list";
   static const String masterBrands = "/master/brands";
   static const String masterModels = "/master/models";

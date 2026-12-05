@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../core/constants/api_config.dart';
@@ -30,6 +32,8 @@ class AdministratorsViewModel extends ChangeNotifier {
   String _statusFilter = "All"; // "All", "Active", "Inactive"
   int _currentPage = 1;
   AdministratorItem? _impersonatedAdmin;
+  dynamic _impersonatedAdminModularAccess;
+  bool _isImpersonatingLoading = false;
 
   // Getters
   List<AdministratorItem> get administrators => _administrators;
@@ -45,6 +49,7 @@ class AdministratorsViewModel extends ChangeNotifier {
   bool get isLoadingMeta => _isLoadingMeta;
   bool get isLoadingRoles => _isLoadingRoles;
   bool get isCreating => _isCreating;
+  bool get isImpersonatingLoading => _isImpersonatingLoading;
   String? get errorMessage => _errorMessage;
 
   String get searchQuery => _searchQuery;
@@ -52,6 +57,8 @@ class AdministratorsViewModel extends ChangeNotifier {
   String get statusFilter => _statusFilter;
   int get currentPage => _currentPage;
   AdministratorItem? get impersonatedAdmin => _impersonatedAdmin;
+  dynamic get impersonatedAdminModularAccess => _impersonatedAdminModularAccess;
+  bool get isImpersonating => _impersonatedAdmin != null;
 
   int get approvedCount {
     if (_counts.total > 0) {
@@ -273,14 +280,18 @@ class AdministratorsViewModel extends ChangeNotifier {
               result = Map<String, dynamic>.from(map['admin'] as Map);
             } else if (map['data'] is Map) {
               result = Map<String, dynamic>.from(map['data'] as Map);
-            } else if (map['data'] is List && (map['data'] as List).isNotEmpty) {
+            } else if (map['data'] is List &&
+                (map['data'] as List).isNotEmpty) {
               final first = (map['data'] as List).first;
               if (first is Map) result = Map<String, dynamic>.from(first);
             }
 
             // Keep top-level keys (e.g. modular_access, permissions) if they exist at root
             map.forEach((k, v) {
-              if (k != 'administrator' && k != 'admin' && k != 'data' && k != 'status') {
+              if (k != 'administrator' &&
+                  k != 'admin' &&
+                  k != 'data' &&
+                  k != 'status') {
                 result.putIfAbsent(k, () => v);
               }
             });
@@ -615,7 +626,8 @@ class AdministratorsViewModel extends ChangeNotifier {
 
         if (response.statusCode == 200 || response.statusCode == 201) {
           if (response.data is Map &&
-              (response.data['status'] == false || response.data['success'] == false)) {
+              (response.data['status'] == false ||
+                  response.data['success'] == false)) {
             _errorMessage =
                 response.data['message'] ?? "Failed to update administrator";
             _isCreating = false;
@@ -654,19 +666,256 @@ class AdministratorsViewModel extends ChangeNotifier {
     return false;
   }
 
+  /// Normalizes permissions into both numeric IDs and slug string keys
+  Map<String, dynamic> _normalizeModularAccess(dynamic rawAccess) {
+    final Map<String, dynamic> normalized = {};
+    if (rawAccess == null) return normalized;
+
+    dynamic data = rawAccess;
+    if (data is String) {
+      final trimmed = data.trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          data = jsonDecode(trimmed);
+        } catch (_) {}
+      }
+    }
+
+    // Dynamic map of module ID -> module name
+    final Map<int, String> moduleLookup = {};
+    if (_metaOptions != null && _metaOptions!.modules.isNotEmpty) {
+      for (final m in _metaOptions!.modules) {
+        moduleLookup[m.id] = m.name.toLowerCase().replaceAll(' ', '_');
+      }
+    }
+    // Standard defaults fallback if meta was missing or incomplete
+    final Map<int, String> defaultModuleMap = {
+      1: 'administrator',
+      2: 'blogs',
+      3: 'car_loans',
+      4: 'cars',
+      5: 'contact',
+      6: 'insurance',
+      7: 'loan_against_property',
+      8: 'owner_listed_cars',
+      9: 'testimonials',
+      10: 'car_loans',
+      11: 'loan_against_property',
+      12: 'users',
+    };
+    defaultModuleMap.forEach((id, name) {
+      moduleLookup.putIfAbsent(id, () => name);
+    });
+
+    if (data is Map) {
+      data.forEach((k, v) {
+        final keyStr = k.toString();
+        normalized[keyStr] = v;
+        final id = int.tryParse(keyStr);
+        if (id != null && moduleLookup.containsKey(id)) {
+          final modName = moduleLookup[id]!;
+          normalized[modName] = v;
+          normalized[modName.replaceAll('_', ' ')] = v;
+        }
+      });
+    } else if (data is List) {
+      for (var item in data) {
+        if (item is Map) {
+          final id = int.tryParse(
+              item['module_id']?.toString() ?? item['id']?.toString() ?? '');
+          final rawName = item['name'] ?? item['module_name'] ?? item['slug'];
+          String? name = rawName?.toString().toLowerCase().replaceAll(' ', '_');
+
+          if (name == null && id != null && moduleLookup.containsKey(id)) {
+            name = moduleLookup[id]!;
+          }
+
+          if (id != null) {
+            normalized[id.toString()] = item;
+          }
+          if (name != null) {
+            normalized[name] = item;
+            normalized[name.replaceAll('_', ' ')] = item;
+          }
+        } else if (item != null) {
+          final str = item.toString().toLowerCase().replaceAll(' ', '_');
+          normalized[str] = true;
+          normalized[str.replaceAll('_', ' ')] = true;
+          final id = int.tryParse(str);
+          if (id != null) {
+            normalized[id.toString()] = true;
+            if (moduleLookup.containsKey(id)) {
+              normalized[moduleLookup[id]!] = true;
+              normalized[moduleLookup[id]!.replaceAll('_', ' ')] = true;
+            }
+          }
+        }
+      }
+    }
+
+    return normalized;
+  }
+
   /// 11. Auto Login / Impersonate Staff Member
   Future<bool> autoLogin(AdministratorItem admin) async {
-    try {
-      await _dioClient
-          .post("${ApiConfig.administrators}/${admin.id}/auto-login");
-    } catch (_) {}
     _impersonatedAdmin = admin;
+    _isImpersonatingLoading = true;
+    notifyListeners();
+
+    debugPrint(
+        "[AUTO_LOGIN] Initiating Auto Login for #${admin.id} (${admin.fullName})");
+
+    // 1. Ensure meta options and roles are loaded so permissions can be resolved
+    if (_metaOptions == null) {
+      await fetchMetaOptions();
+    }
+    if (_roles.isEmpty) {
+      await fetchRoles();
+    }
+
+    dynamic rawAccess;
+
+    // 2. Candidate auto-login endpoints (some backends return token or administrator payload)
+    final autoLoginEndpoints = [
+      "${ApiConfig.administrators}/${admin.id}/auto-login",
+      "${ApiConfig.administrators}/auto-login/${admin.id}",
+      "${ApiConfig.administrators}/${admin.id}/login",
+      "${ApiConfig.administrators}/login-as/${admin.id}",
+      "/auth/impersonate/${admin.id}",
+      "/auth/auto-login/${admin.id}",
+    ];
+
+    for (final endpoint in autoLoginEndpoints) {
+      try {
+        final res = await _dioClient.post(endpoint);
+        if (res.statusCode == 200 && res.data != null) {
+          final d =
+              res.data is Map ? Map<String, dynamic>.from(res.data) : null;
+          if (d != null) {
+            rawAccess = d['modules_access'] ??
+                d['modular_access'] ??
+                d['permissions'] ??
+                d['access'] ??
+                d['administrator']?['modules_access'] ??
+                d['administrator']?['modular_access'] ??
+                d['administrator']?['permissions'] ??
+                d['user']?['modules_access'] ??
+                d['user']?['modular_access'] ??
+                d['profile']?['modules_access'] ??
+                d['profile']?['modular_access'] ??
+                d['data']?['modules_access'] ??
+                d['data']?['modular_access'];
+            if (rawAccess != null) {
+              debugPrint(
+                  "[AUTO_LOGIN] Permissions retrieved from $endpoint: $rawAccess");
+              break;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 3. If rawAccess is still null, fetch full administrator details
+    if (rawAccess == null) {
+      final details = await fetchAdministratorDetails(admin.id);
+      if (details != null) {
+        final adminObj = (details['administrator'] is Map)
+            ? Map<String, dynamic>.from(details['administrator'] as Map)
+            : (details['admin'] is Map)
+                ? Map<String, dynamic>.from(details['admin'] as Map)
+                : (details['data'] is Map)
+                    ? Map<String, dynamic>.from(details['data'] as Map)
+                    : Map<String, dynamic>.from(details);
+
+        rawAccess = adminObj['modules_access'] ??
+            adminObj['modular_access'] ??
+            adminObj['modules'] ??
+            adminObj['permissions'] ??
+            adminObj['access'] ??
+            adminObj['capabilities'] ??
+            adminObj['role_modular_access'] ??
+            adminObj['role']?['modular_access'] ??
+            adminObj['role']?['modules_access'] ??
+            adminObj['role']?['permissions'] ??
+            details['modular_access'] ??
+            details['modules_access'] ??
+            details['permissions'] ??
+            details['role_modular_access'];
+
+        // Fallback to role_id in details if direct modular_access is null
+        if (rawAccess == null) {
+          final roleObj = adminObj['role'];
+          int? roleId = (roleObj is Map)
+              ? int.tryParse(roleObj['id']?.toString() ?? '')
+              : int.tryParse(adminObj['role_id']?.toString() ?? '');
+          if (roleId != null && _roles.isNotEmpty) {
+            try {
+              final matchedRole = _roles.firstWhere((r) => r.id == roleId);
+              rawAccess = matchedRole.rawModularAccess;
+              debugPrint(
+                  "[AUTO_LOGIN] Role fallback from details role #$roleId: $rawAccess");
+            } catch (_) {}
+          }
+        }
+      }
+    }
+
+    // 4. Fallback to admin.rawModularAccess if available
+    if (rawAccess == null && admin.rawModularAccess != null) {
+      rawAccess = admin.rawModularAccess;
+      debugPrint("[AUTO_LOGIN] Fallback to admin.rawModularAccess: $rawAccess");
+    }
+
+    // 5. Fallback to admin.role from list item
+    if (rawAccess == null && admin.role != null) {
+      try {
+        final matchedRole = _roles.firstWhere(
+          (r) =>
+              r.id == admin.role!.id ||
+              r.name.toLowerCase().trim() ==
+                  admin.role!.name.toLowerCase().trim(),
+        );
+        rawAccess = matchedRole.rawModularAccess;
+        debugPrint(
+            "[AUTO_LOGIN] Fallback to admin.role (${matchedRole.name}): $rawAccess");
+      } catch (_) {}
+    }
+
+    // 6. Default fallback for standard CRM roles if still null
+    if (rawAccess == null && admin.role != null) {
+      final roleLower = admin.role!.name.toLowerCase();
+      if (roleLower.contains("tele") ||
+          roleLower.contains("caller") ||
+          roleLower.contains("finance")) {
+        rawAccess = {
+          "cars": {"view": 1},
+          "car_loans": {"view": 1},
+          "contact": {"view": 1},
+          "blogs": {"view": 1},
+        };
+      } else if (roleLower.contains("dealer")) {
+        rawAccess = {
+          "cars": {"view": 1},
+          "owner_listed_cars": {"view": 1},
+          "contact": {"view": 1},
+        };
+      }
+    }
+
+    // 7. Normalize and set
+    _impersonatedAdminModularAccess = _normalizeModularAccess(rawAccess);
+    debugPrint(
+        "[AUTO_LOGIN] Final normalized access keys: ${_impersonatedAdminModularAccess is Map ? (_impersonatedAdminModularAccess as Map).keys.toList() : _impersonatedAdminModularAccess}");
+
+    _isImpersonatingLoading = false;
     notifyListeners();
     return true;
   }
 
   void exitAutoLogin() {
     _impersonatedAdmin = null;
+    _impersonatedAdminModularAccess = null;
+    _isImpersonatingLoading = false;
     notifyListeners();
   }
 }

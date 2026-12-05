@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../dashboard/admin_dashboard_screen.dart';
-import '../dashboard/partner_dashboard_screen.dart';
+import '../dashboard/administrator_dashboard_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,7 +17,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _loginController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _obscurePassword = true;
-  String _selectedRole = 'super_admin'; // 'super_admin' or 'partner'
 
   @override
   void dispose() {
@@ -33,7 +32,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final success = await authVM.login(
       emailOrPhone: _loginController.text.trim(),
       password: _passwordController.text.trim(),
-      selectedRole: _selectedRole,
     );
 
     if (!mounted) return;
@@ -47,7 +45,8 @@ class _LoginScreenState extends State<LoginScreen> {
       } else {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const PartnerDashboardScreen()),
+          MaterialPageRoute(
+              builder: (_) => const AdministratorDashboardScreen()),
         );
       }
     } else {
@@ -118,80 +117,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 30),
-
-                  // Role Switcher Tabs (Super Admin vs Partner)
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                _selectedRole = 'super_admin';
-                                _loginController.text = 'admin@findmycarz.com';
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: _selectedRole == 'super_admin' ? Colors.white : Colors.transparent,
-                                borderRadius: BorderRadius.circular(10),
-                                boxShadow: _selectedRole == 'super_admin'
-                                    ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4)]
-                                    : null,
-                              ),
-                              child: Text(
-                                "Super Admin",
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  fontWeight: _selectedRole == 'super_admin' ? FontWeight.bold : FontWeight.w500,
-                                  color: _selectedRole == 'super_admin' ? const Color(0xFF003366) : Colors.grey.shade700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                _selectedRole = 'partner';
-                                _loginController.text = 'partner@findmycarz.com';
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: _selectedRole == 'partner' ? Colors.white : Colors.transparent,
-                                borderRadius: BorderRadius.circular(10),
-                                boxShadow: _selectedRole == 'partner'
-                                    ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4)]
-                                    : null,
-                              ),
-                              child: Text(
-                                "Administrator",
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  fontWeight: _selectedRole == 'partner' ? FontWeight.bold : FontWeight.w500,
-                                  color: _selectedRole == 'partner' ? const Color(0xFF003366) : Colors.grey.shade700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
 
                   // Email or Mobile
                   TextFormField(

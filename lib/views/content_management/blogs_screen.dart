@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
+import 'package:intl/intl.dart';
+import '../../core/constants/api_config.dart';
+import '../../core/network/dio_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/custom_back_button.dart';
@@ -41,6 +44,28 @@ class _BlogsScreenState extends State<BlogsScreen> {
 
   final TextEditingController _searchController = TextEditingController();
 
+  String _formatBlogDate(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return "Recent";
+    try {
+      final dt = DateTime.parse(raw.trim());
+      return DateFormat("dd MMM, yyyy").format(dt);
+    } catch (_) {
+      return raw.trim();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() {
+      final text = _searchController.text.trim();
+      if (_searchQuery != text) {
+        _searchQuery = text;
+        _pagingController.refresh();
+      }
+    });
+  }
+
   late final PagingController<int, BlogItem> _pagingController =
       PagingController(
     getNextPageKey: (state) {
@@ -50,6 +75,76 @@ class _BlogsScreenState extends State<BlogsScreen> {
       return (state.keys!.last) + 1;
     },
     fetchPage: (pageKey) async {
+      try {
+        final dio = DioClient();
+        final candidateEndpoints = [
+          ApiConfig.blogs,
+          "/blogs",
+          "/blog",
+          "/content/blogs",
+        ];
+
+        for (final endpoint in candidateEndpoints) {
+          try {
+            final response = await dio.get(
+              endpoint,
+              queryParameters: {
+                'page': pageKey,
+                if (_searchQuery.trim().isNotEmpty) 'search': _searchQuery.trim(),
+              },
+            );
+
+            if (response.statusCode == 200 && response.data != null) {
+              final data = response.data['data'] ?? response.data;
+              final list = data['blogs'] ??
+                  data['data'] ??
+                  data['list'] ??
+                  (data is List ? data : null);
+
+              if (list is List) {
+                final List<BlogItem> loaded = [];
+                for (var b in list) {
+                  if (b is Map) {
+                    final id = b['id']?.toString() ?? "BLOG-${loaded.length + 1}";
+                    final title = b['title']?.toString() ?? b['name']?.toString() ?? "Untitled";
+                    final author = b['author']?.toString() ??
+                        b['author_name']?.toString() ??
+                        b['created_by_name']?.toString() ??
+                        (b['user'] is Map ? b['user']['name']?.toString() : null) ??
+                        "Admin";
+                    final rawDate = b['created_at']?.toString() ??
+                        b['published_at']?.toString() ??
+                        b['date']?.toString();
+                    final date = _formatBlogDate(rawDate);
+                    final statusVal = b['status'] ?? b['is_active'];
+                    final isActive = statusVal == 1 || statusVal == '1' || statusVal == true;
+                    final image = b['image_url']?.toString() ??
+                        b['image']?.toString() ??
+                        b['feature_image']?.toString() ??
+                        b['thumbnail']?.toString();
+                    final desc = b['description']?.toString() ??
+                        b['content']?.toString() ??
+                        b['short_description']?.toString();
+
+                    loaded.add(BlogItem(
+                      id: id,
+                      title: title,
+                      author: author,
+                      date: date,
+                      isActive: isActive,
+                      imagePath: image,
+                      description: desc,
+                    ));
+                  }
+                }
+                return loaded;
+              }
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+
+      // Fallback to local memory cache if offline or initial load
       final allFiltered = _filteredBlogs;
       final startIndex = (pageKey - 1) * _entriesPerPage;
       if (startIndex >= allFiltered.length) return [];
@@ -252,7 +347,10 @@ class _BlogsScreenState extends State<BlogsScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    onPressed: () {
+                    onPressed: () async {
+                      try {
+                        await DioClient().delete("${ApiConfig.blogs}/${blog.id}");
+                      } catch (_) {}
                       setState(() {
                         _blogs.removeWhere((b) => b.id == blog.id);
                       });
@@ -584,19 +682,33 @@ class _BlogsScreenState extends State<BlogsScreen> {
                       : const Color(0xFFE2E8F0),
                   alignment: Alignment.center,
                   child: blog.imagePath != null
-                      ? Image.asset(
-                          blog.imagePath!,
-                          width: 80,
-                          height: 56,
-                          fit: BoxFit.cover,
-                          errorBuilder: (c, o, s) => Icon(
-                            Icons.image_outlined,
-                            size: 24,
-                            color: _isDarkMode
-                                ? Colors.grey.shade500
-                                : Colors.grey.shade400,
-                          ),
-                        )
+                      ? (blog.imagePath!.startsWith("http")
+                          ? Image.network(
+                              blog.imagePath!,
+                              width: 80,
+                              height: 56,
+                              fit: BoxFit.cover,
+                              errorBuilder: (c, o, s) => Icon(
+                                Icons.image_outlined,
+                                size: 24,
+                                color: _isDarkMode
+                                    ? Colors.grey.shade500
+                                    : Colors.grey.shade400,
+                              ),
+                            )
+                          : Image.asset(
+                              blog.imagePath!,
+                              width: 80,
+                              height: 56,
+                              fit: BoxFit.cover,
+                              errorBuilder: (c, o, s) => Icon(
+                                Icons.image_outlined,
+                                size: 24,
+                                color: _isDarkMode
+                                    ? Colors.grey.shade500
+                                    : Colors.grey.shade400,
+                              ),
+                            ))
                       : Icon(
                           Icons.image_outlined,
                           size: 24,

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../viewmodels/auth_viewmodel.dart';
+import '../../viewmodels/administrators_viewmodel.dart';
 import '../dashboard/admin_dashboard_screen.dart';
-import '../dashboard/partner_dashboard_screen.dart';
+import '../dashboard/administrator_dashboard_screen.dart';
 import '../administrators/administrators_screen.dart';
 import '../cars/cars_screen.dart';
 import '../cars/my_inventory_screen.dart';
@@ -26,6 +27,29 @@ class CrmDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authVM = context.watch<AuthViewModel>();
+    final adminVM = context.watch<AdministratorsViewModel>();
+
+    final isImpersonating = adminVM.isImpersonating;
+    final staffItem = adminVM.impersonatedAdmin;
+    final activeAccess = isImpersonating
+        ? (adminVM.impersonatedAdminModularAccess ?? staffItem?.rawModularAccess)
+        : authVM.modularAccess;
+
+    bool hasAccess(String moduleKey) {
+      if (!isImpersonating && authVM.isSuperAdmin) return true;
+      return checkStaffPermission(activeAccess, moduleKey);
+    }
+
+    final bool canAccessCars = hasAccess("Cars");
+    final bool canAccessInventory = hasAccess("Cars") || hasAccess("Owner Listed Cars");
+    final bool canAccessOwnerCars = hasAccess("Owner Listed Cars");
+    final bool canAccessLoans = hasAccess("Car Loans") || hasAccess("Loan Against Property");
+    final bool canAccessInsurance = hasAccess("Insurance");
+    final bool canAccessContact = hasAccess("Contact");
+    final bool canAccessBlogs = hasAccess("Blogs");
+    final bool canAccessTestimonials = hasAccess("Testimonials");
+    final bool canAccessUsers = hasAccess("Users");
+    final bool canAccessAdmin = hasAccess("Administrator");
 
     return Drawer(
       child: Container(
@@ -62,9 +86,11 @@ class CrmDrawer extends StatelessWidget {
                 ),
               ),
               accountEmail: Text(
-                authVM.isSuperAdmin ? "Super Admin" : "Partner Associate",
+                authVM.isSuperAdmin
+                    ? "Super Admin • Master Control"
+                    : "Administrator • ${authVM.roleName ?? 'Staff'}",
                 style: GoogleFonts.poppins(
-                  fontSize: 13,
+                  fontSize: 12,
                   color: Colors.white70,
                 ),
               ),
@@ -114,255 +140,270 @@ class CrmDrawer extends StatelessWidget {
                         Navigator.pushReplacement(
                           context,
                           MaterialPageRoute(
-                              builder: (_) => const PartnerDashboardScreen()),
+                              builder: (_) =>
+                                  const AdministratorDashboardScreen()),
                         );
                       }
                     },
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.admin_panel_settings,
-                        color: Color(0xFF003366)),
-                    title: Text("Administrators",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const AdministratorsScreen()),
-                      );
-                    },
-                  ),
-                  Padding(
-                    padding:
-                        const EdgeInsets.only(left: 16, top: 16, bottom: 6),
-                    child: Text(
-                      "-- CAR MANAGEMENT",
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.blueGrey.shade400,
-                        letterSpacing: 0.8,
+                  if (authVM.isSuperAdmin ||
+                      authVM.hasModuleAccess("Administrator"))
+                    ListTile(
+                      leading: const Icon(Icons.admin_panel_settings,
+                          color: Color(0xFF003366)),
+                      title: Text("Administrators",
+                          style:
+                              GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const AdministratorsScreen()),
+                        );
+                      },
+                    ),
+                  // CAR MANAGEMENT
+                  if (canAccessCars || canAccessInventory || canAccessOwnerCars) ...[
+                    Padding(
+                      padding:
+                          const EdgeInsets.only(left: 16, top: 16, bottom: 6),
+                      child: Text(
+                        "-- CAR MANAGEMENT",
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.blueGrey.shade400,
+                          letterSpacing: 0.8,
+                        ),
                       ),
                     ),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.directions_car_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("Cars",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const CarsScreen()),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.warehouse_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("My Inventory",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const MyInventoryScreen()),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.directions_car_filled_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("Owner Listed Cars",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const OwnerListedCarsScreen()),
-                      );
-                    },
-                  ),
-                  Padding(
-                    padding:
-                        const EdgeInsets.only(left: 16, top: 16, bottom: 6),
-                    child: Text(
-                      "-- LEADS MANAGEMENT",
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.blueGrey.shade400,
-                        letterSpacing: 0.8,
+                    if (canAccessCars)
+                      ListTile(
+                        leading: const Icon(Icons.directions_car_outlined,
+                            color: Color(0xFF003366)),
+                        title: Text("Cars",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const CarsScreen()),
+                          );
+                        },
+                      ),
+                    if (canAccessInventory)
+                      ListTile(
+                        leading: const Icon(Icons.warehouse_outlined,
+                            color: Color(0xFF003366)),
+                        title: Text("My Inventory",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const MyInventoryScreen()),
+                          );
+                        },
+                      ),
+                    if (canAccessOwnerCars)
+                      ListTile(
+                        leading: const Icon(Icons.directions_car_filled_outlined,
+                            color: Color(0xFF003366)),
+                        title: Text("Owner Listed Cars",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const OwnerListedCarsScreen()),
+                          );
+                        },
+                      ),
+                  ],
+
+                  // LEADS MANAGEMENT
+                  if (canAccessLoans || canAccessInsurance || canAccessContact) ...[
+                    Padding(
+                      padding:
+                          const EdgeInsets.only(left: 16, top: 16, bottom: 6),
+                      child: Text(
+                        "-- LEADS MANAGEMENT",
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.blueGrey.shade400,
+                          letterSpacing: 0.8,
+                        ),
                       ),
                     ),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.people_outline,
-                        color: Color(0xFF003366)),
-                    title: Text("Loan Leads",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const LeadsListScreen()),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.badge_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("Insurance Leads",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const InsuranceLeadsScreen()),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.badge_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("Contact",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const ContactScreen()),
-                      );
-                    },
-                  ),
-                  Padding(
-                    padding:
-                        const EdgeInsets.only(left: 16, top: 16, bottom: 6),
-                    child: Text(
-                      "-- CONTENT MANAGEMENT",
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.blueGrey.shade400,
-                        letterSpacing: 0.8,
+                    if (canAccessLoans)
+                      ListTile(
+                        leading: const Icon(Icons.people_outline,
+                            color: Color(0xFF003366)),
+                        title: Text("Loan Leads",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const LeadsListScreen()),
+                          );
+                        },
+                      ),
+                    if (canAccessInsurance)
+                      ListTile(
+                        leading: const Icon(Icons.badge_outlined,
+                            color: Color(0xFF003366)),
+                        title: Text("Insurance Leads",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const InsuranceLeadsScreen()),
+                          );
+                        },
+                      ),
+                    if (canAccessContact)
+                      ListTile(
+                        leading: const Icon(Icons.support_agent_outlined,
+                            color: Color(0xFF003366)),
+                        title: Text("Contact",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const ContactScreen()),
+                          );
+                        },
+                      ),
+                  ],
+
+                  // CONTENT MANAGEMENT
+                  if (canAccessBlogs || canAccessTestimonials || (!isImpersonating && authVM.isSuperAdmin)) ...[
+                    Padding(
+                      padding:
+                          const EdgeInsets.only(left: 16, top: 16, bottom: 6),
+                      child: Text(
+                        "-- CONTENT MANAGEMENT",
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.blueGrey.shade400,
+                          letterSpacing: 0.8,
+                        ),
                       ),
                     ),
-                  ),
-                  ListTile(
-                    leading:
-                        const Icon(Icons.rss_feed, color: Color(0xFF003366)),
-                    title: Text("Blogs",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const BlogsScreen()),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.chat_bubble_outline,
-                        color: Color(0xFF003366)),
-                    title: Text("Testimonials",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const TestimonialsScreen()),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.directions_car_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("Car Loans",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const CarLoansScreen()),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.campaign_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("Flash News & Marquee",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const FlashNewsScreen()),
-                      );
-                    },
-                  ),
-                  Padding(
-                    padding:
-                        const EdgeInsets.only(left: 16, top: 16, bottom: 6),
-                    child: Text(
-                      "-- USER MANAGEMENT",
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.blueGrey.shade400,
-                        letterSpacing: 0.8,
+                    if (canAccessBlogs)
+                      ListTile(
+                        leading:
+                            const Icon(Icons.rss_feed, color: Color(0xFF003366)),
+                        title: Text("Blogs",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const BlogsScreen()),
+                          );
+                        },
+                      ),
+                    if (canAccessTestimonials)
+                      ListTile(
+                        leading: const Icon(Icons.chat_bubble_outline,
+                            color: Color(0xFF003366)),
+                        title: Text("Testimonials",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const TestimonialsScreen()),
+                          );
+                        },
+                      ),
+                    if (!isImpersonating && authVM.isSuperAdmin)
+                      ListTile(
+                        leading: const Icon(Icons.campaign_outlined,
+                            color: Color(0xFF003366)),
+                        title: Text("Flash News & Marquee",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const FlashNewsScreen()),
+                          );
+                        },
+                      ),
+                  ],
+
+                  // USER MANAGEMENT
+                  if (canAccessUsers || (!isImpersonating && authVM.isSuperAdmin)) ...[
+                    Padding(
+                      padding:
+                          const EdgeInsets.only(left: 16, top: 16, bottom: 6),
+                      child: Text(
+                        "-- USER MANAGEMENT",
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.blueGrey.shade400,
+                          letterSpacing: 0.8,
+                        ),
                       ),
                     ),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.groups_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("Users",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const UsersScreen()),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.account_tree_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("CRM Role Hierarchy",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const CrmRoleHierarchyScreen()),
-                      );
-                    },
-                  ),
+                    if (canAccessUsers)
+                      ListTile(
+                        leading: const Icon(Icons.groups_outlined,
+                            color: Color(0xFF003366)),
+                        title: Text("Users",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const UsersScreen()),
+                          );
+                        },
+                      ),
+                    if ((!isImpersonating && authVM.isSuperAdmin) || canAccessAdmin)
+                      ListTile(
+                        leading: const Icon(Icons.account_tree_outlined,
+                            color: Color(0xFF003366)),
+                        title: Text("CRM Role Hierarchy",
+                            style:
+                                GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const CrmRoleHierarchyScreen()),
+                          );
+                        },
+                      ),
+                  ],
                   ListTile(
                     leading: const Icon(Icons.manage_accounts_outlined,
                         color: Color(0xFF003366)),
