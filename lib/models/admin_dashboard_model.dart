@@ -11,6 +11,7 @@ class AdminDashboardModel {
   final int totalLogins;
   final int totalDisbursed;
   final int insuranceLeads;
+  final int contactEnquiries;
 
   final LoanCategoryStats usedCarLoans;
   final LoanCategoryStats newCarLoans;
@@ -36,6 +37,7 @@ class AdminDashboardModel {
     this.totalLogins = 0,
     this.totalDisbursed = 0,
     this.insuranceLeads = 0,
+    this.contactEnquiries = 0,
     LoanCategoryStats? usedCarLoans,
     LoanCategoryStats? newCarLoans,
     LoanCategoryStats? btTopupLoans,
@@ -108,10 +110,24 @@ class AdminDashboardModel {
       ownerListedCars: _parseInt(stats['owner_cars'] ?? stats['owner_listed_cars'], 0),
       myInventory: _parseInt(stats['my_inventory'] ?? stats['total_cars'], 0),
       totalBrands: _parseInt(stats['total_brands'] ?? stats['brands'], 0),
-      totalLeads: _parseInt(stats['total_leads'], 0),
-      totalLogins: _parseInt(stats['total_login'] ?? stats['total_logins'], 0),
-      totalDisbursed: _parseInt(stats['total_disbursed'], 0),
-      insuranceLeads: _parseInt(stats['insurance_leads'], 0),
+      totalLeads: _parseInt(
+          stats['total_leads'] ?? stats['total_loan_leads'], 0),
+      totalLogins: _parseInt(
+          stats['total_login'] ??
+              stats['total_logins'] ??
+              stats['files_logged_in'] ??
+              stats['logged_in_files'],
+          0),
+      totalDisbursed: _parseInt(
+          stats['total_disbursed'] ?? stats['disbursed_leads'], 0),
+      insuranceLeads: _parseInt(
+          stats['insurance_leads'] ?? stats['insurance_count'], 0),
+      contactEnquiries: _parseInt(
+          stats['contact_enquiries'] ??
+              stats['contact_leads'] ??
+              stats['contacts'] ??
+              stats['total_contacts'],
+          0),
       usedCarLoans: LoanCategoryStats.fromJson(loansData['USED_CAR_LOAN'] ?? loansData['used_car_loan']),
       newCarLoans: LoanCategoryStats.fromJson(loansData['NEW_CAR_LOAN'] ?? loansData['new_car_loan']),
       btTopupLoans: LoanCategoryStats.fromJson(loansData['BT_TOPUP_LOAN'] ?? loansData['bt_topup_loan']),

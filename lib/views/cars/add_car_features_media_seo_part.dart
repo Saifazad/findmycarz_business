@@ -1681,10 +1681,17 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
     required String hintText,
     String? suffixText,
     TextInputType keyboardType = TextInputType.text,
+    bool hasError = false,
+    ValueChanged<String>? onChanged,
   }) {
+    final borderColor =
+        hasError ? const Color(0xFFDC2626) : const Color(0xFFCBD5E1);
+    final borderWidth = hasError ? 1.5 : 1.0;
+
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
+      onChanged: onChanged,
       style: GoogleFonts.poppins(
         fontSize: 13,
         color: const Color(0xFF0F172A),
@@ -1707,15 +1714,18 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
             const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          borderSide: BorderSide(color: borderColor, width: borderWidth),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          borderSide: BorderSide(color: borderColor, width: borderWidth),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
+          borderSide: BorderSide(
+            color: hasError ? const Color(0xFFDC2626) : const Color(0xFF003366),
+            width: 1.5,
+          ),
         ),
       ),
     );
@@ -1768,17 +1778,33 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
     required String value,
     required List<String> items,
     required ValueChanged<String?> onChanged,
+    bool hasError = false,
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(
+          color: hasError ? const Color(0xFFDC2626) : const Color(0xFFCBD5E1),
+          width: hasError ? 1.5 : 1.0,
+        ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
-          value: items.contains(value) ? value : items.first,
+          value: items.isEmpty
+              ? null
+              : (items.contains(value) ? value : items.first),
+          hint: Text(
+            value.isNotEmpty ? value : "Select...",
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.poppins(
+              fontSize: 12.5,
+              color: value.isEmpty || value.startsWith("Select")
+                  ? const Color(0xFF94A3B8)
+                  : const Color(0xFF0F172A),
+            ),
+          ),
           isExpanded: true,
           borderRadius: BorderRadius.circular(12),
           elevation: 6,
