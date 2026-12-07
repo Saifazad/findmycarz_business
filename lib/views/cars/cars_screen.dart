@@ -77,11 +77,11 @@ class _CarsScreenState extends State<CarsScreen> {
         text: "#CARUID0${970 + inventoryVm.vehicles.length}");
     final makeModelCtrl = TextEditingController();
     final subtitleCtrl = TextEditingController();
-    final yearCtrl = TextEditingController(text: "2023");
+    final yearCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
-    final locationCtrl = TextEditingController(text: "Dehradun, Uttaranchal");
-    final companyCtrl = TextEditingController(text: "Find My Car");
-    final agentCtrl = TextEditingController(text: "Auto Care Mohammad Sajid");
+    final locationCtrl = TextEditingController();
+    final companyCtrl = TextEditingController();
+    final agentCtrl = TextEditingController();
     String condition = "Used";
     String status = "Published";
 
@@ -588,12 +588,15 @@ class _CarsScreenState extends State<CarsScreen> {
                         width: 135,
                         height: 42,
                         child: ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
+                          onPressed: () async {
+                            final result = await Navigator.push<bool>(
                               context,
                               MaterialPageRoute(
                                   builder: (_) => const AddCarScreen()),
                             );
+                            if (result == true && mounted) {
+                              _pagingController.refresh();
+                            }
                           },
                           icon: const Icon(Icons.add,
                               size: 16, color: Colors.white),
@@ -1512,16 +1515,56 @@ class _CarsScreenState extends State<CarsScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    onPressed: () {
-                      context.read<InventoryViewModel>().deleteVehicle(v.id);
-                      _pagingController.refresh();
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final vm = context.read<InventoryViewModel>();
+                      final rawApiId = (v.apiId ?? '').trim();
+                      final targetId = rawApiId.isNotEmpty
+                          ? rawApiId
+                          : v.id.replaceAll(RegExp(r'[^0-9]'), '');
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Vehicle deleted successfully!"),
-                          backgroundColor: Color(0xFFEF4D56),
-                        ),
-                      );
+                      if (targetId.isEmpty) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text("Vehicle ID missing for delete."),
+                            backgroundColor: Color(0xFFEF4D56),
+                          ),
+                        );
+                        return;
+                      }
+                      try {
+                        final ok = await vm.deleteVehicleById(
+                          targetId,
+                          localId: v.id,
+                        );
+                        if (!mounted) return;
+                        if (ok) {
+                          _pagingController.refresh();
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text("Vehicle deleted successfully!"),
+                              backgroundColor: Color(0xFFEF4D56),
+                            ),
+                          );
+                        } else {
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text("Failed to delete vehicle."),
+                              backgroundColor: Color(0xFFEF4D56),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (!mounted) return;
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              e.toString().replaceFirst('Exception: ', ''),
+                            ),
+                            backgroundColor: const Color(0xFFEF4D56),
+                          ),
+                        );
+                      }
                     },
                     child: Text(
                       "Delete",

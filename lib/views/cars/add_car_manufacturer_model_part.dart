@@ -7,12 +7,20 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
     final filtered =
         _manufacturers.where((m) => m.toLowerCase().contains(search)).toList();
 
+    final hasMfgError = _validatedSteps.contains(3) &&
+        (_selectedManufacturer.trim().isEmpty ||
+            _selectedManufacturer == "Select");
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color:
+              hasMfgError ? const Color(0xFFDC2626) : const Color(0xFFE2E8F0),
+          width: hasMfgError ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -1355,12 +1363,21 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
     final filtered =
         models.where((m) => m.toLowerCase().contains(search)).toList();
 
+    final hasModelError = _validatedSteps.contains(3) &&
+        (_selectedModel.trim().isEmpty ||
+            _selectedModel.startsWith("Select"));
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: hasModelError
+              ? const Color(0xFFDC2626)
+              : const Color(0xFFE2E8F0),
+          width: hasModelError ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),

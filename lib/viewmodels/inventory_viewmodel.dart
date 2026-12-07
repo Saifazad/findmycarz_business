@@ -244,11 +244,13 @@ class InventoryViewModel extends ChangeNotifier {
 
   Future<List<Map<String, String>>> _fetchMasterItemsWithImages(
     String endpoint, {
+    Map<String, dynamic>? queryParameters,
     required List<String> wrapperKeys,
     required List<String> idKeys,
     required List<String> nameKeys,
   }) async {
-    final response = await _dioClient.get(endpoint);
+    final response =
+        await _dioClient.get(endpoint, queryParameters: queryParameters);
     if (response.statusCode == 200 && response.data != null) {
       final body = response.data;
       dynamic rawList = body is List ? body : const [];
@@ -442,6 +444,18 @@ class InventoryViewModel extends ChangeNotifier {
     final items = await fetchMasterBrandsWithIds();
     return items.map((e) => e['name'] ?? '').where((e) => e.isNotEmpty).toList();
   }
+
+  /// Fetch master models with IDs from GET /master/models?brand_id={id}
+  Future<List<Map<String, String>>> fetchMasterModelsWithIds({
+    required String brandId,
+  }) =>
+      _fetchMasterItemsWithImages(
+        ApiConfig.masterModels,
+        queryParameters: {'brand_id': brandId.trim()},
+        wrapperKeys: const ['data', 'models'],
+        idKeys: const ['id', 'model_id'],
+        nameKeys: const ['name', 'model_name', 'title', 'label'],
+      );
 
   /// Fetch master models for a brand from GET /master/models?brand_id={id}
   Future<List<String>> fetchMasterModels({required String brandId}) =>
@@ -783,15 +797,79 @@ class InventoryViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Delete a vehicle via DELETE /api/admin/cars/{id}
+  Future<bool> deleteVehicleById(String carId, {String? localId}) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return false;
+
+    final response = await _dioClient.delete('${ApiConfig.cars}/$cleanId');
+    if (response.statusCode == 200 || response.statusCode == 204) {
+      _vehicles.removeWhere(
+        (v) => v.apiId == cleanId || v.id == cleanId || (localId != null && v.id == localId),
+      );
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  /// Verify RC and fetch vehicle details via POST /api/vehicle/verify-rc
+  Future<Map<String, dynamic>?> verifyRcDetails(String rcNumber) async {
+    final cleanRc = rcNumber.trim().toUpperCase();
+    if (cleanRc.isEmpty) return null;
+
+    final response = await _dioClient.post(
+      '${ApiConfig.siteUrl}/api/vehicle/verify-rc',
+      data: {
+        'rc_number': cleanRc,
+        'registration_number': cleanRc,
+      },
+    );
+
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      if (body is Map) {
+        final inner =
+            body['data'] ?? body['vehicle'] ?? body['rc_data'] ?? body;
+        if (inner is Map) {
+          return Map<String, dynamic>.from(inner);
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Create a new vehicle via POST /api/admin/cars
+  Future<bool> createVehicle({
+    required Map<String, dynamic> fields,
+    List<String> imagePaths = const [],
+  }) =>
+      _submitVehicle(
+        endpoint: ApiConfig.cars,
+        fields: fields,
+        imagePaths: imagePaths,
+      );
+
   /// Update an existing vehicle via POST /fmc@1357admin/cars/{id}
   Future<bool> updateVehicle({
     required String carId,
     required Map<String, dynamic> fields,
     List<String> imagePaths = const [],
-  }) async {
+  }) {
     final cleanId = carId.trim();
-    if (cleanId.isEmpty) return false;
+    if (cleanId.isEmpty) return Future.value(false);
+    return _submitVehicle(
+      endpoint: '${ApiConfig.siteUrl}/fmc@1357admin/cars/$cleanId',
+      fields: fields,
+      imagePaths: imagePaths,
+    );
+  }
 
+  Future<bool> _submitVehicle({
+    required String endpoint,
+    required Map<String, dynamic> fields,
+    List<String> imagePaths = const [],
+  }) async {
     final formMap = <String, dynamic>{};
     fields.forEach((key, value) {
       if (value != null && value.toString().trim().isNotEmpty) {
@@ -813,7 +891,7 @@ class InventoryViewModel extends ChangeNotifier {
     }
 
     final response = await _dioClient.post(
-      '${ApiConfig.siteUrl}/fmc@1357admin/cars/$cleanId',
+      endpoint,
       data: FormData.fromMap(formMap),
     );
 

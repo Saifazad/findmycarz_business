@@ -77,6 +77,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _showEnquiriesSupportSheet() {
+    final stats = context.read<AdminDashboardViewModel>().data;
     showModalBottomSheet(
       context: context,
       backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
@@ -111,7 +112,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         color: Color(0xFF06B6D4), size: 20),
                   ),
                   title: Text(
-                    "Insurance Leads (10)",
+                    "Insurance Leads (${stats.insuranceLeads})",
                     style: GoogleFonts.poppins(
                       fontWeight: FontWeight.w600,
                       color: _isDarkMode ? Colors.white : Colors.black87,
@@ -140,7 +141,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         color: Color(0xFF8B5CF6), size: 20),
                   ),
                   title: Text(
-                    "Contact Enquiries (5)",
+                    "Contact Enquiries (${stats.contactEnquiries})",
                     style: GoogleFonts.poppins(
                       fontWeight: FontWeight.w600,
                       color: _isDarkMode ? Colors.white : Colors.black87,
@@ -968,7 +969,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 size: 13, color: Color(0xFF06B6D4)),
                             const SizedBox(width: 4),
                             Text(
-                              "Insurance (10)",
+                              "Insurance (${stats.insuranceLeads})",
                               style: GoogleFonts.poppins(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
@@ -1002,7 +1003,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 size: 13, color: Color(0xFF8B5CF6)),
                             const SizedBox(width: 4),
                             Text(
-                              "Contacts (5)",
+                              "Contacts (${stats.contactEnquiries})",
                               style: GoogleFonts.poppins(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
@@ -1030,7 +1031,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   _buildOverviewCard(
                     title: "TOTAL LOAN LEADS",
                     titleColor: const Color(0xFF10B981),
-                    count: "68",
+                    count: "${stats.totalLeads}",
                     countColor:
                         _isDarkMode ? Colors.white : const Color(0xFF1E293B),
                     subtitle: "Across all loan products",
@@ -1045,7 +1046,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   _buildOverviewCard(
                     title: "TOTAL FILES LOGGED IN",
                     titleColor: const Color(0xFF06B6D4),
-                    count: "5",
+                    count: "${stats.totalLogins}",
                     countColor: const Color(0xFF06B6D4),
                     subtitle: "Active in bank processing",
                     icon: Icons.near_me_outlined,
@@ -1059,7 +1060,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   _buildOverviewCard(
                     title: "DISBURSED LEADS",
                     titleColor: const Color(0xFF10B981),
-                    count: "11",
+                    count: "${stats.totalDisbursed}",
                     countColor: const Color(0xFF0D9488),
                     subtitle: "Disbursement completed",
                     icon: Icons.paid_outlined,
@@ -1073,10 +1074,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   _buildOverviewCard(
                     title: "ENQUIRIES & SUPPORT",
                     titleColor: const Color(0xFF6366F1),
-                    count: "15",
+                    count: "${stats.insuranceLeads + stats.contactEnquiries}",
                     countColor:
                         _isDarkMode ? Colors.white : const Color(0xFF1E293B),
-                    subtitle: "10 Insurance • 5 Contact",
+                    subtitle:
+                        "${stats.insuranceLeads} Insurance • ${stats.contactEnquiries} Contact",
                     icon: Icons.headset_mic_outlined,
                     iconColor: const Color(0xFF10B981),
                     iconBgColor: _isDarkMode

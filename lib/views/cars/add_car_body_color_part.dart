@@ -1159,12 +1159,21 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
       return name.contains(search);
     }).toList();
 
+    final hasColorError = _validatedSteps.contains(3) &&
+        (_selectedExteriorColor.trim().isEmpty ||
+            _selectedExteriorColor == "Select");
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: hasColorError
+              ? const Color(0xFFDC2626)
+              : const Color(0xFFE2E8F0),
+          width: hasColorError ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
