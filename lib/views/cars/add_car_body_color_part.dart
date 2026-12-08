@@ -819,25 +819,84 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final newName = editCtrl.text.trim();
-                            if (newName.isNotEmpty) {
-                              setState(() {
-                                final idx = _bodyTypes.indexOf(bt);
-                                if (idx != -1) {
-                                  _bodyTypes[idx] = newName;
-                                }
-                                if (_selectedBodyType == bt) {
-                                  _selectedBodyType = newName;
-                                }
-                                if (_hiddenBodyTypes.contains(bt)) {
-                                  _hiddenBodyTypes.remove(bt);
-                                  _hiddenBodyTypes.add(newName);
-                                }
-                              });
-                              onUpdated?.call();
+                            final messenger = ScaffoldMessenger.of(context);
+                            final vm = context.read<InventoryViewModel>();
+                            if (newName.isEmpty) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Please enter Body Type Name."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            final id =
+                                _bodyTypeIdsByName[bt.toLowerCase()] ?? '';
+                            if (id.isEmpty) {
+                              Navigator.pop(ctx);
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Body Type ID not found."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
                             }
                             Navigator.pop(ctx);
+                            try {
+                              final ok = await vm.updateMasterBodyType(
+                                id: id,
+                                name: newName,
+                              );
+                              if (!mounted) return;
+                              if (ok) {
+                                setState(() {
+                                  final idx = _bodyTypes.indexOf(bt);
+                                  if (idx != -1) {
+                                    _bodyTypes[idx] = newName;
+                                  }
+                                  if (_selectedBodyType == bt) {
+                                    _selectedBodyType = newName;
+                                  }
+                                  if (_hiddenBodyTypes.contains(bt)) {
+                                    _hiddenBodyTypes.remove(bt);
+                                    _hiddenBodyTypes.add(newName);
+                                  }
+                                  _bodyTypeIdsByName.remove(bt.toLowerCase());
+                                  _bodyTypeIdsByName[newName.toLowerCase()] =
+                                      id;
+                                });
+                                await _loadMasterBodyTypes();
+                                onUpdated?.call();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        "Body Type updated to '$newName'!"),
+                                    backgroundColor: const Color(0xFF008844),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content:
+                                        Text("Failed to update body type."),
+                                    backgroundColor: Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(e
+                                      .toString()
+                                      .replaceFirst('Exception: ', '')),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF14B8A6),
@@ -2120,32 +2179,90 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final newName = nameCtrl.text.trim();
                             final newCode = codeCtrl.text.trim();
-                            if (newName.isNotEmpty) {
-                              setState(() {
-                                for (var c in _exteriorColors) {
-                                  if (c["name"] == name) {
-                                    c["name"] = newName;
-                                    if (newCode.isNotEmpty) {
-                                      c["code"] = newCode;
-                                      c["color"] = _parseHexColor(newCode);
-                                    }
-                                    break;
-                                  }
-                                }
-                                if (_selectedExteriorColor == name) {
-                                  _selectedExteriorColor = newName;
-                                }
-                                if (_hiddenExteriorColors.contains(name)) {
-                                  _hiddenExteriorColors.remove(name);
-                                  _hiddenExteriorColors.add(newName);
-                                }
-                              });
-                              onUpdated?.call();
+                            final messenger = ScaffoldMessenger.of(context);
+                            final vm = context.read<InventoryViewModel>();
+                            if (newName.isEmpty) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Please enter Color Name."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            final id =
+                                _colorIdsByName[name.toLowerCase()] ?? '';
+                            if (id.isEmpty) {
+                              Navigator.pop(ctx);
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Color ID not found."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
                             }
                             Navigator.pop(ctx);
+                            try {
+                              final ok = await vm.updateMasterColor(
+                                id: id,
+                                name: newName,
+                                colorCode: newCode.isNotEmpty ? newCode : null,
+                              );
+                              if (!mounted) return;
+                              if (ok) {
+                                setState(() {
+                                  for (var c in _exteriorColors) {
+                                    if (c["name"] == name) {
+                                      c["name"] = newName;
+                                      if (newCode.isNotEmpty) {
+                                        c["code"] = newCode;
+                                        c["color"] = _parseHexColor(newCode);
+                                      }
+                                      break;
+                                    }
+                                  }
+                                  if (_selectedExteriorColor == name) {
+                                    _selectedExteriorColor = newName;
+                                  }
+                                  if (_hiddenExteriorColors.contains(name)) {
+                                    _hiddenExteriorColors.remove(name);
+                                    _hiddenExteriorColors.add(newName);
+                                  }
+                                  _colorIdsByName.remove(name.toLowerCase());
+                                  _colorIdsByName[newName.toLowerCase()] = id;
+                                });
+                                await _loadMasterColors();
+                                onUpdated?.call();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content:
+                                        Text("Color updated to '$newName'!"),
+                                    backgroundColor: const Color(0xFF008844),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content: Text("Failed to update color."),
+                                    backgroundColor: Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(e
+                                      .toString()
+                                      .replaceFirst('Exception: ', '')),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF14B8A6),
@@ -2244,15 +2361,57 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _exteriorColors.removeWhere((c) => c["name"] == name);
-                  if (_selectedExteriorColor == name) {
-                    _selectedExteriorColor = "Select";
-                  }
-                });
-                onDeleted?.call();
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                final id = _colorIdsByName[name.toLowerCase()] ?? '';
+                if (id.isEmpty) {
+                  Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text("Color ID not found."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(ctx);
+                try {
+                  final ok = await vm.deleteMasterColor(id);
+                  if (!mounted) return;
+                  if (ok) {
+                    setState(() {
+                      _exteriorColors.removeWhere((c) => c["name"] == name);
+                      if (_selectedExteriorColor == name) {
+                        _selectedExteriorColor = "Select";
+                      }
+                      _colorIdsByName.remove(name.toLowerCase());
+                    });
+                    await _loadMasterColors();
+                    onDeleted?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text("Color '$name' deleted successfully!"),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to delete color."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),

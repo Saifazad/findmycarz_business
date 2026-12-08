@@ -634,25 +634,83 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final val = editCtrl.text.trim();
-                            if (val.isNotEmpty) {
-                              setState(() {
-                                final idx = _featuresList.indexOf(feature);
-                                if (idx != -1) {
-                                  _featuresList[idx] = val;
-                                }
-                                if (_selectedFeatures.contains(feature)) {
-                                  _selectedFeatures.remove(feature);
-                                  _selectedFeatures.add(val);
-                                }
-                                if (_hiddenFeatures.contains(feature)) {
-                                  _hiddenFeatures.remove(feature);
-                                  _hiddenFeatures.add(val);
-                                }
-                              });
-                              onUpdated?.call();
+                            final messenger = ScaffoldMessenger.of(context);
+                            final vm = context.read<InventoryViewModel>();
+                            if (val.isEmpty) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Please enter Feature Name."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            final id =
+                                _featureIdsByName[feature.toLowerCase()] ?? '';
+                            if (id.isEmpty) {
                               Navigator.pop(ctx);
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Feature ID not found."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            Navigator.pop(ctx);
+                            try {
+                              final ok = await vm.updateMasterFeature(
+                                id: id,
+                                name: val,
+                              );
+                              if (!mounted) return;
+                              if (ok) {
+                                setState(() {
+                                  final idx = _featuresList.indexOf(feature);
+                                  if (idx != -1) {
+                                    _featuresList[idx] = val;
+                                  }
+                                  if (_selectedFeatures.contains(feature)) {
+                                    _selectedFeatures.remove(feature);
+                                    _selectedFeatures.add(val);
+                                  }
+                                  if (_hiddenFeatures.contains(feature)) {
+                                    _hiddenFeatures.remove(feature);
+                                    _hiddenFeatures.add(val);
+                                  }
+                                  _featureIdsByName
+                                      .remove(feature.toLowerCase());
+                                  _featureIdsByName[val.toLowerCase()] = id;
+                                });
+                                await _loadMasterFeatures();
+                                onUpdated?.call();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content:
+                                        Text("Feature updated to '$val'!"),
+                                    backgroundColor: const Color(0xFF008844),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content: Text("Failed to update feature."),
+                                    backgroundColor: Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(e
+                                      .toString()
+                                      .replaceFirst('Exception: ', '')),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
                             }
                           },
                           style: ElevatedButton.styleFrom(
@@ -1272,11 +1330,18 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
 
   // ================= 3. IMAGE GALLERY CARD =================
   Widget _buildImageGalleryCard() {
+    final hasPhotoError =
+        _validatedSteps.contains(5) && _uploadedImages.isEmpty;
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color:
+              hasPhotoError ? const Color(0xFFDC2626) : const Color(0xFFE2E8F0),
+          width: hasPhotoError ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
