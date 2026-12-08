@@ -276,9 +276,13 @@ class _EditCarLoanScreenState extends State<EditCarLoanScreen> {
 
               // ================= SCROLLABLE CONTENT =================
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
+                child: RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: () async {},
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // ================= CARD 1: GENERAL DETAILS FIELDS =================
@@ -1070,6 +1074,7 @@ class _EditCarLoanScreenState extends State<EditCarLoanScreen> {
                 const SizedBox(height: 16),
                     ],
                   ),
+                ),
                 ),
               ),
             ],

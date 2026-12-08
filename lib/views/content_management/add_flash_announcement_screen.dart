@@ -186,8 +186,12 @@ class _AddFlashAnnouncementScreenState
           const SizedBox(width: 14),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      body: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: () => context.read<CmsViewModel>().fetchFlashNews(),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -642,6 +646,7 @@ class _AddFlashAnnouncementScreenState
               ),
             ),
           ],
+        ),
         ),
       ),
     );

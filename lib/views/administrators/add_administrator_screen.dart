@@ -191,20 +191,21 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final vm = context.read<AdministratorsViewModel>();
-      if (vm.metaOptions == null) {
-        vm.fetchMetaOptions();
-      }
-      if (vm.administrators.isEmpty) {
-        vm.fetchAdministrators();
-      }
-      if (vm.roles.isEmpty) {
-        vm.fetchRoles();
-      }
-      if (widget.initialAdmin != null) {
-        _loadExistingAdministratorDetails(widget.initialAdmin!.id);
-      }
+      _refreshFormData();
     });
+  }
+
+  Future<void> _refreshFormData() async {
+    final vm = context.read<AdministratorsViewModel>();
+    final futures = <Future<void>>[
+      vm.fetchMetaOptions(),
+      vm.fetchAdministrators(),
+      vm.fetchRoles(),
+    ];
+    if (widget.initialAdmin != null) {
+      futures.add(_loadExistingAdministratorDetails(widget.initialAdmin!.id));
+    }
+    await Future.wait(futures);
   }
 
   void _parseAndSetModularAccess(dynamic modularAccessData) {
@@ -427,7 +428,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
     if (mounted) setState(() {});
   }
 
-  void _loadExistingAdministratorDetails(int id) async {
+  Future<void> _loadExistingAdministratorDetails(int id) async {
     final vm = context.read<AdministratorsViewModel>();
 
     // Ensure meta options and roles are loaded so modules can be mapped
@@ -1398,7 +1399,11 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
 
             // 📄 Step-by-Step Page View
             Expanded(
-              child: PageView(
+              child: RefreshIndicator(
+                color: const Color(0xFF003366),
+                notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+                onRefresh: _refreshFormData,
+                child: PageView(
                 controller: _pageController,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
@@ -1540,6 +1545,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
                   ),
                 ],
               ),
+            ),
             ),
           ],
         ),
