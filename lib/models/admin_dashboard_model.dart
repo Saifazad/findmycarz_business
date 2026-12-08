@@ -12,6 +12,9 @@ class AdminDashboardModel {
   final int totalDisbursed;
   final int insuranceLeads;
   final int contactEnquiries;
+  final int rtoProcessCount;
+  final int rtoDoneCount;
+  final int pddPendingCount;
 
   final LoanCategoryStats usedCarLoans;
   final LoanCategoryStats newCarLoans;
@@ -25,6 +28,8 @@ class AdminDashboardModel {
   final List<CrmLeadModel> recentLeads;
   final List<RecentCarItem> recentCars;
   final Map<String, String> availableMonths;
+  final String? dashboardTitle;
+  final List<DashboardCardItem> cards;
 
   AdminDashboardModel({
     this.totalCars = 0,
@@ -38,6 +43,9 @@ class AdminDashboardModel {
     this.totalDisbursed = 0,
     this.insuranceLeads = 0,
     this.contactEnquiries = 0,
+    this.rtoProcessCount = 0,
+    this.rtoDoneCount = 0,
+    this.pddPendingCount = 0,
     LoanCategoryStats? usedCarLoans,
     LoanCategoryStats? newCarLoans,
     LoanCategoryStats? btTopupLoans,
@@ -49,6 +57,8 @@ class AdminDashboardModel {
     List<CrmLeadModel>? recentLeads,
     List<RecentCarItem>? recentCars,
     Map<String, String>? availableMonths,
+    this.dashboardTitle,
+    List<DashboardCardItem>? cards,
   })  : usedCarLoans = usedCarLoans ??
             LoanCategoryStats(name: "Used Car Loan", colorHex: "#2563eb"),
         newCarLoans = newCarLoans ??
@@ -67,18 +77,25 @@ class AdminDashboardModel {
             LoanCategoryStats(name: "Loan Against Property", colorHex: "#f59e0b"),
         recentLeads = recentLeads ?? const [],
         recentCars = recentCars ?? const [],
-        availableMonths = availableMonths ?? const {};
+        availableMonths = availableMonths ?? const {},
+        cards = cards ?? const [];
 
   factory AdminDashboardModel.fromJson(Map<String, dynamic> json) {
     final rootData = json['data'] is Map ? json['data'] as Map<String, dynamic> : json;
     final stats = rootData['stats'] is Map ? rootData['stats'] as Map<String, dynamic> : rootData;
     final loansData = rootData['loan_types_breakdown'] ?? rootData['loan_types'] ?? rootData['loans'] ?? {};
 
-    // Parse leads if present
+    // Parse leads if present (supports plain List or paginated {data: [...]})
     List<CrmLeadModel> parsedLeads = [];
-    if (rootData['leads'] is List) {
-      parsedLeads = (rootData['leads'] as List)
-          .map((e) => CrmLeadModel.fromJson(e as Map<String, dynamic>))
+    final dynamic rawLeadsSource =
+        rootData['leads'] ?? rootData['recent_leads'] ?? json['leads'];
+    final dynamic rawLeadsList = (rawLeadsSource is Map)
+        ? (rawLeadsSource['data'] ?? rawLeadsSource['items'])
+        : rawLeadsSource;
+    if (rawLeadsList is List) {
+      parsedLeads = rawLeadsList
+          .whereType<Map>()
+          .map((e) => CrmLeadModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
 
@@ -101,6 +118,19 @@ class AdminDashboardModel {
           parsedMonths[key] = val;
         }
       });
+    }
+
+    // Parse dynamic dashboard_title & cards if present
+    final rawTitle = rootData['dashboard_title']?.toString().trim();
+    final String? parsedDashboardTitle =
+        (rawTitle != null && rawTitle.isNotEmpty) ? rawTitle : null;
+
+    List<DashboardCardItem> parsedCards = [];
+    if (rootData['cards'] is List) {
+      parsedCards = (rootData['cards'] as List)
+          .whereType<Map>()
+          .map((e) => DashboardCardItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
     }
 
     return AdminDashboardModel(
@@ -128,6 +158,11 @@ class AdminDashboardModel {
               stats['contacts'] ??
               stats['total_contacts'],
           0),
+      rtoProcessCount: _parseInt(
+          stats['rto_process_count'] ?? stats['rto_process'], 0),
+      rtoDoneCount: _parseInt(stats['rto_done_count'] ?? stats['rto_done'], 0),
+      pddPendingCount: _parseInt(
+          stats['pdd_pending_count'] ?? stats['pdd_pending'], 0),
       usedCarLoans: LoanCategoryStats.fromJson(loansData['USED_CAR_LOAN'] ?? loansData['used_car_loan']),
       newCarLoans: LoanCategoryStats.fromJson(loansData['NEW_CAR_LOAN'] ?? loansData['new_car_loan']),
       btTopupLoans: LoanCategoryStats.fromJson(loansData['BT_TOPUP_LOAN'] ?? loansData['bt_topup_loan']),
@@ -139,6 +174,8 @@ class AdminDashboardModel {
       recentLeads: parsedLeads,
       recentCars: parsedCars,
       availableMonths: parsedMonths,
+      dashboardTitle: parsedDashboardTitle,
+      cards: parsedCards,
     );
   }
 
@@ -146,6 +183,35 @@ class AdminDashboardModel {
     if (val == null) return defaultVal;
     if (val is int) return val;
     return int.tryParse(val.toString()) ?? defaultVal;
+  }
+}
+
+class DashboardCardItem {
+  final String key;
+  final String label;
+  final String value;
+  final String icon;
+  final String color;
+  final String? subtitle;
+
+  DashboardCardItem({
+    required this.key,
+    required this.label,
+    required this.value,
+    this.icon = '',
+    this.color = 'primary',
+    this.subtitle,
+  });
+
+  factory DashboardCardItem.fromJson(Map<String, dynamic> json) {
+    return DashboardCardItem(
+      key: json['key']?.toString() ?? '',
+      label: json['label']?.toString() ?? json['title']?.toString() ?? '',
+      value: json['value']?.toString() ?? '0',
+      icon: json['icon']?.toString() ?? '',
+      color: json['color']?.toString() ?? 'primary',
+      subtitle: json['subtitle']?.toString(),
+    );
   }
 }
 
