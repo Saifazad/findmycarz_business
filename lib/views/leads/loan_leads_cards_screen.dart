@@ -15,11 +15,15 @@ import 'leads_list_screen.dart';
 class LoanLeadsCardsScreen extends StatefulWidget {
   final String initialType;
   final bool loggedInOnly;
+  final String? initialStage;
+  final String? initialIncomingFilter;
 
   const LoanLeadsCardsScreen({
     super.key,
     this.initialType = "All",
     this.loggedInOnly = false,
+    this.initialStage,
+    this.initialIncomingFilter,
   });
 
   @override
@@ -31,6 +35,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
   String _searchQuery = "";
   late bool _loggedInOnly;
   late String _categoryFilter;
+  String? _stageFilter;
+  String? _incomingFilter;
   String _rtoFilter = "all"; // "all", "running", "unassigned"
   bool _sortNewestFirst = true;
 
@@ -39,6 +45,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     super.initState();
     _loggedInOnly = widget.loggedInOnly;
     _categoryFilter = widget.initialType;
+    _stageFilter = widget.initialStage;
+    _incomingFilter = widget.initialIncomingFilter;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         final vm = context.read<LeadsViewModel>();
@@ -115,8 +123,32 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     return lead.assignedTo == null || lead.assignedTo!.trim().isEmpty;
   }
 
+  bool _matchesIncomingSource(CrmLeadModel lead) {
+    if (!LeadsListScreen.isIncomingLead(lead)) return false;
+    final src = lead.leadSource;
+    switch (_incomingFilter) {
+      case "Web Enquiry":
+        return src != 'callback' && src != 'manual';
+      case "Callback":
+        return src == 'callback';
+      case "Manual":
+        return src == 'manual';
+      default:
+        return true;
+    }
+  }
+
   List<CrmLeadModel> _filterLeads(List<CrmLeadModel> all) {
     var list = all.where(_matchesCategory).toList();
+    if (_incomingFilter != null) {
+      list = list.where(_matchesIncomingSource).toList();
+    } else if (_stageFilter != null) {
+      list = list
+          .where((l) =>
+              !LeadsListScreen.isIncomingLead(l) &&
+              LeadsListScreen.stageTitleForLead(l) == _stageFilter)
+          .toList();
+    }
     if (_loggedInOnly) {
       list = list.where(_isLoggedInLead).toList();
     }
@@ -239,6 +271,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
 
         final activeFilterCount = (_loggedInOnly ? 1 : 0) +
             (_categoryFilter.trim().toLowerCase() != "all" ? 1 : 0) +
+            (_stageFilter != null ? 1 : 0) +
+            (_incomingFilter != null ? 1 : 0) +
             (_rtoFilter != "all" ? 1 : 0);
 
         final isDark = context.watch<ThemeViewModel>().isDarkMode;
@@ -252,7 +286,9 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
             elevation: 0.5,
             leading: CustomBackButton(isDarkMode: isDark),
             title: Text(
-              "Leads",
+              _stageFilter ?? _incomingFilter ?? "Leads",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.poppins(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -489,6 +525,18 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                               spacing: 6,
                               runSpacing: 6,
                               children: [
+                                if (_stageFilter != null)
+                                  _buildActiveFilterChip(
+                                    label: "Stage: $_stageFilter",
+                                    onRemove: () =>
+                                        setState(() => _stageFilter = null),
+                                  ),
+                                if (_incomingFilter != null)
+                                  _buildActiveFilterChip(
+                                    label: "Incoming: $_incomingFilter",
+                                    onRemove: () =>
+                                        setState(() => _incomingFilter = null),
+                                  ),
                                 if (_loggedInOnly)
                                   _buildActiveFilterChip(
                                     label: "Stage: Login",
@@ -520,6 +568,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                 _searchQuery = "";
                                 _loggedInOnly = false;
                                 _categoryFilter = "All";
+                                _stageFilter = null;
+                                _incomingFilter = null;
                                 _rtoFilter = "all";
                               });
                             },
@@ -1291,6 +1341,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                           setState(() {
                             _loggedInOnly = false;
                             _categoryFilter = "All";
+                            _stageFilter = null;
+                            _incomingFilter = null;
                             _rtoFilter = "all";
                           });
                           Navigator.pop(ctx);
