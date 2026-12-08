@@ -1816,28 +1816,92 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
     );
   }
 
-  void _saveNewModel() {
-    final val = _newModelNameCtrl.text.trim();
-    if (val.isNotEmpty) {
-      final targetMfg = _selectedManufacturer != "Select"
-          ? _selectedManufacturer
-          : (_manufacturers.isNotEmpty
-              ? _manufacturers.first
-              : "Maruti Suzuki");
+  Future<bool> _submitCreateMasterModel({
+    required String targetMfg,
+    required String modelName,
+  }) async {
+    final cleanName = modelName.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    if (cleanName.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text("Please enter Model Name."),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return false;
+    }
+    final brandId = _brandIdsByName[targetMfg.trim().toLowerCase()] ?? '';
+    if (brandId.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text("Please select a valid manufacturer first."),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return false;
+    }
+    final vm = context.read<InventoryViewModel>();
+    try {
+      final ok = await vm.createMasterModel(
+        brandId: brandId,
+        name: cleanName,
+      );
+      if (!mounted) return false;
+      if (ok) {
+        setState(() {
+          if (!_modelsByManufacturer.containsKey(targetMfg)) {
+            _modelsByManufacturer[targetMfg] = [];
+          }
+          if (!_modelsByManufacturer[targetMfg]!.contains(cleanName)) {
+            _modelsByManufacturer[targetMfg]!.insert(0, cleanName);
+          }
+          if (_selectedManufacturer == targetMfg) {
+            _selectedModel = cleanName;
+            if (_carNameCtrl.text.isEmpty) {
+              _carNameCtrl.text = "$targetMfg $cleanName";
+            }
+          }
+        });
+        await _loadModelsForBrand(targetMfg, explicitBrandId: brandId);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text("Model '$cleanName' added successfully!"),
+            backgroundColor: const Color(0xFF059669),
+          ),
+        );
+        return true;
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text("Failed to add model."),
+            backgroundColor: Color(0xFFDC2626),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return false;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    }
+    return false;
+  }
 
+  Future<void> _saveNewModel() async {
+    final val = _newModelNameCtrl.text.trim();
+    final targetMfg = _selectedManufacturer != "Select"
+        ? _selectedManufacturer
+        : (_manufacturers.isNotEmpty ? _manufacturers.first : "Maruti Suzuki");
+    final ok = await _submitCreateMasterModel(
+      targetMfg: targetMfg,
+      modelName: val,
+    );
+    if (ok && mounted) {
       setState(() {
-        if (!_modelsByManufacturer.containsKey(targetMfg)) {
-          _modelsByManufacturer[targetMfg] = [];
-        }
-        if (!_modelsByManufacturer[targetMfg]!.contains(val)) {
-          _modelsByManufacturer[targetMfg]!.insert(0, val);
-        }
-        _selectedModel = val;
-        if (_carNameCtrl.text.isEmpty) {
-          _carNameCtrl.text = _selectedManufacturer != "Select"
-              ? "$_selectedManufacturer $val"
-              : val;
-        }
         _isAddingModel = false;
         _newModelNameCtrl.clear();
       });
@@ -2205,17 +2269,65 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  for (var entry in _modelsByManufacturer.entries) {
-                    entry.value.remove(mod);
-                  }
-                  if (_selectedModel == mod) {
-                    _selectedModel = "Select model";
-                  }
-                });
-                onDeleted?.call();
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                final brandKey = _selectedManufacturer.trim().toLowerCase();
+                final modKey = mod.trim().toLowerCase();
+                final id = _modelIdsByName['$brandKey::$modKey'] ??
+                    _modelIdsByName[modKey] ??
+                    '';
+                if (id.isEmpty) {
+                  Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text("Model ID not found."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(ctx);
+                try {
+                  final ok = await vm.deleteMasterModel(id);
+                  if (!mounted) return;
+                  if (ok) {
+                    setState(() {
+                      for (var entry in _modelsByManufacturer.entries) {
+                        entry.value.remove(mod);
+                      }
+                      if (_selectedModel == mod) {
+                        _selectedModel = "Select model";
+                      }
+                      _modelIdsByName.remove('$brandKey::$modKey');
+                      _modelIdsByName.remove(modKey);
+                    });
+                    await _loadModelsForBrand(_selectedManufacturer);
+                    onDeleted?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text("Model '$mod' deleted successfully!"),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to delete model."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content:
+                          Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
@@ -2406,26 +2518,16 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                   ),
                 ),
                 ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
                     final val = addCtrl.text.trim();
-                    if (val.isNotEmpty) {
-                      setState(() {
-                        if (!_modelsByManufacturer.containsKey(targetMfg)) {
-                          _modelsByManufacturer[targetMfg] = [];
-                        }
-                        if (!_modelsByManufacturer[targetMfg]!.contains(val)) {
-                          _modelsByManufacturer[targetMfg]!.insert(0, val);
-                        }
-                        if (_selectedManufacturer == targetMfg) {
-                          _selectedModel = val;
-                          if (_carNameCtrl.text.isEmpty) {
-                            _carNameCtrl.text = "$targetMfg $val";
-                          }
-                        }
-                      });
+                    final ok = await _submitCreateMasterModel(
+                      targetMfg: targetMfg,
+                      modelName: val,
+                    );
+                    if (ok) {
                       onAdded?.call();
+                      if (ctx.mounted) Navigator.pop(ctx);
                     }
-                    Navigator.pop(ctx);
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF059669),
