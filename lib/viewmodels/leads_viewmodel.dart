@@ -362,6 +362,55 @@ class LeadsViewModel extends ChangeNotifier {
     return [];
   }
 
+  /// Delete a contact enquiry via DELETE /leads/contact/{id}
+  Future<void> deleteContactEnquiry(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) {
+      throw Exception('Invalid enquiry ID');
+    }
+    final response =
+        await _dioClient.delete('${ApiConfig.contactLeads}/$cleanId');
+    _validateDeleteContactResponse(response, 'Failed to delete enquiry');
+    if (_contactTotal > 0) {
+      _contactTotal--;
+      notifyListeners();
+    }
+  }
+
+  /// Delete multiple contact enquiries via POST /leads/contact/delete-multiple
+  Future<void> deleteMultipleContactEnquiries(List<String> ids) async {
+    final cleanIds = ids
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .map((id) => int.tryParse(id) ?? id)
+        .toList();
+    if (cleanIds.isEmpty) {
+      throw Exception('No enquiries selected');
+    }
+    final response = await _dioClient.post(
+      '${ApiConfig.contactLeads}/delete-multiple',
+      data: {'ids': cleanIds},
+    );
+    _validateDeleteContactResponse(
+        response, 'Failed to delete selected enquiries');
+    if (_contactTotal > 0) {
+      _contactTotal = (_contactTotal - cleanIds.length).clamp(0, _contactTotal);
+      notifyListeners();
+    }
+  }
+
+  void _validateDeleteContactResponse(dynamic response, String fallbackError) {
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      throw Exception(fallbackError);
+    }
+    if (response.data is Map) {
+      final body = response.data as Map;
+      if (body['status'] == false || body['success'] == false) {
+        throw Exception(body['message']?.toString() ?? fallbackError);
+      }
+    }
+  }
+
   void setFilter(String filter) {
     _activeFilter = filter;
     notifyListeners();
@@ -572,6 +621,48 @@ class LeadsViewModel extends ChangeNotifier {
       }
     }
     return parsed;
+  }
+
+  /// Fetch lead timeline from GET /leads/{id}/timeline
+  Future<List<Map<String, dynamic>>> fetchLeadTimeline(String leadId) async {
+    final cleanId = leadId.trim();
+    if (cleanId.isEmpty) return const [];
+    final response =
+        await _dioClient.get('${ApiConfig.crmLeads}/$cleanId/timeline');
+    if (response.statusCode == 200 && response.data != null) {
+      final body = response.data;
+      dynamic rawList;
+      if (body is List) {
+        rawList = body;
+      } else if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        final nested = map['data'];
+        if (nested is List) {
+          rawList = nested;
+        } else if (nested is Map) {
+          rawList = nested['timeline'] ??
+              nested['logs'] ??
+              nested['history'] ??
+              nested['events'] ??
+              nested['activities'] ??
+              nested['data'];
+        } else {
+          rawList = map['timeline'] ??
+              map['logs'] ??
+              map['history'] ??
+              map['events'] ??
+              map['activities'] ??
+              map['results'];
+        }
+      }
+      if (rawList is List) {
+        return rawList
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    }
+    return const [];
   }
 
   Future<bool> updateLeadStatus(
