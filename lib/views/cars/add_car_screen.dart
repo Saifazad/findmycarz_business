@@ -195,8 +195,10 @@ class _AddCarScreenState extends State<AddCarScreen> {
   final Map<String, String> _modelIdsByName = {};
   final Map<String, String> _brandImagesByName = {};
   final Map<String, String> _bodyTypeIdsByName = {};
+  final Map<String, String> _colorIdsByName = {};
   final Map<String, String> _bodyTypeImagesByName = {};
   final Map<String, String> _featureIdsByName = {};
+  final Map<String, String> _homeSectionIdsByName = {};
   final Set<String> _loadedModelBrands = {};
   String _selectedBodyType = "Select";
   String _selectedExteriorColor = "Select";
@@ -599,6 +601,10 @@ class _AddCarScreenState extends State<AddCarScreen> {
           ..clear()
           ..addAll(colors.map((c) {
             final name = c['name'] ?? '';
+            final id = c['id'] ?? '';
+            if (name.isNotEmpty && id.isNotEmpty) {
+              _colorIdsByName[name.toLowerCase()] = id;
+            }
             final colorVal = _parseColorValue(c['hex'] ?? '', name);
             return {
               "name": name,
@@ -805,6 +811,13 @@ class _AddCarScreenState extends State<AddCarScreen> {
         _homeSectionsList
           ..clear()
           ..addAll(sections);
+        for (final s in sections) {
+          final name = (s['name'] ?? '').toString().trim();
+          final id = (s['id'] ?? '').toString().trim();
+          if (name.isNotEmpty && id.isNotEmpty) {
+            _homeSectionIdsByName[name.toLowerCase()] = id;
+          }
+        }
         for (final sel in _selectedHomeSections) {
           if (sel.isNotEmpty &&
               !_homeSectionsList.any((s) => s['name'] == sel)) {
@@ -1713,6 +1726,11 @@ class _AddCarScreenState extends State<AddCarScreen> {
         if (_selectedExteriorColor.trim().isEmpty ||
             _selectedExteriorColor == "Select") {
           return "Please select Exterior Color.";
+        }
+        return null;
+      case 5:
+        if (_uploadedImages.isEmpty) {
+          return "Please upload at least one car photo.";
         }
         return null;
       default:

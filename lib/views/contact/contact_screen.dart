@@ -162,41 +162,71 @@ class _ContactScreenState extends State<ContactScreen> {
   }
 
   void _deleteSelected() {
-    final count = _selectedCount;
+    final selectedIds = _enquiries
+        .where((e) => e.isSelected)
+        .map((e) => e.id)
+        .toList();
+    final count = selectedIds.length;
     if (count == 0) return;
 
-    _showConfirmDeleteDialog(() {
-      setState(() {
-        _enquiries.removeWhere((e) => e.isSelected);
-        _selectAll = false;
-      });
-      _pagingController.refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("$count enquiry(ies) deleted successfully!"),
-          backgroundColor: const Color(0xFFDC2626),
-        ),
-      );
+    _showConfirmDeleteDialog(() async {
+      try {
+        await context
+            .read<LeadsViewModel>()
+            .deleteMultipleContactEnquiries(selectedIds);
+        if (!mounted) return;
+        setState(() {
+          _enquiries.removeWhere((e) => e.isSelected);
+          _selectAll = false;
+        });
+        _pagingController.refresh();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("$count enquiry(ies) deleted successfully!"),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     });
   }
 
   void _deleteSingleEnquiry(ContactEnquiry enquiry) {
-    _showConfirmDeleteDialog(() {
-      setState(() {
-        _enquiries.removeWhere((e) => e.id == enquiry.id);
-        if (_enquiries.isEmpty) {
-          _selectAll = false;
-        } else {
-          _selectAll = _enquiries.every((e) => e.isSelected);
-        }
-      });
-      _pagingController.refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Enquiry deleted successfully!"),
-          backgroundColor: Color(0xFFDC2626),
-        ),
-      );
+    _showConfirmDeleteDialog(() async {
+      try {
+        await context.read<LeadsViewModel>().deleteContactEnquiry(enquiry.id);
+        if (!mounted) return;
+        setState(() {
+          _enquiries.removeWhere((e) => e.id == enquiry.id);
+          if (_enquiries.isEmpty) {
+            _selectAll = false;
+          } else {
+            _selectAll = _enquiries.every((e) => e.isSelected);
+          }
+        });
+        _pagingController.refresh();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Enquiry deleted successfully!"),
+            backgroundColor: Color(0xFFDC2626),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     });
   }
 

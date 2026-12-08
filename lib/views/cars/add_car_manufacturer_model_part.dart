@@ -832,30 +832,88 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final newName = editCtrl.text.trim();
-                            if (newName.isNotEmpty) {
-                              setState(() {
-                                final idx = _manufacturers.indexOf(mfg);
-                                if (idx != -1) {
-                                  _manufacturers[idx] = newName;
-                                }
-                                if (_selectedManufacturer == mfg) {
-                                  _selectedManufacturer = newName;
-                                }
-                                if (_hiddenManufacturers.contains(mfg)) {
-                                  _hiddenManufacturers.remove(mfg);
-                                  _hiddenManufacturers.add(newName);
-                                }
-                                if (_modelsByManufacturer.containsKey(mfg)) {
-                                  final models =
-                                      _modelsByManufacturer.remove(mfg)!;
-                                  _modelsByManufacturer[newName] = models;
-                                }
-                              });
-                              onUpdated?.call();
+                            final messenger = ScaffoldMessenger.of(context);
+                            final vm = context.read<InventoryViewModel>();
+                            if (newName.isEmpty) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Please enter Manufacturer Name."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            final id =
+                                _brandIdsByName[mfg.toLowerCase()] ?? '';
+                            if (id.isEmpty) {
+                              Navigator.pop(ctx);
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Manufacturer ID not found."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
                             }
                             Navigator.pop(ctx);
+                            try {
+                              final ok = await vm.updateMasterBrand(
+                                id: id,
+                                name: newName,
+                              );
+                              if (!mounted) return;
+                              if (ok) {
+                                setState(() {
+                                  final idx = _manufacturers.indexOf(mfg);
+                                  if (idx != -1) {
+                                    _manufacturers[idx] = newName;
+                                  }
+                                  if (_selectedManufacturer == mfg) {
+                                    _selectedManufacturer = newName;
+                                  }
+                                  if (_hiddenManufacturers.contains(mfg)) {
+                                    _hiddenManufacturers.remove(mfg);
+                                    _hiddenManufacturers.add(newName);
+                                  }
+                                  if (_modelsByManufacturer.containsKey(mfg)) {
+                                    final models =
+                                        _modelsByManufacturer.remove(mfg)!;
+                                    _modelsByManufacturer[newName] = models;
+                                  }
+                                  _brandIdsByName.remove(mfg.toLowerCase());
+                                  _brandIdsByName[newName.toLowerCase()] = id;
+                                });
+                                await _loadMasterBrands();
+                                onUpdated?.call();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        "Manufacturer updated to '$newName'!"),
+                                    backgroundColor: const Color(0xFF008844),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content:
+                                        Text("Failed to update manufacturer."),
+                                    backgroundColor: Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(e
+                                      .toString()
+                                      .replaceFirst('Exception: ', '')),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF14B8A6),
@@ -954,16 +1012,57 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _manufacturers.remove(mfg);
-                  if (_selectedManufacturer == mfg) {
-                    _selectedManufacturer = "Select";
-                    _selectedModel = "Select manufacturer first";
-                  }
-                });
-                onDeleted?.call();
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                final id = _brandIdsByName[mfg.toLowerCase()] ?? '';
+                if (id.isEmpty) {
+                  Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text("Manufacturer ID not found."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(ctx);
+                try {
+                  final ok = await vm.deleteMasterBrand(id);
+                  if (!mounted) return;
+                  if (ok) {
+                    setState(() {
+                      _manufacturers.remove(mfg);
+                      if (_selectedManufacturer == mfg) {
+                        _selectedManufacturer = "Select";
+                        _selectedModel = "Select manufacturer first";
+                      }
+                    });
+                    await _loadMasterBrands();
+                    onDeleted?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text("Manufacturer '$mfg' deleted successfully!"),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to delete manufacturer."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),

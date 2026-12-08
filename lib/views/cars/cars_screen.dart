@@ -1596,423 +1596,533 @@ class _CarsScreenState extends State<CarsScreen> {
       builder: (ctx) => Dialog(
         backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
         ),
         clipBehavior: Clip.antiAlias,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: SingleChildScrollView(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 12, 12),
+              // Dark Navy Header (matching Audit History format)
+              Container(
+                color: const Color(0xFF0F172A),
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.history_rounded,
-                        color: AppColors.primary,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Vehicle Logs",
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: _isDarkMode
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A),
-                            ),
-                          ),
-                          Container(
-                            margin: const EdgeInsets.only(top: 2),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              v.id,
-                              style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        "Audit History",
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                     IconButton(
-                      icon: Icon(
+                      icon: const Icon(
                         Icons.close,
                         size: 20,
-                        color: _isDarkMode ? Colors.white60 : Colors.black45,
+                        color: Color(0xFF2DD4BF),
                       ),
                       onPressed: () => Navigator.pop(ctx),
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 34, minHeight: 34),
                     ),
                   ],
                 ),
               ),
-              Divider(
-                height: 1,
-                thickness: 1,
-                color: _isDarkMode
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFF1F5F9),
-              ),
-              // Body Content
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                child: Column(
-                  children: [
-                    // Vehicle Info Card
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: _isDarkMode
-                            ? const Color(0xFF0F172A)
-                            : const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: _isDarkMode
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFE2E8F0),
+              // Live Audit Logs from GET /api/admin/cars/{id}/audit
+              Flexible(
+                child: FutureBuilder<List<Map<String, dynamic>>>(
+                  future: auditFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 36),
+                        child: Center(
+                          child: SizedBox(
+                            width: 26,
+                            height: 26,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: Color(0xFF14B8A6),
+                            ),
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        children: [
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                          child: Text(
+                            "Failed to load audit logs",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              color: Colors.redAccent,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    final logs = snapshot.data ?? const [];
+                    if (logs.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                          child: Text(
+                            "No audit logs found",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              color: _isDarkMode
+                                  ? Colors.white60
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    final topActor = _pickAuditActor(logs.first);
+                    final topIp = _pickAuditField(logs.first, const [
+                      'ip_address',
+                      'ip',
+                      'client_ip',
+                      'user_ip',
+                    ]);
+                    final initials = _auditInitials(topActor);
+
+                    // Group logs by date label preserving API order
+                    final grouped =
+                        <String, List<Map<String, dynamic>>>{};
+                    for (final log in logs) {
+                      final rawTs = _pickAuditRawTimestamp(log);
+                      final dateLabel = _formatAuditDateLabel(rawTs);
+                      final key = dateLabel.isNotEmpty ? dateLabel : 'Recent';
+                      grouped.putIfAbsent(key, () => []).add(log);
+                    }
+                    final showingRange =
+                        _formatAuditRangeLabel(grouped.keys.toList());
+
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (topActor.isNotEmpty || topIp.isNotEmpty)
                           Container(
-                            padding: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 10),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.directions_car_filled_outlined,
-                              size: 18,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  v.makeModel,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: _isDarkMode
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  "${v.condition} • ${v.year}",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11.5,
-                                    color: _isDarkMode
-                                        ? Colors.white60
-                                        : const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    // Live Audit Logs from GET /api/admin/cars/{id}/audit
-                    FutureBuilder<List<Map<String, dynamic>>>(
-                      future: auditFuture,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 20),
-                            child: Center(
-                              child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2.2),
-                              ),
-                            ),
-                          );
-                        }
-                        if (snapshot.hasError) {
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            child: Text(
-                              "Failed to load audit logs",
-                              style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                color: Colors.redAccent,
-                              ),
-                            ),
-                          );
-                        }
-                        final logs = snapshot.data ?? const [];
-                        if (logs.isEmpty) {
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            child: Text(
-                              "No audit logs found",
-                              style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                color: _isDarkMode
-                                    ? Colors.white60
-                                    : const Color(0xFF64748B),
-                              ),
-                            ),
-                          );
-                        }
-                        return Column(
-                          children: logs.map((log) {
-                            final action = _pickAuditField(
-                                log,
-                                const [
-                                  'action',
-                                  'event',
-                                  'title',
-                                  'type',
-                                ],
-                                fallback: 'Update');
-                            final actor = _pickAuditActor(log);
-                            final ip = _pickAuditField(log, const [
-                              'ip_address',
-                              'ip',
-                              'client_ip',
-                              'user_ip',
-                            ]);
-                            final date =
-                                _formatAuditDate(_pickAuditField(log, const [
-                              'created_at',
-                              'logged_at',
-                              'performed_at',
-                              'changed_at',
-                              'action_at',
-                              'audit_date',
-                              'date_time',
-                              'datetime',
-                              'date',
-                              'timestamp',
-                              'updated_at',
-                            ]));
-                            final changes = _formatAuditChanges(log, action);
-                            return Container(
-                              width: double.infinity,
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: _isDarkMode
-                                    ? const Color(0xFF0F172A)
-                                    : const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
+                              color: _isDarkMode
+                                  ? const Color(0xFF1E293B)
+                                  : Colors.white,
+                              border: Border(
+                                bottom: BorderSide(
                                   color: _isDarkMode
                                       ? const Color(0xFF334155)
                                       : const Color(0xFFE2E8F0),
                                 ),
                               ),
+                            ),
+                            child: Row(
+                              children: [
+                                if (topActor.isNotEmpty) ...[
+                                  CircleAvatar(
+                                    radius: 13,
+                                    backgroundColor: const Color(0xFF0F766E),
+                                    child: Text(
+                                      initials,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      topActor,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: _isDarkMode
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ] else
+                                  const Spacer(),
+                                if (topIp.isNotEmpty)
+                                  Text(
+                                    "IP: $topIp",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11.5,
+                                      color: _isDarkMode
+                                          ? Colors.white60
+                                          : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        Flexible(
+                          child: Container(
+                            color: _isDarkMode
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF8FAFC),
+                            child: SingleChildScrollView(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 14, 16, 16),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFECFEFF),
-                                          borderRadius:
-                                              BorderRadius.circular(5),
-                                        ),
-                                        child: Text(
-                                          action,
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: const Color(0xFF0891B2),
-                                            letterSpacing: 0.3,
-                                          ),
-                                        ),
-                                      ),
-                                      if (date.isNotEmpty)
-                                        Flexible(
-                                          child: Text(
-                                            date,
-                                            textAlign: TextAlign.right,
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 11,
-                                              color: _isDarkMode
-                                                  ? Colors.white60
-                                                  : const Color(0xFF64748B),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  if (actor.isNotEmpty ||
-                                      ip.isNotEmpty ||
-                                      changes.isNotEmpty)
-                                    const SizedBox(height: 12),
-                                  if (actor.isNotEmpty || ip.isNotEmpty) ...[
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        SizedBox(
-                                          width: 68,
-                                          child: Text(
-                                            "By",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w500,
-                                              color: _isDarkMode
-                                                  ? Colors.white54
-                                                  : const Color(0xFF64748B),
-                                            ),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              if (actor.isNotEmpty)
-                                                Text(
-                                                  actor,
-                                                  style: GoogleFonts.poppins(
-                                                    fontSize: 12.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: _isDarkMode
-                                                        ? Colors.white
-                                                        : const Color(
-                                                            0xFF0F172A),
-                                                  ),
-                                                ),
-                                              if (ip.isNotEmpty)
-                                                Text(
-                                                  ip,
-                                                  style: GoogleFonts.poppins(
-                                                    fontSize: 11,
-                                                    color: _isDarkMode
-                                                        ? Colors.white54
-                                                        : const Color(
-                                                            0xFF64748B),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (changes.isNotEmpty)
-                                      const SizedBox(height: 10),
-                                  ],
-                                  if (changes.isNotEmpty)
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        SizedBox(
-                                          width: 68,
-                                          child: Text(
-                                            "Changes",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w500,
-                                              color: _isDarkMode
-                                                  ? Colors.white54
-                                                  : const Color(0xFF64748B),
-                                            ),
-                                          ),
-                                        ),
-                                        Flexible(
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 10, vertical: 5),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF10B981)
-                                                  .withValues(alpha: 0.14),
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              changes,
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w500,
-                                                color: const Color(0xFF059669),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                ],
+                                children: grouped.entries.map((entry) {
+                                  return _buildAuditDateGroup(
+                                    dateLabel: entry.key,
+                                    items: entry.value,
+                                    topActor: topActor,
+                                    topIp: topIp,
+                                  );
+                                }).toList(),
                               ),
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              // Footer Action
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 40,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(
-                      "Close",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _isDarkMode
+                                ? const Color(0xFF1E293B)
+                                : Colors.white,
+                            border: Border(
+                              top: BorderSide(
+                                color: _isDarkMode
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  showingRange,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    color: _isDarkMode
+                                        ? Colors.white60
+                                        : const Color(0xFF64748B),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              ElevatedButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFCCFBF1),
+                                  foregroundColor: const Color(0xFF0F766E),
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 8),
+                                  minimumSize: const Size(0, 34),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                child: Text(
+                                  "Close",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildAuditDateGroup({
+    required String dateLabel,
+    required List<Map<String, dynamic>> items,
+    required String topActor,
+    required String topIp,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            dateLabel,
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        ...items.asMap().entries.map((e) {
+          final isLast = e.key == items.length - 1;
+          return _buildAuditTimelineEntry(
+            log: e.value,
+            isLastInGroup: isLast,
+            topActor: topActor,
+            topIp: topIp,
+          );
+        }),
+        const SizedBox(height: 6),
+      ],
+    );
+  }
+
+  Widget _buildAuditTimelineEntry({
+    required Map<String, dynamic> log,
+    required bool isLastInGroup,
+    required String topActor,
+    required String topIp,
+  }) {
+    final action = _pickAuditField(
+      log,
+      const ['action', 'event', 'title', 'type'],
+      fallback: 'UPDATE',
+    ).toUpperCase();
+    final rawTs = _pickAuditRawTimestamp(log);
+    final timeLabel = _formatAuditTimeLabel(rawTs);
+    final actor = _pickAuditActor(log);
+    final ip = _pickAuditField(
+      log,
+      const ['ip_address', 'ip', 'client_ip', 'user_ip'],
+    );
+    final diffs = _extractAuditDiffs(log);
+    final isInsert = action == 'INSERT' || action == 'CREATE';
+    final emptyText = isInsert ? 'New Record Created' : 'Empty update payload';
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Timeline Rail + Dot
+          SizedBox(
+            width: 22,
+            child: Column(
+              children: [
+                const SizedBox(height: 4),
+                Container(
+                  width: 11,
+                  height: 11,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF0F766E),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                if (!isLastInGroup)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: const Color(0xFF99F6E4),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Entry Content
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        timeLabel.isNotEmpty ? timeLabel : action,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: _isDarkMode
+                              ? Colors.white70
+                              : const Color(0xFF334155),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: _isDarkMode
+                              ? const Color(0xFF1E293B)
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                            color: const Color(0xFF99F6E4),
+                          ),
+                        ),
+                        child: Text(
+                          action,
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0F766E),
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if ((actor.isNotEmpty && actor != topActor) ||
+                      (ip.isNotEmpty && ip != topIp))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        [
+                          if (actor.isNotEmpty && actor != topActor) actor,
+                          if (ip.isNotEmpty && ip != topIp) 'IP: $ip',
+                        ].join(' • '),
+                        style: GoogleFonts.poppins(
+                          fontSize: 10.5,
+                          color: _isDarkMode
+                              ? Colors.white54
+                              : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  if (diffs.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(
+                        emptyText,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontStyle: FontStyle.italic,
+                          color: _isDarkMode
+                              ? Colors.white54
+                              : const Color(0xFF64748B),
+                        ),
+                      ),
+                    )
+                  else
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 11, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: _isDarkMode
+                            ? const Color(0xFF1E293B)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _isDarkMode
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: diffs.map((d) {
+                          if (d['plain'] != null) {
+                            return Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 1.5),
+                              child: Text(
+                                d['plain']!,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 11.5,
+                                  color: _isDarkMode
+                                      ? Colors.white70
+                                      : const Color(0xFF1E293B),
+                                ),
+                              ),
+                            );
+                          }
+                          final field = d['field'] ?? '';
+                          final oldVal = d['old'] ?? '';
+                          final newVal = d['new'] ?? '';
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 1.5),
+                            child: Text.rich(
+                              TextSpan(
+                                style: GoogleFonts.poppins(fontSize: 11.5),
+                                children: [
+                                  if (field.isNotEmpty)
+                                    TextSpan(
+                                      text: "$field: ",
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: _isDarkMode
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  TextSpan(
+                                    text: oldVal.isNotEmpty
+                                        ? oldVal
+                                        : '(empty)',
+                                    style: TextStyle(
+                                      color: const Color(0xFFB91C1C),
+                                      fontStyle: oldVal.isEmpty
+                                          ? FontStyle.italic
+                                          : FontStyle.normal,
+                                    ),
+                                  ),
+                                  const TextSpan(
+                                    text: " → ",
+                                    style: TextStyle(
+                                      color: Color(0xFF475569),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: newVal.isNotEmpty
+                                        ? newVal
+                                        : '(empty)',
+                                    style: TextStyle(
+                                      color: const Color(0xFF0F766E),
+                                      fontStyle: newVal.isEmpty
+                                          ? FontStyle.italic
+                                          : FontStyle.normal,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2030,6 +2140,36 @@ class _CarsScreenState extends State<CarsScreen> {
       }
     }
     return fallback;
+  }
+
+  String _pickAuditRawTimestamp(Map<String, dynamic> log) =>
+      _pickAuditField(log, const [
+        'created_at',
+        'logged_at',
+        'performed_at',
+        'changed_at',
+        'action_at',
+        'audit_date',
+        'date_time',
+        'datetime',
+        'date',
+        'timestamp',
+        'updated_at',
+      ]);
+
+  String _auditInitials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) {
+      return parts.first
+          .substring(0, parts.first.length >= 2 ? 2 : 1)
+          .toUpperCase();
+    }
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   String _pickAuditActor(Map<String, dynamic> log) {
@@ -2061,19 +2201,138 @@ class _CarsScreenState extends State<CarsScreen> {
     return '';
   }
 
-  String _formatAuditDate(String raw) {
+  String _formatAuditDateLabel(String raw) {
     if (raw.isEmpty) return '';
     final dt = DateTime.tryParse(raw);
     if (dt == null) return raw;
+    final local = dt.toLocal();
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[local.month - 1]} ${local.day}, ${local.year}';
+  }
+
+  String _formatAuditRangeLabel(List<String> dateLabels) {
+    if (dateLabels.isEmpty) return '';
+    String shortLabel(String full) {
+      final commaIdx = full.indexOf(',');
+      return commaIdx != -1 ? full.substring(0, commaIdx).trim() : full;
+    }
+
+    final newest = shortLabel(dateLabels.first);
+    final oldest = shortLabel(dateLabels.last);
+    if (newest == oldest) return 'Showing $newest';
+    return 'Showing $oldest – $newest';
+  }
+
+  String _formatAuditTimeLabel(String raw) {
+    if (raw.isEmpty) return '';
+    final dt = DateTime.tryParse(raw);
+    if (dt == null) return '';
     final local = dt.toLocal();
     final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
     final amPm = local.hour >= 12 ? 'PM' : 'AM';
     final min = local.minute.toString().padLeft(2, '0');
     final sec = local.second.toString().padLeft(2, '0');
-    return '${local.month}/${local.day}/${local.year}, $hour12:$min:$sec $amPm';
+    return '$hour12:$min:$sec $amPm';
   }
 
-  String _formatAuditChanges(Map<String, dynamic> log, String action) {
+  String _humanizeAuditKey(String key) {
+    final words = key
+        .replaceAll('_', ' ')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty);
+    return words.map((w) {
+      final lower = w.toLowerCase();
+      if (lower == 'seo' || lower == 'rto' || lower == 'ip' || lower == 'id') {
+        return lower.toUpperCase();
+      }
+      return '${lower[0].toUpperCase()}${lower.substring(1)}';
+    }).join(' ');
+  }
+
+  List<Map<String, String>> _extractAuditDiffs(Map<String, dynamic> log) {
+    final result = <Map<String, String>>[];
+
+    final rawChanges = log['changes'];
+    if (rawChanges is Map && rawChanges.isNotEmpty) {
+      rawChanges.forEach((k, v) {
+        final label = _humanizeAuditKey(k.toString());
+        if (v is Map &&
+            (v.containsKey('old') ||
+                v.containsKey('new') ||
+                v.containsKey('from') ||
+                v.containsKey('to'))) {
+          final oldStr = (v['old'] ?? v['from'] ?? '').toString().trim();
+          final newStr = (v['new'] ?? v['to'] ?? '').toString().trim();
+          result.add({
+            'field': label,
+            'old': oldStr.isEmpty ? 'undefined' : oldStr,
+            'new': newStr,
+          });
+        } else {
+          result.add({'plain': '$label: $v'});
+        }
+      });
+      if (result.isNotEmpty) return result;
+    }
+
+    if (rawChanges is String && rawChanges.trim().isNotEmpty) {
+      for (final line in rawChanges.trim().split('\n')) {
+        final t = line.trim();
+        if (t.isEmpty) continue;
+        final arrowIdx =
+            t.contains('→') ? t.indexOf('→') : t.indexOf('->');
+        if (arrowIdx != -1) {
+          final arrowLen = t.contains('→') ? 1 : 2;
+          final left = t.substring(0, arrowIdx).trim();
+          final right = t.substring(arrowIdx + arrowLen).trim();
+          final colonIdx = left.indexOf(':');
+          if (colonIdx != -1) {
+            result.add({
+              'field': left.substring(0, colonIdx).trim(),
+              'old': left.substring(colonIdx + 1).trim(),
+              'new': right,
+            });
+            continue;
+          }
+        }
+        result.add({'plain': t});
+      }
+      if (result.isNotEmpty) return result;
+    }
+
+    final oldVals = log['old_values'] ?? log['old_data'] ?? log['old'];
+    final newVals = log['new_values'] ?? log['new_data'] ?? log['new'];
+    if (newVals is Map && newVals.isNotEmpty) {
+      final oldMap = oldVals is Map ? oldVals : const {};
+      newVals.forEach((k, v) {
+        final oldRaw = oldMap[k];
+        final oldStr = oldRaw == null ? 'undefined' : oldRaw.toString().trim();
+        final newStr = v?.toString().trim() ?? '';
+        if (oldRaw?.toString().trim() != newStr) {
+          result.add({
+            'field': _humanizeAuditKey(k.toString()),
+            'old': oldStr,
+            'new': newStr,
+          });
+        }
+      });
+      if (result.isNotEmpty) return result;
+    }
+
     final direct = _pickAuditField(log, const [
       'changes_text',
       'summary',
@@ -2082,39 +2341,9 @@ class _CarsScreenState extends State<CarsScreen> {
       'details',
       'remarks',
     ]);
-    if (direct.isNotEmpty) return direct;
-
-    final rawChanges = log['changes'];
-    if (rawChanges is String && rawChanges.trim().isNotEmpty) {
-      return rawChanges.trim();
+    if (direct.isNotEmpty) {
+      result.add({'plain': direct});
     }
-    if (rawChanges is Map && rawChanges.isNotEmpty) {
-      return rawChanges.entries.map((e) {
-        final v = e.value;
-        if (v is Map && (v.containsKey('old') || v.containsKey('new'))) {
-          return '${e.key}: ${v['old'] ?? '-'} -> ${v['new'] ?? '-'}';
-        }
-        return '${e.key}: $v';
-      }).join('\n');
-    }
-
-    final oldVals = log['old_values'] ?? log['old_data'] ?? log['old'];
-    final newVals = log['new_values'] ?? log['new_data'] ?? log['new'];
-    if (newVals is Map && newVals.isNotEmpty) {
-      final oldMap = oldVals is Map ? oldVals : const {};
-      final lines = <String>[];
-      newVals.forEach((k, v) {
-        final oldV = oldMap[k];
-        if (oldV != null && oldV.toString() != v.toString()) {
-          lines.add('$k: $oldV -> $v');
-        }
-      });
-      if (lines.isNotEmpty) return lines.join('\n');
-    }
-
-    if (action.toUpperCase() == 'INSERT') {
-      return 'New Record Created';
-    }
-    return '';
+    return result;
   }
 }

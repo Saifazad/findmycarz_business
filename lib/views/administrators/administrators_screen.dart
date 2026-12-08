@@ -1203,7 +1203,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                     ),
                   ),
                 );
-                messenger.showSnackBar(
+                ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
                       "Switched session to ${admin.fullName} (@${admin.username}) 🔑",

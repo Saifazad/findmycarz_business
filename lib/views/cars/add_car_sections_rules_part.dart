@@ -389,28 +389,69 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     );
   }
 
-  void _saveNewHomeSection() {
+  Future<void> _saveNewHomeSection() async {
     final val = _newHomeSectionNameCtrl.text.trim();
-    if (val.isNotEmpty) {
-      setState(() {
-        final existingIndex = _homeSectionsList.indexWhere((item) =>
-            (item["name"] as String).toLowerCase() == val.toLowerCase());
-        if (existingIndex == -1) {
-          _homeSectionsList.insert(0, {
-            "name": val,
-            "hasPriceTabs": _newHomeSectionHasPriceTabs,
-          });
-        } else {
-          _homeSectionsList[existingIndex]["hasPriceTabs"] =
-              _newHomeSectionHasPriceTabs;
-        }
-        if (!_selectedHomeSections.contains(val)) {
-          _selectedHomeSections.add(val);
-        }
-        _isAddingHomeSection = false;
-        _newHomeSectionNameCtrl.clear();
-        _newHomeSectionHasPriceTabs = false;
-      });
+    final messenger = ScaffoldMessenger.of(context);
+    if (val.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text("Please enter Section Name."),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
+    final hasPriceTabs = _newHomeSectionHasPriceTabs;
+    final vm = context.read<InventoryViewModel>();
+    try {
+      final ok = await vm.createMasterHomeSection(
+        name: val,
+        hasPriceTabs: hasPriceTabs,
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          final existingIndex = _homeSectionsList.indexWhere((item) =>
+              (item["name"] as String).toLowerCase() == val.toLowerCase());
+          if (existingIndex == -1) {
+            _homeSectionsList.insert(0, {
+              "name": val,
+              "hasPriceTabs": hasPriceTabs,
+            });
+          } else {
+            _homeSectionsList[existingIndex]["hasPriceTabs"] = hasPriceTabs;
+          }
+          if (!_selectedHomeSections.contains(val)) {
+            _selectedHomeSections.add(val);
+          }
+          _isAddingHomeSection = false;
+          _newHomeSectionNameCtrl.clear();
+          _newHomeSectionHasPriceTabs = false;
+        });
+        await _loadMasterHomeSections();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text("Home Section '$val' added successfully!"),
+            backgroundColor: const Color(0xFF008844),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text("Failed to add home section."),
+            backgroundColor: Color(0xFFDC2626),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
     }
   }
 
@@ -771,29 +812,90 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final val = editCtrl.text.trim();
-                            if (val.isNotEmpty) {
-                              setState(() {
-                                final idx = _homeSectionsList
-                                    .indexWhere((item) => item["name"] == name);
-                                if (idx != -1) {
-                                  _homeSectionsList[idx] = {
-                                    "name": val,
-                                    "hasPriceTabs": hasPriceTabs,
-                                  };
-                                }
-                                if (_selectedHomeSections.contains(name)) {
-                                  _selectedHomeSections.remove(name);
-                                  _selectedHomeSections.add(val);
-                                }
-                                if (_hiddenHomeSections.contains(name)) {
-                                  _hiddenHomeSections.remove(name);
-                                  _hiddenHomeSections.add(val);
-                                }
-                              });
-                              onUpdated?.call();
+                            final messenger = ScaffoldMessenger.of(context);
+                            final vm = context.read<InventoryViewModel>();
+                            if (val.isEmpty) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Please enter Section Name."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            final id =
+                                _homeSectionIdsByName[name.toLowerCase()] ?? '';
+                            if (id.isEmpty) {
                               Navigator.pop(ctx);
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Home Section ID not found."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            Navigator.pop(ctx);
+                            try {
+                              final ok = await vm.updateMasterHomeSection(
+                                id: id,
+                                name: val,
+                                hasPriceTabs: hasPriceTabs,
+                              );
+                              if (!mounted) return;
+                              if (ok) {
+                                setState(() {
+                                  final idx = _homeSectionsList
+                                      .indexWhere((item) => item["name"] == name);
+                                  if (idx != -1) {
+                                    _homeSectionsList[idx] = {
+                                      "id": id,
+                                      "name": val,
+                                      "hasPriceTabs": hasPriceTabs,
+                                    };
+                                  }
+                                  if (_selectedHomeSections.contains(name)) {
+                                    _selectedHomeSections.remove(name);
+                                    _selectedHomeSections.add(val);
+                                  }
+                                  if (_hiddenHomeSections.contains(name)) {
+                                    _hiddenHomeSections.remove(name);
+                                    _hiddenHomeSections.add(val);
+                                  }
+                                  _homeSectionIdsByName
+                                      .remove(name.toLowerCase());
+                                  _homeSectionIdsByName[val.toLowerCase()] = id;
+                                });
+                                await _loadMasterHomeSections();
+                                onUpdated?.call();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        "Home Section updated to '$val'!"),
+                                    backgroundColor: const Color(0xFF008844),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content:
+                                        Text("Failed to update home section."),
+                                    backgroundColor: Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(e
+                                      .toString()
+                                      .replaceFirst('Exception: ', '')),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
                             }
                           },
                           style: ElevatedButton.styleFrom(
@@ -893,14 +995,58 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _homeSectionsList.removeWhere((item) => item["name"] == name);
-                  _selectedHomeSections.remove(name);
-                  _hiddenHomeSections.remove(name);
-                });
-                onDeleted?.call();
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                final id = _homeSectionIdsByName[name.toLowerCase()] ?? '';
+                if (id.isEmpty) {
+                  Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text("Home Section ID not found."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(ctx);
+                try {
+                  final ok = await vm.deleteMasterHomeSection(id);
+                  if (!mounted) return;
+                  if (ok) {
+                    setState(() {
+                      _homeSectionsList
+                          .removeWhere((item) => item["name"] == name);
+                      _selectedHomeSections.remove(name);
+                      _hiddenHomeSections.remove(name);
+                      _homeSectionIdsByName.remove(name.toLowerCase());
+                    });
+                    await _loadMasterHomeSections();
+                    onDeleted?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content:
+                            Text("Home Section '$name' deleted successfully!"),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to delete home section."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),

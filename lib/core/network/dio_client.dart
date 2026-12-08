@@ -11,6 +11,13 @@ class DioClient {
 
   // Singleton instance
   static final DioClient _instance = DioClient._internal();
+  static String? _impersonatedToken;
+
+  static void setImpersonatedToken(String? token) {
+    final trimmed = token?.trim();
+    _impersonatedToken =
+        (trimmed != null && trimmed.isNotEmpty) ? trimmed : null;
+  }
 
   factory DioClient() => _instance;
 
@@ -39,17 +46,21 @@ class DioClient {
             options.contentType =
                 'multipart/form-data; boundary=${formData.boundary}';
           }
-          try {
-            final prefs = await SharedPreferences.getInstance();
-            final token = prefs.getString('business_auth_token');
-            if (token != null && token.isNotEmpty) {
-              options.headers['Authorization'] = 'Bearer $token';
-            }
-          } catch (_) {}
+          if (_impersonatedToken != null && _impersonatedToken!.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $_impersonatedToken';
+          } else {
+            try {
+              final prefs = await SharedPreferences.getInstance();
+              final token = prefs.getString('business_auth_token');
+              if (token != null && token.isNotEmpty) {
+                options.headers['Authorization'] = 'Bearer $token';
+              }
+            } catch (_) {}
+          }
           return handler.next(options);
         },
         onError: (DioException e, handler) async {
-          if (e.response?.statusCode == 401) {
+          if (e.response?.statusCode == 401 && _impersonatedToken == null) {
             try {
               final prefs = await SharedPreferences.getInstance();
               await prefs.remove('business_auth_token');
@@ -168,7 +179,7 @@ class DioClient {
 class VMDeveloperLogInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    final String requestPath = "${options.baseUrl}${options.path}";
+    final String requestPath = options.uri.toString();
     final StringBuffer logBuffer = StringBuffer();
     logBuffer.writeln("--> [API REQUEST] ${options.method} $requestPath");
     if (options.queryParameters.isNotEmpty) {
@@ -193,8 +204,7 @@ class VMDeveloperLogInterceptor extends Interceptor {
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
-    final String requestPath =
-        "${response.requestOptions.baseUrl}${response.requestOptions.path}";
+    final String requestPath = response.requestOptions.uri.toString();
     final StringBuffer logBuffer = StringBuffer();
     logBuffer.writeln(
         "<-- [API RESPONSE] ${response.requestOptions.method} $requestPath");
@@ -218,8 +228,7 @@ class VMDeveloperLogInterceptor extends Interceptor {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    final String requestPath =
-        "${err.requestOptions.baseUrl}${err.requestOptions.path}";
+    final String requestPath = err.requestOptions.uri.toString();
     final response = err.response;
     final StringBuffer logBuffer = StringBuffer();
     logBuffer.writeln("[API ERROR] ${err.requestOptions.method} $requestPath");

@@ -363,6 +363,22 @@ class InventoryViewModel extends ChangeNotifier {
         imagePath: imagePath,
       );
 
+  /// Update an existing brand/manufacturer via POST /fmc@1357admin/api/master-data/store
+  Future<bool> updateMasterBrand({
+    required String id,
+    required String name,
+    String? imagePath,
+  }) {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return Future.value(false);
+    return _createMasterDataItem(
+      type: 'brand',
+      name: name,
+      imagePath: imagePath,
+      extraFields: {'id': cleanId},
+    );
+  }
+
   /// Create a new body type via POST /fmc@1357admin/api/master-data/store
   Future<bool> createMasterBodyType({
     required String name,
@@ -373,6 +389,22 @@ class InventoryViewModel extends ChangeNotifier {
         name: name,
         imagePath: imagePath,
       );
+
+  /// Update an existing body type via POST /fmc@1357admin/api/master-data/store
+  Future<bool> updateMasterBodyType({
+    required String id,
+    required String name,
+    String? imagePath,
+  }) {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return Future.value(false);
+    return _createMasterDataItem(
+      type: 'body_type',
+      name: name,
+      imagePath: imagePath,
+      extraFields: {'id': cleanId},
+    );
+  }
 
   /// Create a new exterior color via POST /fmc@1357admin/api/master-data/store
   Future<bool> createMasterColor({
@@ -390,12 +422,80 @@ class InventoryViewModel extends ChangeNotifier {
         },
       );
 
+  /// Update an existing exterior color via POST /fmc@1357admin/api/master-data/store
+  Future<bool> updateMasterColor({
+    required String id,
+    required String name,
+    String? colorCode,
+    String? imagePath,
+  }) {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return Future.value(false);
+    return _createMasterDataItem(
+      type: 'color',
+      name: name,
+      imagePath: imagePath,
+      extraFields: {
+        'id': cleanId,
+        if (colorCode != null && colorCode.trim().isNotEmpty)
+          'color_code': colorCode.trim(),
+      },
+    );
+  }
+
   /// Create a new feature via POST /fmc@1357admin/api/master-data/store
   Future<bool> createMasterFeature({required String name}) =>
       _createMasterDataItem(
         type: 'feature',
         name: name,
       );
+
+  /// Update an existing feature via POST /fmc@1357admin/api/master-data/store
+  Future<bool> updateMasterFeature({
+    required String id,
+    required String name,
+  }) {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return Future.value(false);
+    return _createMasterDataItem(
+      type: 'feature',
+      name: name,
+      extraFields: {'id': cleanId},
+    );
+  }
+
+  /// Create a new home section via POST /fmc@1357admin/api/master-data/store
+  Future<bool> createMasterHomeSection({
+    required String name,
+    bool hasPriceTabs = false,
+  }) =>
+      _createMasterDataItem(
+        type: 'home_panel',
+        name: name,
+        extraFields: {
+          'panel_type': hasPriceTabs ? 'price_tabs' : 'default',
+          'has_price_tabs': hasPriceTabs ? '1' : '0',
+        },
+      );
+
+  /// Update an existing home section via POST /fmc@1357admin/api/master-data/store
+  Future<bool> updateMasterHomeSection({
+    required String id,
+    required String name,
+    bool hasPriceTabs = false,
+  }) {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return Future.value(false);
+    return _createMasterDataItem(
+      type: 'home_panel',
+      name: name,
+      extraFields: {
+        'id': cleanId,
+        'panel_type': hasPriceTabs ? 'price_tabs' : 'default',
+        'has_price_tabs': hasPriceTabs ? '1' : '0',
+      },
+    );
+  }
 
   /// Delete a master data item via POST /fmc@1357admin/api/master-data/delete
   Future<bool> _deleteMasterDataItem({
@@ -407,22 +507,35 @@ class InventoryViewModel extends ChangeNotifier {
 
     final response = await _dioClient.post(
       '${ApiConfig.siteUrl}/fmc@1357admin/api/master-data/delete',
-      data: FormData.fromMap({
+      data: {
         'type': type,
+        'table': type,
         'id': cleanId,
-      }),
+      },
     );
 
     return response.statusCode == 200 || response.statusCode == 204;
   }
 
+  /// Delete a brand/manufacturer via POST /fmc@1357admin/api/master-data/delete
+  Future<bool> deleteMasterBrand(String id) =>
+      _deleteMasterDataItem(type: 'brand', id: id);
+
   /// Delete a body type via POST /fmc@1357admin/api/master-data/delete
   Future<bool> deleteMasterBodyType(String id) =>
       _deleteMasterDataItem(type: 'body_type', id: id);
 
+  /// Delete an exterior color via POST /fmc@1357admin/api/master-data/delete
+  Future<bool> deleteMasterColor(String id) =>
+      _deleteMasterDataItem(type: 'color', id: id);
+
   /// Delete a feature via POST /fmc@1357admin/api/master-data/delete
   Future<bool> deleteMasterFeature(String id) =>
       _deleteMasterDataItem(type: 'feature', id: id);
+
+  /// Delete a home section via POST /fmc@1357admin/api/master-data/delete
+  Future<bool> deleteMasterHomeSection(String id) =>
+      _deleteMasterDataItem(type: 'car_home_panel', id: id);
 
   /// Fetch master brands/manufacturers with IDs from GET /master/brands
   Future<List<Map<String, String>>> fetchMasterBrandsWithIds() =>
@@ -557,12 +670,14 @@ class InventoryViewModel extends ChangeNotifier {
         final colors = <Map<String, String>>[];
         final seen = <String>{};
         for (final item in rawList) {
+          String id = '';
           String name = '';
           String hex = '';
           if (item is String) {
             name = item.trim();
           } else if (item is Map) {
             final map = Map<String, dynamic>.from(item);
+            id = (map['id'] ?? map['color_id'] ?? '').toString().trim();
             name = (map['name'] ??
                     map['color_name'] ??
                     map['title'] ??
@@ -579,7 +694,7 @@ class InventoryViewModel extends ChangeNotifier {
                 .trim();
           }
           if (name.isNotEmpty && seen.add(name.toLowerCase())) {
-            colors.add({'name': name, 'hex': hex});
+            colors.add({'id': id, 'name': name, 'hex': hex});
           }
         }
         return colors;
@@ -756,12 +871,14 @@ class InventoryViewModel extends ChangeNotifier {
         final sections = <Map<String, dynamic>>[];
         final seen = <String>{};
         for (final item in rawList) {
+          String id = '';
           String name = '';
           bool hasPriceTabs = false;
           if (item is String) {
             name = item.trim();
           } else if (item is Map) {
             final map = Map<String, dynamic>.from(item);
+            id = (map['id'] ?? map['section_id'] ?? '').toString().trim();
             name = (map['name'] ??
                     map['section_name'] ??
                     map['title'] ??
@@ -776,7 +893,7 @@ class InventoryViewModel extends ChangeNotifier {
                 rawTabs?.toString().toLowerCase() == 'true';
           }
           if (name.isNotEmpty && seen.add(name.toLowerCase())) {
-            sections.add({'name': name, 'hasPriceTabs': hasPriceTabs});
+            sections.add({'id': id, 'name': name, 'hasPriceTabs': hasPriceTabs});
           }
         }
         return sections;
