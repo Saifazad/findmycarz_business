@@ -161,41 +161,73 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
   }
 
   void _deleteSelected() {
-    final count = _selectedCount;
+    final selectedIds = _leads
+        .where((l) => l.isSelected)
+        .map((l) => l.dbId.trim().isNotEmpty ? l.dbId.trim() : l.id.trim())
+        .toList();
+    final count = selectedIds.length;
     if (count == 0) return;
 
-    _showConfirmDeleteDialog(() {
-      setState(() {
-        _leads.removeWhere((l) => l.isSelected);
-        _selectAll = false;
-      });
-      _pagingController.refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("$count lead(s) deleted successfully!"),
-          backgroundColor: const Color(0xFFDC2626),
-        ),
-      );
+    _showConfirmDeleteDialog(() async {
+      try {
+        await context
+            .read<LeadsViewModel>()
+            .deleteMultipleInsuranceLeads(selectedIds);
+        if (!mounted) return;
+        setState(() {
+          _leads.removeWhere((l) => l.isSelected);
+          _selectAll = false;
+        });
+        _pagingController.refresh();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("$count lead(s) deleted successfully!"),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     });
   }
 
   void _deleteLead(InsuranceLead lead) {
-    _showConfirmDeleteDialog(() {
-      setState(() {
-        _leads.removeWhere((l) => l.id == lead.id);
-        if (_leads.isEmpty) {
-          _selectAll = false;
-        } else {
-          _selectAll = _leads.every((l) => l.isSelected);
-        }
-      });
-      _pagingController.refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Lead ${lead.id} deleted successfully!"),
-          backgroundColor: const Color(0xFFDC2626),
-        ),
-      );
+    _showConfirmDeleteDialog(() async {
+      final apiId =
+          lead.dbId.trim().isNotEmpty ? lead.dbId.trim() : lead.id.trim();
+      try {
+        await context.read<LeadsViewModel>().deleteInsuranceLead(apiId);
+        if (!mounted) return;
+        setState(() {
+          _leads.removeWhere((l) => l.id == lead.id);
+          if (_leads.isEmpty) {
+            _selectAll = false;
+          } else {
+            _selectAll = _leads.every((l) => l.isSelected);
+          }
+        });
+        _pagingController.refresh();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Lead ${lead.id} deleted successfully!"),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     });
   }
 
