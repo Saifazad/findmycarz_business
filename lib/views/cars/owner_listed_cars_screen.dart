@@ -308,11 +308,15 @@ class _OwnerListedCarsScreenState extends State<OwnerListedCarsScreen> {
   }
 
   Widget _buildCarCard(OwnerListedCar car) {
-    final isActive = car.status == "Active";
+    final statusLower = car.status.trim().toLowerCase();
+    final isActive = statusLower == "active" || statusLower == "published";
+    final dividerColor =
+        _isDarkMode ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
+    final mutedColor =
+        _isDarkMode ? Colors.grey.shade400 : const Color(0xFF64748B);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(14),
@@ -322,310 +326,349 @@ class _OwnerListedCarsScreenState extends State<OwnerListedCarsScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: _isDarkMode ? 0.22 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Row 1: Car Image + Model/Year Info + Status Box Badge
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Car Image with border
-              GestureDetector(
-                onTap: car.image.isNotEmpty
-                    ? () => showCarImagePreviewDialog(
-                          context,
-                          car.images.isNotEmpty ? car.images : [car.image],
-                        )
-                    : null,
-                child: Container(
-                  width: 94,
-                  height: 68,
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    color: _isDarkMode
-                        ? const Color(0xFF0F172A)
-                        : Colors.white,
-                    border: Border.all(
-                      color: _isDarkMode
-                          ? const Color(0xFF334155)
-                          : const Color(0xFFE2E8F0),
-                    ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(7),
-                    child: car.image.startsWith('http')
-                        ? Image.network(
-                            car.image,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Icon(
-                              Icons.directions_car_rounded,
-                              size: 26,
-                              color: _isDarkMode
-                                  ? Colors.white60
-                                  : const Color(0xFF546E7A),
-                            ),
+          // Top Header: Car Thumbnail + Title + Year + Status Pill
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GestureDetector(
+                  onTap: car.image.isNotEmpty
+                      ? () => showCarImagePreviewDialog(
+                            context,
+                            car.images.isNotEmpty ? car.images : [car.image],
                           )
-                        : (car.image.isNotEmpty
-                            ? Image.asset(
-                                car.image,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Icon(
-                                  Icons.directions_car_rounded,
-                                  size: 26,
-                                  color: _isDarkMode
-                                      ? Colors.white60
-                                      : const Color(0xFF546E7A),
-                                ),
-                              )
-                            : Icon(
+                      : null,
+                  child: Container(
+                    width: 96,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      color: _isDarkMode
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      border: Border.all(
+                        color: _isDarkMode
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: car.image.startsWith('http')
+                          ? Image.network(
+                              car.image,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(
                                 Icons.directions_car_rounded,
-                                size: 26,
+                                size: 28,
                                 color: _isDarkMode
                                     ? Colors.white60
                                     : const Color(0xFF546E7A),
-                              )),
+                              ),
+                            )
+                          : (car.image.isNotEmpty
+                              ? Image.asset(
+                                  car.image,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Icon(
+                                    Icons.directions_car_rounded,
+                                    size: 28,
+                                    color: _isDarkMode
+                                        ? Colors.white60
+                                        : const Color(0xFF546E7A),
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.directions_car_rounded,
+                                  size: 28,
+                                  color: _isDarkMode
+                                      ? Colors.white60
+                                      : const Color(0xFF546E7A),
+                                )),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
+                const SizedBox(width: 12),
 
-              // Car Title & Year Model
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      car.title,
-                      style: GoogleFonts.poppins(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
-                        color: _isDarkMode
-                            ? Colors.white
-                            : const Color(0xFF0F172A),
-                        letterSpacing: 0.2,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      car.yearModel,
-                      style: GoogleFonts.poppins(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-
-              // Status Badge
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? AppColors.chipActiveBg
-                      : AppColors.chipInactiveBg,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  car.status,
-                  style: GoogleFonts.poppins(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: isActive
-                        ? AppColors.chipActiveText
-                        : AppColors.chipInactiveText,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Divider
-          Divider(
-            height: 1,
-            thickness: 1,
-            color:
-                _isDarkMode ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-          ),
-          const SizedBox(height: 10),
-
-          // Row 2: Owner Info (Left) + Price & Kms (Right)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Owner Icon & Name + Phone
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Circle User Icon
-                    Container(
-                      width: 18,
-                      height: 18,
-                      margin: const EdgeInsets.only(top: 1),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.inputIcon,
-                          width: 1.5,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.person,
-                        size: 11,
-                        color: AppColors.inputIcon,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Column(
+                // Car Title + Model Year + Status Badge
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            car.ownerName,
-                            style: GoogleFonts.poppins(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              color: _isDarkMode
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A),
+                          Expanded(
+                            child: Text(
+                              car.title,
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                height: 1.25,
+                                color: _isDarkMode
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 1),
-                          Text(
-                            car.ownerPhone,
-                            style: GoogleFonts.poppins(
-                              fontSize: 10.5,
-                              color: _isDarkMode
-                                  ? Colors.grey.shade400
-                                  : const Color(0xFF64748B),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: isActive
+                                  ? AppColors.chipActiveBg
+                                  : AppColors.chipInactiveBg,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              car.status,
+                              style: GoogleFonts.poppins(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: isActive
+                                    ? AppColors.chipActiveText
+                                    : AppColors.chipInactiveText,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
+                      if (car.yearModel.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2.5),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary
+                                .withValues(alpha: _isDarkMode ? 0.18 : 0.08),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            car.yearModel,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: _isDarkMode
+                                  ? const Color(0xFF60A5FA)
+                                  : AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Divider(height: 1, thickness: 1, color: dividerColor),
+
+          // Middle Row: Owner Info (Left) + Price & Kms (Right)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.person_outline_rounded,
+                            size: 14,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              car.ownerName,
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: _isDarkMode
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (car.ownerPhone.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.phone_outlined,
+                              size: 13,
+                              color: mutedColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              car.ownerPhone,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: mutedColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+
+                // Price & Kms (Right-Aligned)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (car.price.isNotEmpty)
+                      Text(
+                        car.price,
+                        style: GoogleFonts.poppins(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: _isDarkMode
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
+                        ),
+                      ),
+                    if (car.kms.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.speed_outlined,
+                            size: 12,
+                            color: mutedColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            car.kms,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              color: mutedColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
-              ),
+              ],
+            ),
+          ),
 
-              // Price & Kms (Right-Aligned)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    car.price,
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color:
-                          _isDarkMode ? Colors.white : const Color(0xFF0F172A),
-                    ),
-                  ),
-                  Text(
-                    car.kms,
+          Divider(height: 1, thickness: 1, color: dividerColor),
+
+          // Bottom Row: Location & Listed Date (Left) + Actions (Right)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.location_on_outlined,
+                  size: 13.5,
+                  color: mutedColor,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    [
+                      if (car.location.isNotEmpty) car.location,
+                      if (car.listedDate.isNotEmpty) "Listed ${car.listedDate}",
+                    ].join(" • "),
                     style: GoogleFonts.poppins(
                       fontSize: 10.5,
+                      color: mutedColor,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+
+                // Action Icons: Edit & Delete
+                InkWell(
+                  onTap: () => _editCar(car),
+                  borderRadius: BorderRadius.circular(7),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
                       color: _isDarkMode
-                          ? Colors.grey.shade400
-                          : const Color(0xFF64748B),
+                          ? const Color(0xFF334155).withValues(alpha: 0.6)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Icon(
+                      Icons.edit_outlined,
+                      size: 15,
+                      color: mutedColor,
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color:
-                _isDarkMode ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-          ),
-          const SizedBox(height: 10),
-
-          // Row 3: Location & Listed Date (Left) + Actions (Right)
-          Row(
-            children: [
-              Icon(
-                Icons.location_on_outlined,
-                size: 13,
-                color: _isDarkMode
-                    ? Colors.grey.shade400
-                    : const Color(0xFF64748B),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  "${car.location} • Listed ${car.listedDate}",
-                  style: GoogleFonts.poppins(
-                    fontSize: 10.5,
-                    color: _isDarkMode
-                        ? Colors.grey.shade400
-                        : const Color(0xFF64748B),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              // Action Icons: Edit & Delete
-              InkWell(
-                onTap: () => _editCar(car),
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.edit_outlined,
-                    size: 16,
-                    color: _isDarkMode
-                        ? Colors.grey.shade400
-                        : const Color(0xFF64748B),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () => _deleteCar(car),
+                  borderRadius: BorderRadius.circular(7),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: AppColors.danger
+                          .withValues(alpha: _isDarkMode ? 0.16 : 0.08),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: const Icon(
+                      Icons.delete_outline,
+                      size: 15,
+                      color: AppColors.danger,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              InkWell(
-                onTap: () => _deleteCar(car),
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.delete_outline,
-                    size: 16,
-                    color: AppColors.danger,
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  void _editCar(OwnerListedCar car) {
-    Navigator.push(
+  Future<void> _editCar(OwnerListedCar car) async {
+    final uid = car.id.startsWith("#") ? car.id : "#${car.id}";
+    final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => AddCarScreen(
-          carUid: car.id.startsWith("#") ? car.id : "#${car.id}",
+          carUid: uid,
+          carApiId: car.id,
           isEdit: true,
         ),
       ),
     );
+    if (result == true && mounted) {
+      _pagingController.refresh();
+    }
   }
 
   void _deleteCar(OwnerListedCar car) {

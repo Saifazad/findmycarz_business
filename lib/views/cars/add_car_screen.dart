@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/api_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../viewmodels/inventory_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/app_date_picker_theme.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
@@ -1890,6 +1891,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeViewModel>();
     return PopScope(
       canPop: _currentStep == 0,
       onPopInvokedWithResult: (didPop, result) {
@@ -1899,12 +1901,12 @@ class _AddCarScreenState extends State<AddCarScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: context.scaffoldBg,
         appBar: AppBar(
-          backgroundColor: Colors.white,
+          backgroundColor: context.appBarBg,
           elevation: 0.5,
           leading: CustomBackButton(
-            isDarkMode: false,
+            isDarkMode: context.isDark,
             onPressed: () {
               if (_currentStep > 0) {
                 _previousStep();
@@ -1921,7 +1923,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                   style: GoogleFonts.poppins(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                    color: context.textPrimary,
                   ),
                 ),
                 TextSpan(
@@ -1943,21 +1945,21 @@ class _AddCarScreenState extends State<AddCarScreen> {
         body: Column(
           children: [
             if (_isLoadingCarDetail)
-              const LinearProgressIndicator(
+              LinearProgressIndicator(
                 minHeight: 2.5,
-                color: Color(0xFF10B981),
-                backgroundColor: Color(0xFFE2E8F0),
+                color: const Color(0xFF10B981),
+                backgroundColor: context.borderColor,
               ),
             // Sticky 7-Step Progress Header
             _buildStepProgressBar(),
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Active Step Content
             Expanded(
               child: Form(
                 key: _formKey,
                 child: RefreshIndicator(
-                  color: const Color(0xFF003366),
+                  color: context.accentBlue,
                   onRefresh: _refreshMasterData,
                   child: SingleChildScrollView(
                     controller: _scrollController,
@@ -2007,7 +2009,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
     final progressPct = ((_currentStep + 1) * 100 ~/ 7);
 
     return Container(
-      color: Colors.white,
+      color: context.appBarBg,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2026,7 +2028,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     height: 2,
                     color: isPassed
                         ? const Color(0xFF10B981)
-                        : const Color(0xFFE2E8F0),
+                        : context.borderColor,
                   );
                 }
                 final stepIdx = index ~/ 2;
@@ -2067,14 +2069,14 @@ class _AddCarScreenState extends State<AddCarScreen> {
                                 ? const Color(0xFF003366)
                                 : (isPassed
                                     ? const Color(0xFF10B981)
-                                    : const Color(0xFFF1F5F9)),
+                                    : context.surfaceBg),
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: isCurrent
-                                  ? const Color(0xFF003366)
+                                  ? context.accentBlue
                                   : (isPassed
                                       ? const Color(0xFF10B981)
-                                      : const Color(0xFFCBD5E1)),
+                                      : context.borderColor),
                               width: isCurrent ? 2 : 1,
                             ),
                             boxShadow: isCurrent
@@ -2100,7 +2102,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                                         style: GoogleFonts.poppins(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF64748B),
+                                          color: context.textMuted,
                                         ),
                                       )),
                           ),
@@ -2113,10 +2115,10 @@ class _AddCarScreenState extends State<AddCarScreen> {
                             fontWeight:
                                 isCurrent ? FontWeight.bold : FontWeight.w500,
                             color: isCurrent
-                                ? const Color(0xFF003366)
+                                ? context.accentBlue
                                 : (isPassed
                                     ? const Color(0xFF10B981)
-                                    : const Color(0xFF64748B)),
+                                    : context.textMuted),
                           ),
                         ),
                       ],
@@ -2131,9 +2133,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: context.inputBg,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: context.borderColor),
             ),
             child: Row(
               children: [
@@ -2160,7 +2162,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -2186,13 +2188,13 @@ class _AddCarScreenState extends State<AddCarScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(
-          top: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+        color: context.appBarBg,
+        border: Border(
+          top: BorderSide(color: context.borderColor, width: 1),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.25 : 0.05),
             blurRadius: 8,
             offset: const Offset(0, -2),
           ),
@@ -2209,8 +2211,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _previousStep,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF0F172A),
-                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    foregroundColor: context.textPrimary,
+                    side: BorderSide(color: context.borderColor),
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -2233,8 +2235,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 child: OutlinedButton(
                   onPressed: () => Navigator.pop(context),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF64748B),
-                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    foregroundColor: context.textMuted,
+                    side: BorderSide(color: context.borderColor),
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -2301,12 +2303,12 @@ class _AddCarScreenState extends State<AddCarScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -2319,7 +2321,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 18, color: const Color(0xFF003366)),
+                Icon(icon, size: 18, color: context.accentBlue),
                 const SizedBox(width: 8),
               ],
               Text(
@@ -2327,7 +2329,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 style: GoogleFonts.poppins(
                   fontSize: 14.5,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
               ),
             ],
@@ -2338,13 +2340,13 @@ class _AddCarScreenState extends State<AddCarScreen> {
               subtitle,
               style: GoogleFonts.poppins(
                 fontSize: 11,
-                color: const Color(0xFF64748B),
+                color: context.textMuted,
               ),
             ),
           ],
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Divider(height: 1, thickness: 1, color: context.borderColor),
           ),
           child,
         ],
@@ -2867,16 +2869,16 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 },
                 style: GoogleFonts.poppins(
                   fontSize: 13,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: "Enter vehicle description...",
                   hintStyle: GoogleFonts.poppins(
                     fontSize: 12,
-                    color: const Color(0xFF94A3B8),
+                    color: context.textMuted,
                   ),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: context.inputBg,
                   contentPadding: const EdgeInsets.all(12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
@@ -2884,7 +2886,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                       color: (_validatedSteps.contains(2) &&
                               _descriptionCtrl.text.trim().isEmpty)
                           ? const Color(0xFFDC2626)
-                          : const Color(0xFFCBD5E1),
+                          : context.borderColor,
                       width: (_validatedSteps.contains(2) &&
                               _descriptionCtrl.text.trim().isEmpty)
                           ? 1.5
@@ -2897,7 +2899,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                       color: (_validatedSteps.contains(2) &&
                               _descriptionCtrl.text.trim().isEmpty)
                           ? const Color(0xFFDC2626)
-                          : const Color(0xFFCBD5E1),
+                          : context.borderColor,
                       width: (_validatedSteps.contains(2) &&
                               _descriptionCtrl.text.trim().isEmpty)
                           ? 1.5
@@ -2907,7 +2909,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                     borderSide:
-                        const BorderSide(color: Color(0xFF003366), width: 1.5),
+                        BorderSide(color: context.accentBlue, width: 1.5),
                   ),
                 ),
               ),
@@ -2986,12 +2988,12 @@ class _AddCarScreenState extends State<AddCarScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -3023,7 +3025,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     style: GoogleFonts.poppins(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                   ),
                   const Spacer(),
@@ -3032,7 +3034,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                         ? Icons.keyboard_arrow_up_rounded
                         : Icons.keyboard_arrow_down_rounded,
                     size: 22,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ],
               ),
@@ -3040,7 +3042,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
           ),
 
           if (_publishingExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
             Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -3092,8 +3094,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+                    Divider(
+                        height: 1, thickness: 1, color: context.borderColor),
                   ],
 
                   // Row 1: Location
@@ -3119,9 +3121,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 11),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: context.inputBg,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                            border: Border.all(color: context.borderColor),
                           ),
                           child: Row(
                             children: [
@@ -3133,14 +3135,14 @@ class _AddCarScreenState extends State<AddCarScreen> {
                                       : _locationOptions.first,
                                   style: GoogleFonts.poppins(
                                     fontSize: 13.5,
-                                    color: const Color(0xFF0F172A),
+                                    color: context.textPrimary,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.arrow_drop_down,
-                                color: Color(0xFF64748B),
+                                color: context.textMuted,
                               ),
                             ],
                           ),
@@ -3151,7 +3153,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                         "No locations loaded",
                         style: GoogleFonts.poppins(
                           fontSize: 12,
-                          color: const Color(0xFF94A3B8),
+                          color: context.textMuted,
                         ),
                       ),
                     const SizedBox(height: 8),
@@ -3164,8 +3166,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+                  Divider(
+                      height: 1, thickness: 1, color: context.borderColor),
 
                   // Row 2: Status
                   _buildPublishingDetailRow(
@@ -3208,8 +3210,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+                  Divider(
+                      height: 1, thickness: 1, color: context.borderColor),
 
                   // Row 3: Homepage
                   _buildPublishingDetailRow(
@@ -3253,8 +3255,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+                  Divider(
+                      height: 1, thickness: 1, color: context.borderColor),
 
                   // Row 4: Schedule
                   _buildPublishingDetailRow(
@@ -3276,15 +3278,15 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     Container(
                       height: 42,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: TextField(
                         controller: _scheduleCtrl,
                         style: GoogleFonts.poppins(
                           fontSize: 13,
-                          color: const Color(0xFF0F172A),
+                          color: context.textPrimary,
                         ),
                         decoration: InputDecoration(
                           hintText: "",
@@ -3314,10 +3316,10 @@ class _AddCarScreenState extends State<AddCarScreen> {
                                 }
                               }
                             },
-                            child: const Icon(
+                            child: Icon(
                               Icons.calendar_today_outlined,
                               size: 17,
-                              color: Color(0xFF64748B),
+                              color: context.textMuted,
                             ),
                           ),
                         ),
@@ -3342,15 +3344,15 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
             // Footer Button: Update Vehicle (ONLY in Edit Mode, matching Image 1)
             if (_isEditMode) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, thickness: 1, color: context.borderColor),
               Container(
                 width: double.infinity,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF8FAFC),
-                  borderRadius:
-                      BorderRadius.vertical(bottom: Radius.circular(10)),
+                decoration: BoxDecoration(
+                  color: context.surfaceBg,
+                  borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(10)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -3397,11 +3399,11 @@ class _AddCarScreenState extends State<AddCarScreen> {
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.inputBg,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color:
-                hasError ? const Color(0xFFDC2626) : const Color(0xFFCBD5E1),
+                hasError ? const Color(0xFFDC2626) : context.borderColor,
             width: hasError ? 1.5 : 1.0,
           ),
         ),
@@ -3414,14 +3416,14 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 style: GoogleFonts.poppins(
                   fontSize: 12.5,
                   color: value.isEmpty || value.startsWith("Select")
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
+                      ? context.textMuted
+                      : context.textPrimary,
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               Icons.keyboard_arrow_down_rounded,
-              color: Color(0xFF64748B),
+              color: context.textMuted,
             ),
           ],
         ),
@@ -3441,7 +3443,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
     final selected = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -3461,7 +3463,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
     final selected = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -3491,14 +3493,14 @@ class _AddCarScreenState extends State<AddCarScreen> {
         padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: const Color(0xFF94A3B8)),
+            Icon(icon, size: 18, color: context.textMuted),
             const SizedBox(width: 10),
             Text(
               label,
               style: GoogleFonts.poppins(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF475569),
+                color: context.textSecondary,
               ),
             ),
             const SizedBox(width: 8),
@@ -3508,7 +3510,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 style: GoogleFonts.poppins(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -3542,9 +3544,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
     return Container(
       height: 42,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.inputBg,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(color: context.borderColor),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
@@ -3556,21 +3558,21 @@ class _AddCarScreenState extends State<AddCarScreen> {
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.poppins(
               fontSize: 13,
-              color: const Color(0xFF94A3B8),
+              color: context.textMuted,
             ),
           ),
           isExpanded: true,
           borderRadius: BorderRadius.circular(12),
           elevation: 6,
-          dropdownColor: Colors.white,
-          icon: const Padding(
-            padding: EdgeInsets.only(right: 10),
+          dropdownColor: context.cardBg,
+          icon: Padding(
+            padding: const EdgeInsets.only(right: 10),
             child:
-                Icon(Icons.arrow_drop_down, color: Color(0xFF64748B), size: 22),
+                Icon(Icons.arrow_drop_down, color: context.textMuted, size: 22),
           ),
           style: GoogleFonts.poppins(
             fontSize: 13,
-            color: const Color(0xFF1E293B),
+            color: context.textPrimary,
             fontWeight: FontWeight.normal,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -3583,7 +3585,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
                     fontSize: 13,
-                    color: const Color(0xFF1E293B),
+                    color: context.textPrimary,
                   ),
                 ),
               );
@@ -3617,8 +3619,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
                     iconData,
                     size: 17,
                     color: isSelected
-                        ? AppColors.primary
-                        : const Color(0xFF64748B),
+                        ? context.accentBlue
+                        : context.textMuted,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -3629,17 +3631,17 @@ class _AddCarScreenState extends State<AddCarScreen> {
                         fontWeight:
                             isSelected ? FontWeight.w600 : FontWeight.w400,
                         color: isSelected
-                            ? AppColors.primary
-                            : const Color(0xFF1E293B),
+                            ? context.accentBlue
+                            : context.textPrimary,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (isSelected)
-                    const Icon(
+                    Icon(
                       Icons.check_rounded,
                       size: 16,
-                      color: AppColors.primary,
+                      color: context.accentBlue,
                     ),
                 ],
               ),
@@ -3661,16 +3663,16 @@ class _AddCarScreenState extends State<AddCarScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: context.surfaceBg,
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: const Color(0xFFCBD5E1)),
+              border: Border.all(color: context.borderColor),
             ),
             child: Text(
               "OK",
               style: GoogleFonts.poppins(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
+                color: context.textPrimary,
               ),
             ),
           ),
@@ -3727,7 +3729,7 @@ class _SearchableLocationSheetState extends State<_SearchableLocationSheet> {
           width: 40,
           height: 4,
           decoration: BoxDecoration(
-            color: const Color(0xFFCBD5E1),
+            color: context.borderColor,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -3736,17 +3738,17 @@ class _SearchableLocationSheetState extends State<_SearchableLocationSheet> {
           child: TextField(
             controller: _searchCtrl,
             onChanged: (val) => setState(() => _query = val.trim()),
-            style: GoogleFonts.poppins(fontSize: 13.5),
+            style: GoogleFonts.poppins(fontSize: 13.5, color: context.textPrimary),
             decoration: InputDecoration(
               hintText: widget.hintText,
               hintStyle: GoogleFonts.poppins(
                 fontSize: 13,
-                color: const Color(0xFF94A3B8),
+                color: context.textMuted,
               ),
-              prefixIcon: const Icon(
+              prefixIcon: Icon(
                 Icons.search_rounded,
                 size: 20,
-                color: Color(0xFF64748B),
+                color: context.textMuted,
               ),
               suffixIcon: _query.isNotEmpty
                   ? IconButton(
@@ -3762,11 +3764,11 @@ class _SearchableLocationSheetState extends State<_SearchableLocationSheet> {
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                borderSide: BorderSide(color: context.borderColor),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                borderSide: BorderSide(color: context.borderColor),
               ),
             ),
           ),
@@ -3781,15 +3783,15 @@ class _SearchableLocationSheetState extends State<_SearchableLocationSheet> {
                       widget.emptyText,
                       style: GoogleFonts.poppins(
                         fontSize: 13,
-                        color: const Color(0xFF94A3B8),
+                        color: context.textMuted,
                       ),
                     ),
                   )
                 : ListView.separated(
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const Divider(
+                    separatorBuilder: (_, __) => Divider(
                       height: 1,
-                      color: Color(0xFFF1F5F9),
+                      color: context.borderColor,
                     ),
                     itemBuilder: (_, i) {
                       final item = filtered[i];
@@ -3803,8 +3805,8 @@ class _SearchableLocationSheetState extends State<_SearchableLocationSheet> {
                             fontWeight:
                                 isSelected ? FontWeight.w600 : FontWeight.w400,
                             color: isSelected
-                                ? const Color(0xFF2563EB)
-                                : const Color(0xFF0F172A),
+                                ? context.accentBlue
+                                : context.textPrimary,
                           ),
                         ),
                         trailing: isSelected
