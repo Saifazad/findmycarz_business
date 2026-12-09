@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_colors.dart';
 
 class AdminCardWrapper extends StatelessWidget {
   final String title;
@@ -19,9 +20,9 @@ class AdminCardWrapper extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -31,7 +32,7 @@ class AdminCardWrapper extends StatelessWidget {
             style: GoogleFonts.poppins(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF0F172A),
+              color: context.textPrimary,
             ),
           ),
           const SizedBox(height: 2),
@@ -39,7 +40,7 @@ class AdminCardWrapper extends StatelessWidget {
             subtitle,
             style: GoogleFonts.poppins(
               fontSize: 11,
-              color: const Color(0xFF64748B),
+              color: context.textMuted,
             ),
           ),
           const SizedBox(height: 16),

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../viewmodels/payout_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
+import '../widgets/custom_back_button.dart';
 
 class OutwardPayoutScreen extends StatefulWidget {
   const OutwardPayoutScreen({super.key});
@@ -30,20 +33,22 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeViewModel>();
     final payoutVM = context.watch<PayoutViewModel>();
     final summary = payoutVM.summary;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: context.appBarBg,
         elevation: 0.5,
+        leading: const CustomBackButton(),
         title: Text(
           "Outward Payout",
           style: GoogleFonts.poppins(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: Colors.black87,
+            color: context.textPrimary,
           ),
         ),
       ),
@@ -61,7 +66,9 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5E9),
+                  color: context.isDark
+                      ? const Color(0xFF16A34A).withValues(alpha: 0.16)
+                      : const Color(0xFFE8F5E9),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -69,7 +76,9 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                   style: GoogleFonts.poppins(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF2E7D32),
+                    color: context.isDark
+                        ? const Color(0xFF4ADE80)
+                        : const Color(0xFF2E7D32),
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -121,9 +130,9 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.cardBg,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +142,7 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                        color: context.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -141,26 +150,31 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                     // Search input
                     TextField(
                       controller: _searchController,
+                      style: GoogleFonts.poppins(
+                          fontSize: 13, color: context.textPrimary),
                       decoration: InputDecoration(
                         hintText: "Customer, Phone, Lead ID...",
                         hintStyle: GoogleFonts.poppins(
-                            fontSize: 12, color: Colors.grey),
-                        prefixIcon: const Icon(Icons.search, size: 18),
+                            fontSize: 12, color: context.textMuted),
+                        prefixIcon: Icon(Icons.search,
+                            size: 18, color: context.accentBlue),
+                        filled: true,
+                        fillColor: context.inputBg,
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 10),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: BorderSide(color: context.borderColor),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: BorderSide(color: context.borderColor),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
-                            color: Color(0xFF003366),
+                          borderSide: BorderSide(
+                            color: context.accentBlue,
                             width: 1.5,
                           ),
                         ),
@@ -172,20 +186,30 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                     // Product / Loan Type Dropdown
                     DropdownButtonFormField<String>(
                       initialValue: payoutVM.selectedLoanType,
+                      dropdownColor: context.cardBg,
+                      style: GoogleFonts.poppins(
+                          fontSize: 12, color: context.textPrimary),
                       decoration: InputDecoration(
+                        filled: true,
+                        fillColor: context.inputBg,
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 10),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.grey.shade300),
+                          borderSide: BorderSide(color: context.borderColor),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: context.borderColor),
                         ),
                       ),
                       items: payoutVM.loanTypes.map((type) {
                         return DropdownMenuItem(
                           value: type,
                           child: Text(type,
-                              style: GoogleFonts.poppins(fontSize: 12)),
+                              style: GoogleFonts.poppins(
+                                  fontSize: 12, color: context.textPrimary)),
                         );
                       }).toList(),
                       onChanged: (val) {
@@ -197,20 +221,30 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                     // Bank Dropdown
                     DropdownButtonFormField<String>(
                       initialValue: payoutVM.selectedBank,
+                      dropdownColor: context.cardBg,
+                      style: GoogleFonts.poppins(
+                          fontSize: 12, color: context.textPrimary),
                       decoration: InputDecoration(
+                        filled: true,
+                        fillColor: context.inputBg,
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 10),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.grey.shade300),
+                          borderSide: BorderSide(color: context.borderColor),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: context.borderColor),
                         ),
                       ),
                       items: payoutVM.banks.map((bank) {
                         return DropdownMenuItem(
                           value: bank,
                           child: Text(bank,
-                              style: GoogleFonts.poppins(fontSize: 12)),
+                              style: GoogleFonts.poppins(
+                                  fontSize: 12, color: context.textPrimary)),
                         );
                       }).toList(),
                       onChanged: (val) {
@@ -246,8 +280,8 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                             payoutVM.resetFilters();
                           },
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.grey.shade700,
-                            side: BorderSide(color: Colors.grey.shade300),
+                            foregroundColor: context.textSecondary,
+                            side: BorderSide(color: context.borderColor),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10)),
                             padding: const EdgeInsets.symmetric(
@@ -269,21 +303,21 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                   padding:
                       const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.cardBg,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.grey.shade200),
+                    border: Border.all(color: context.borderColor),
                   ),
                   child: Column(
                     children: [
                       Icon(Icons.inbox_outlined,
-                          size: 48, color: Colors.grey.shade300),
+                          size: 48, color: context.textMuted),
                       const SizedBox(height: 12),
                       Text(
                         "No Outward Payout Records",
                         style: GoogleFonts.poppins(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade600,
+                          color: context.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -292,7 +326,7 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                         textAlign: TextAlign.center,
                         style: GoogleFonts.poppins(
                           fontSize: 11,
-                          color: Colors.grey.shade400,
+                          color: context.textMuted,
                         ),
                       ),
                     ],
@@ -309,9 +343,9 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: ctx.cardBg,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade200),
+                        border: Border.all(color: ctx.borderColor),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -322,15 +356,16 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                               Text(item.customerName,
                                   style: GoogleFonts.poppins(
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 13)),
+                                      fontSize: 13,
+                                      color: ctx.textPrimary)),
                               Text("Dealer: ${item.dealerName}",
                                   style: GoogleFonts.poppins(
                                       fontSize: 11,
-                                      color: Colors.grey.shade600)),
+                                      color: ctx.textMuted)),
                               Text(item.loanType,
                                   style: GoogleFonts.poppins(
                                       fontSize: 11,
-                                      color: const Color(0xFF003366))),
+                                      color: ctx.accentBlue)),
                             ],
                           ),
                           Column(
@@ -368,9 +403,9 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -387,7 +422,7 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
                   style: GoogleFonts.poppins(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: Colors.grey.shade600,
+                    color: context.textMuted,
                   ),
                 ),
               ),
@@ -399,14 +434,14 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
             style: GoogleFonts.poppins(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Colors.black87,
+              color: context.textPrimary,
             ),
           ),
           Text(
             subtitle,
             style: GoogleFonts.poppins(
               fontSize: 9,
-              color: Colors.grey.shade500,
+              color: context.textMuted,
             ),
           ),
         ],

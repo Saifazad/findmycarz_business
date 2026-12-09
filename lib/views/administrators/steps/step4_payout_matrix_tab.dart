@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../models/administrator_meta_model.dart';
 
 class Step4PayoutMatrixTab extends StatelessWidget {
@@ -34,13 +35,23 @@ class Step4PayoutMatrixTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: context.isDark
+                  ? const Color(0xFF1E3A8A).withValues(alpha: 0.25)
+                  : const Color(0xFFEFF6FF),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFBFDBFE)),
+              border: Border.all(
+                color: context.isDark
+                    ? const Color(0xFF3B82F6).withValues(alpha: 0.4)
+                    : const Color(0xFFBFDBFE),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.flash_on, color: Color(0xFF2563EB), size: 22),
+                Icon(Icons.flash_on,
+                    color: context.isDark
+                        ? const Color(0xFF60A5FA)
+                        : const Color(0xFF2563EB),
+                    size: 22),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -50,11 +61,16 @@ class Step4PayoutMatrixTab extends StatelessWidget {
                           style: GoogleFonts.poppins(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF1E40AF))),
+                              color: context.isDark
+                                  ? const Color(0xFF93C5FD)
+                                  : const Color(0xFF1E40AF))),
                       Text(
                           "Fills 1.5% Used Car, 0.75% New Car across all banks",
                           style: GoogleFonts.poppins(
-                              fontSize: 10, color: const Color(0xFF3B82F6))),
+                              fontSize: 10,
+                              color: context.isDark
+                                  ? const Color(0xFF60A5FA)
+                                  : const Color(0xFF3B82F6))),
                     ],
                   ),
                 ),
@@ -83,13 +99,12 @@ class Step4PayoutMatrixTab extends StatelessWidget {
             style: GoogleFonts.poppins(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFF0F172A)),
+                color: context.textPrimary),
           ),
           const SizedBox(height: 4),
           Text(
             "Configure bank commission percentages (%) for this administrator across all loan categories.",
-            style: GoogleFonts.poppins(
-                fontSize: 11, color: const Color(0xFF64748B)),
+            style: GoogleFonts.poppins(fontSize: 11, color: context.textMuted),
           ),
           const SizedBox(height: 14),
 
@@ -100,20 +115,22 @@ class Step4PayoutMatrixTab extends StatelessWidget {
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.cardBg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.borderColor),
               ),
               child: ExpansionTile(
                 initiallyExpanded: bank == banks.first,
-                leading: const Icon(Icons.account_balance,
-                    color: Color(0xFF003366), size: 20),
+                leading: Icon(Icons.account_balance,
+                    color: context.accentBlue, size: 20),
                 title: Text(bank.name,
                     style: GoogleFonts.poppins(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: context.textPrimary)),
                 subtitle: Text("Configure rates (%)",
-                    style:
-                        GoogleFonts.poppins(fontSize: 11, color: Colors.grey)),
+                    style: GoogleFonts.poppins(
+                        fontSize: 11, color: context.textMuted)),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 children: [
                   const Divider(height: 1),
@@ -131,7 +148,9 @@ class Step4PayoutMatrixTab extends StatelessWidget {
                             flex: 3,
                             child: Text(cat.name,
                                 style: GoogleFonts.poppins(
-                                    fontSize: 12, fontWeight: FontWeight.w500)),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: context.textSecondary)),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -140,6 +159,8 @@ class Step4PayoutMatrixTab extends StatelessWidget {
                               height: 38,
                               child: TextField(
                                 controller: ctrl,
+                                style: GoogleFonts.poppins(
+                                    fontSize: 13, color: context.textPrimary),
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
                                         decimal: true),
@@ -149,11 +170,15 @@ class Step4PayoutMatrixTab extends StatelessWidget {
                                   contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 8),
                                   filled: true,
-                                  fillColor: const Color(0xFFF8FAFC),
+                                  fillColor: context.inputBg,
                                   border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(6),
-                                      borderSide: const BorderSide(
-                                          color: Color(0xFFCBD5E1))),
+                                      borderSide: BorderSide(
+                                          color: context.borderColor)),
+                                  enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(6),
+                                      borderSide: BorderSide(
+                                          color: context.borderColor)),
                                 ),
                               ),
                             ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/theme/app_colors.dart';
 
 class UploadSourceModal {
   static void show({
@@ -15,9 +16,9 @@ class UploadSourceModal {
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: ctx.cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           child: Column(
@@ -29,27 +30,29 @@ class UploadSourceModal {
                 style: GoogleFonts.poppins(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A)),
+                    color: ctx.textPrimary),
               ),
               const SizedBox(height: 6),
               Text(
                 "Choose a source to attach official verified document",
                 style: GoogleFonts.poppins(
-                    fontSize: 12, color: const Color(0xFF64748B)),
+                    fontSize: 12, color: ctx.textMuted),
               ),
               const SizedBox(height: 20),
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                      color: const Color(0xFF003366).withValues(alpha: 0.08),
+                      color: ctx.accentBlue.withValues(alpha: 0.1),
                       shape: BoxShape.circle),
-                  child: const Icon(Icons.camera_alt_outlined,
-                      color: Color(0xFF003366)),
+                  child: Icon(Icons.camera_alt_outlined,
+                      color: ctx.accentBlue),
                 ),
                 title: Text("Take Photo with Camera",
                     style: GoogleFonts.poppins(
-                        fontSize: 14, fontWeight: FontWeight.w600)),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: ctx.textPrimary)),
                 onTap: () async {
                   Navigator.pop(ctx);
                   try {
@@ -88,7 +91,9 @@ class UploadSourceModal {
                 ),
                 title: Text("Choose File (PDF, PNG, JPG)",
                     style: GoogleFonts.poppins(
-                        fontSize: 14, fontWeight: FontWeight.w600)),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: ctx.textPrimary)),
                 onTap: () async {
                   Navigator.pop(ctx);
                   try {
