@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class AppColors {
@@ -104,4 +103,26 @@ class AppColors {
 
   // Text size
   static const FontWeight sm = FontWeight(21);
+}
+
+extension AppThemeContext on BuildContext {
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  Color get scaffoldBg =>
+      isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+  Color get appBarBg => isDark ? const Color(0xFF1E293B) : Colors.white;
+  Color get cardBg => isDark ? const Color(0xFF1E293B) : Colors.white;
+  Color get surfaceBg =>
+      isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
+  Color get inputBg =>
+      isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
+  Color get borderColor =>
+      isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+  Color get textPrimary =>
+      isDark ? Colors.white : const Color(0xFF0F172A);
+  Color get textSecondary =>
+      isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+  Color get textMuted =>
+      isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get accentBlue =>
+      isDark ? const Color(0xFF60A5FA) : const Color(0xFF003366);
 }
