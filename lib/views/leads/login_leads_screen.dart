@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/crm_lead_model.dart';
 import '../../viewmodels/leads_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import 'create_loan_lead_screen.dart';
 import 'edit_loan_lead_screen.dart';
 
@@ -182,14 +184,14 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: ctx.cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Text(
           "Lead Notes (${lead.leadCode ?? '#${lead.id}'})",
           style: GoogleFonts.poppins(
             fontSize: 15,
             fontWeight: FontWeight.bold,
-            color: const Color(0xFF0F172A),
+            color: ctx.textPrimary,
           ),
         ),
         content: Column(
@@ -201,7 +203,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
               style: GoogleFonts.poppins(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
+                color: ctx.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
@@ -211,7 +213,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   : "No remarks added yet.",
               style: GoogleFonts.poppins(
                 fontSize: 12.5,
-                color: const Color(0xFF475569),
+                color: ctx.textSecondary,
               ),
             ),
           ],
@@ -228,6 +230,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeViewModel>();
     return Consumer<LeadsViewModel>(
       builder: (context, vm, _) {
         final categoryLeads = vm.leads.where(_matchesCategory).toList();
@@ -258,14 +261,14 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
             : allRunningLeads.where(_isUnassigned).length;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF4F6FA),
+          backgroundColor: context.scaffoldBg,
           body: SafeArea(
             child: Column(
               children: [
                 // ================= TOP HEADER =================
                 Container(
                   width: double.infinity,
-                  color: Colors.white,
+                  color: context.appBarBg,
                   padding: const EdgeInsets.fromLTRB(12, 10, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,12 +278,12 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                           InkWell(
                             onTap: () => Navigator.pop(context),
                             borderRadius: BorderRadius.circular(8),
-                            child: const Padding(
-                              padding: EdgeInsets.all(4),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
                               child: Icon(
                                 Icons.arrow_back_ios_new_rounded,
                                 size: 18,
-                                color: Color(0xFF0F172A),
+                                color: context.textPrimary,
                               ),
                             ),
                           ),
@@ -292,7 +295,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                             style: GoogleFonts.poppins(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0F172A),
+                              color: context.textPrimary,
                             ),
                           ),
                         ],
@@ -381,20 +384,20 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 8),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: context.cardBg,
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
-                                      color: const Color(0xFFE2E8F0)),
+                                      color: context.borderColor),
                                 ),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.grid_view_rounded,
                                         size: 13,
-                                        color: Color(0xFF475569),
+                                        color: context.textSecondary,
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
@@ -402,7 +405,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                         style: GoogleFonts.poppins(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF475569),
+                                          color: context.textSecondary,
                                         ),
                                       ),
                                     ],
@@ -421,29 +424,29 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFAFAFA),
+                          color: context.surfaceBg,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: context.borderColor),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             _buildStatText("Total: ", "$totalCount",
-                                const Color(0xFF0F172A)),
+                                context.textPrimary),
                             Container(
                               width: 1,
                               height: 14,
-                              color: const Color(0xFFE2E8F0),
+                              color: context.borderColor,
                             ),
                             _buildStatText("New: ", "$newCount",
-                                const Color(0xFF059669)),
+                                const Color(0xFF10B981)),
                             Container(
                               width: 1,
                               height: 14,
-                              color: const Color(0xFFE2E8F0),
+                              color: context.borderColor,
                             ),
                             _buildStatText("In Pipeline: ", "$pipelineCount",
-                                const Color(0xFFD97706)),
+                                const Color(0xFFF59E0B)),
                           ],
                         ),
                       ),
@@ -462,10 +465,10 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                             child: Container(
                               height: 40,
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: context.cardBg,
                                 borderRadius: BorderRadius.circular(20),
                                 border:
-                                    Border.all(color: const Color(0xFFE2E8F0)),
+                                    Border.all(color: context.borderColor),
                               ),
                               child: TextField(
                                 controller: _searchController,
@@ -473,14 +476,14 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                     setState(() => _searchQuery = v),
                                 style: GoogleFonts.poppins(
                                   fontSize: 12,
-                                  color: const Color(0xFF0F172A),
+                                  color: context.textPrimary,
                                 ),
                                 decoration: InputDecoration(
                                   hintText:
                                       "Search leads by name, phone or ID...",
                                   hintStyle: GoogleFonts.poppins(
                                     fontSize: 11.5,
-                                    color: const Color(0xFF94A3B8),
+                                    color: context.textMuted,
                                   ),
                                   border: InputBorder.none,
                                   isDense: true,
@@ -500,18 +503,18 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 14),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: context.cardBg,
                                 borderRadius: BorderRadius.circular(20),
                                 border:
-                                    Border.all(color: const Color(0xFFE2E8F0)),
+                                    Border.all(color: context.borderColor),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.download_outlined,
                                     size: 14,
-                                    color: Color(0xFF475569),
+                                    color: context.textSecondary,
                                   ),
                                   const SizedBox(width: 5),
                                   Text(
@@ -519,7 +522,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                     style: GoogleFonts.poppins(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF475569),
+                                      color: context.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -549,7 +552,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                 decoration: BoxDecoration(
                                   color: _activeChip == "running"
                                       ? const Color(0xFF10B981)
-                                      : Colors.white,
+                                      : context.cardBg,
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
                                     color: const Color(0xFF10B981),
@@ -743,7 +746,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
         text: label,
         style: GoogleFonts.poppins(
           fontSize: 11.5,
-          color: const Color(0xFF64748B),
+          color: context.textMuted,
         ),
         children: [
           TextSpan(
@@ -764,42 +767,54 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
     final code = (lead.leadCode != null && lead.leadCode!.trim().isNotEmpty)
         ? (lead.leadCode!.startsWith('#') ? lead.leadCode! : '#${lead.leadCode}')
         : '#${lead.id}';
-    final assigned =
-        (lead.assignedTo != null && lead.assignedTo!.trim().isNotEmpty)
-            ? lead.assignedTo!.trim()
-            : "Unassigned";
-    final isUnassigned = assigned == "Unassigned";
+    final officerName =
+        (lead.sourcingManager != null && lead.sourcingManager!.trim().isNotEmpty)
+            ? lead.sourcingManager!.trim()
+            : ((lead.assignedTo != null && lead.assignedTo!.trim().isNotEmpty)
+                ? lead.assignedTo!.trim()
+                : "Unassigned");
+    final isUnassigned = officerName == "Unassigned";
+    final assignedLabel = isUnassigned ? officerName : "SM: $officerName";
     final sourceLabel = lead.leadSource.trim().isNotEmpty
         ? "${lead.leadSource[0].toUpperCase()}${lead.leadSource.substring(1)}"
         : "N/A";
     final emailText = (lead.email != null && lead.email!.trim().isNotEmpty)
         ? lead.email!.trim()
         : "N/A";
-    final dealerText = (lead.sourcingManager != null &&
-            lead.sourcingManager!.trim().isNotEmpty)
-        ? lead.sourcingManager!.trim()
-        : "N/A";
-    final tag1 = (lead.carName != null && lead.carName!.trim().isNotEmpty)
-        ? lead.carName!.trim()
-        : "N/A";
-    final tag2 = (lead.regNo != null && lead.regNo!.trim().isNotEmpty)
+    final dealerText =
+        (lead.dealerName != null && lead.dealerName!.trim().isNotEmpty)
+            ? lead.dealerName!.trim()
+            : "N/A";
+    final carNameText =
+        (lead.carName != null && lead.carName!.trim().isNotEmpty)
+            ? lead.carName!.trim()
+            : "";
+    final regNoText = (lead.regNo != null && lead.regNo!.trim().isNotEmpty)
         ? lead.regNo!.trim()
         : "N/A";
     final remarksText =
         (lead.remarks != null && lead.remarks!.trim().isNotEmpty)
             ? lead.remarks!.trim()
             : "N/A";
+    final nextCallText =
+        (lead.nextCallDate != null && lead.nextCallDate!.trim().isNotEmpty)
+            ? lead.nextCallDate!.trim()
+            : "N/A";
+    final updatedText =
+        (lead.updatedAt != null && lead.updatedAt!.trim().isNotEmpty)
+            ? lead.updatedAt!.trim()
+            : lead.createdAt;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.25 : 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -949,7 +964,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      assigned,
+                      assignedLabel,
                       style: GoogleFonts.poppins(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
@@ -961,10 +976,28 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   ],
                 ),
               ),
+              if (lead.caseType != null && lead.caseType!.isNotEmpty)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                  ),
+                  child: Text(
+                    lead.caseType!,
+                    style: GoogleFonts.poppins(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF059669),
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 12),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+          Divider(height: 1, thickness: 1, color: context.borderColor),
           const SizedBox(height: 12),
 
           // 3. Phone Row + Source
@@ -975,7 +1008,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                 style: GoogleFonts.poppins(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
+                  color: context.textMuted,
                 ),
               ),
               const SizedBox(width: 8),
@@ -984,15 +1017,17 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                 style: GoogleFonts.poppins(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
               ),
               const SizedBox(width: 6),
               Container(
                 width: 16,
                 height: 16,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFEE2E2),
+                decoration: BoxDecoration(
+                  color: context.isDark
+                      ? Colors.red.withValues(alpha: 0.2)
+                      : const Color(0xFFFEE2E2),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -1006,16 +1041,16 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: context.surfaceBg,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Text(
                   sourceLabel,
                   style: GoogleFonts.poppins(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF475569),
+                    color: context.textSecondary,
                   ),
                 ),
               ),
@@ -1026,8 +1061,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
           // 4. Email Row
           Row(
             children: [
-              const Icon(Icons.mail_outline,
-                  size: 14, color: Color(0xFF94A3B8)),
+              Icon(Icons.mail_outline,
+                  size: 14, color: context.textMuted),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1035,7 +1070,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
                     fontSize: 12,
-                    color: const Color(0xFF475569),
+                    color: context.textSecondary,
                   ),
                 ),
               ),
@@ -1043,11 +1078,11 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
           ),
           const SizedBox(height: 6),
 
-          // 5. Dealer Row + Tags
+          // 5. Dealer Row + Vehicle / Reg No
           Row(
             children: [
-              const Icon(Icons.business_outlined,
-                  size: 14, color: Color(0xFF94A3B8)),
+              Icon(Icons.business_outlined,
+                  size: 14, color: context.textMuted),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1056,16 +1091,75 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF475569),
+                    color: context.textSecondary,
                   ),
                 ),
               ),
               const SizedBox(width: 6),
-              _buildSmallChip(tag1),
-              const SizedBox(width: 5),
-              _buildSmallChip(tag2),
+              _buildSmallChip(regNoText),
             ],
           ),
+          if (carNameText.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: context.surfaceBg,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: context.borderColor),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.directions_car_outlined,
+                      size: 13, color: context.textMuted),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      carNameText,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: context.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if ((lead.city != null && lead.city!.isNotEmpty) ||
+              (lead.employmentType != null &&
+                  lead.employmentType!.isNotEmpty)) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (lead.city != null && lead.city!.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.location_on_outlined,
+                          size: 13, color: context.textMuted),
+                      const SizedBox(width: 4),
+                      Text(
+                        lead.city!,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          color: context.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                if (lead.employmentType != null &&
+                    lead.employmentType!.isNotEmpty)
+                  _buildSmallChip(lead.employmentType!),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
 
           // 6. Income & Req Loan Boxes
@@ -1076,9 +1170,9 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: context.surfaceBg,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.borderColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1088,7 +1182,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w500,
-                          color: const Color(0xFF64748B),
+                          color: context.textMuted,
                         ),
                       ),
                       const SizedBox(height: 1),
@@ -1100,7 +1194,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                           style: GoogleFonts.poppins(
                             fontSize: 14.5,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
+                            color: context.textPrimary,
                           ),
                         ),
                       ),
@@ -1114,9 +1208,9 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: context.surfaceBg,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.borderColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1126,7 +1220,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w500,
-                          color: const Color(0xFF64748B),
+                          color: context.textMuted,
                         ),
                       ),
                       const SizedBox(height: 1),
@@ -1138,7 +1232,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                           style: GoogleFonts.poppins(
                             fontSize: 14.5,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF059669),
+                            color: const Color(0xFF10B981),
                           ),
                         ),
                       ),
@@ -1155,9 +1249,15 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFECFDF5),
+              color: context.isDark
+                  ? const Color(0xFF10B981).withValues(alpha: 0.14)
+                  : const Color(0xFFECFDF5),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFA7F3D0)),
+              border: Border.all(
+                color: context.isDark
+                    ? const Color(0xFF10B981).withValues(alpha: 0.35)
+                    : const Color(0xFFA7F3D0),
+              ),
             ),
             child: Column(
               children: [
@@ -1167,7 +1267,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
-                    color: const Color(0xFF059669),
+                    color: const Color(0xFF10B981),
                   ),
                 ),
                 const SizedBox(height: 1),
@@ -1178,7 +1278,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                     style: GoogleFonts.poppins(
                       fontSize: 15.5,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF059669),
+                      color: const Color(0xFF10B981),
                     ),
                   ),
                 ),
@@ -1192,9 +1292,9 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: context.surfaceBg,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFF1F5F9)),
+              border: Border.all(color: context.borderColor),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1208,18 +1308,18 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
+                          color: context.textMuted,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        "Last: $remarksText | Next: N/A",
+                        "Last: $remarksText | Next: $nextCallText",
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: const Color(0xFF475569),
+                          color: context.textSecondary,
                         ),
                       ),
                     ],
@@ -1234,16 +1334,16 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                       style: GoogleFonts.poppins(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF64748B),
+                        color: context.textMuted,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      lead.createdAt,
+                      updatedText,
                       style: GoogleFonts.poppins(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF334155),
+                        color: context.textSecondary,
                       ),
                     ),
                   ],
@@ -1326,7 +1426,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
       constraints: const BoxConstraints(maxWidth: 70),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: context.surfaceBg,
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
@@ -1335,7 +1435,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
         style: GoogleFonts.poppins(
           fontSize: 10,
           fontWeight: FontWeight.w500,
-          color: const Color(0xFF64748B),
+          color: context.textMuted,
         ),
       ),
     );

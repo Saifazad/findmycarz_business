@@ -6,10 +6,12 @@ import '../../models/crm_lead_model.dart';
 import '../../viewmodels/leads_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/admin_profile_avatar.dart';
+import '../widgets/crm_detail_dialog.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/custom_back_button.dart';
 import 'create_loan_lead_screen.dart';
 import 'edit_loan_lead_screen.dart';
+import 'lead_timeline_screen.dart';
 import 'leads_list_screen.dart';
 
 class LoanLeadsCardsScreen extends StatefulWidget {
@@ -39,6 +41,16 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
   String? _incomingFilter;
   String _rtoFilter = "all"; // "all", "running", "unassigned"
   bool _sortNewestFirst = true;
+  List<CrmLeadModel> _apiLeads = [];
+  int _apiTotalLeads = 0;
+  int _apiNewLeads = 0;
+  int _apiInPipeline = 0;
+  double _apiDisbursedAmount = 0;
+  String? _apiDisbursedFormatted;
+  int _apiRunningCases = 0;
+  int _apiUnassignedCases = 0;
+  bool _isLoadingApi = true;
+  String? _apiError;
 
   @override
   void initState() {
@@ -49,12 +61,128 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     _incomingFilter = widget.initialIncomingFilter;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        final vm = context.read<LeadsViewModel>();
-        if (vm.leads.isEmpty) {
-          vm.fetchLeads();
-        }
+        _loadLeadsFromApi();
       }
     });
+  }
+
+  String? _apiLoanTypeParam() {
+    final t = _categoryFilter.trim().toLowerCase();
+    if (t.isEmpty || t == "all") return null;
+    if (t.contains("used car")) return "USED_CAR_LOAN";
+    if (t.contains("new car")) return "NEW_CAR_LOAN";
+    if (t.contains("bt") || t.contains("top")) return "BT_TOPUP_LOAN";
+    if (t.contains("refinance")) return "CAR_LOAN_REFINANCE";
+    if (t.contains("business")) return "BUSINESS_LOAN";
+    if (t.contains("home")) return "HOME_LOAN";
+    if (t.contains("property") || t.contains("lap")) {
+      return "LOAN_AGAINST_PROPERTIES";
+    }
+    if (t.contains("personal")) return "PERSONAL_LOAN";
+    return null;
+  }
+
+  String? _apiStatusParam() {
+    if (_incomingFilter != null) return "NEW_LEAD";
+    switch (_stageFilter) {
+      case "Contact Est.":
+        return "CONTACT_ESTABLISHED";
+      case "Follow Up":
+        return "FOLLOW_UP";
+      case "Pick Up":
+        return "PICK_UP";
+      case "Doc Pending":
+        return "DOC_PENDING";
+      case "Doc Received":
+        return "DOC_RECEIVED";
+      case "Sent to Bank":
+        return "SENT_TO_BANK";
+      case "Login":
+        return "UNDER_PROCESS";
+      case "Rejected":
+        return "REJECTED";
+      case "Approved":
+        return "APPROVED";
+      case "Disbursed":
+        return "DISBURSED";
+      case "RTO Process (RTO Person)":
+        return "RTO_PROCESS";
+      case "RTO Done":
+        return "RTO_DONE";
+      case "Payment Requested":
+        return "PAYMENT_REQUESTED";
+      case "Payment In Process":
+        return "PAYMENT_IN_PROCESS";
+      case "Payment Done (Accounts)":
+        return "PAYMENT_DONE";
+      case "Vehicle Handover":
+        return "VEHICLE_HANDOVER";
+      case "PDD Pending":
+        return "PDD_PENDING";
+      case "PDD Submitted":
+        return "PDD_SUBMITTED";
+      case "Case Completed":
+        return "COMPLETED";
+      case "Case Cancellation":
+        return "CASE_CANCELLATION";
+      case "Case Cancelled":
+        return "CANCEL";
+      default:
+        return null;
+    }
+  }
+
+  String? _apiSourceParam() {
+    switch (_incomingFilter) {
+      case "Web Enquiry":
+        return "enquiry";
+      case "Callback":
+        return "callback";
+      case "Manual":
+        return "manual";
+      default:
+        return null;
+    }
+  }
+
+  Future<void> _loadLeadsFromApi() async {
+    if (!mounted) return;
+    setState(() {
+      _isLoadingApi = true;
+      _apiError = null;
+    });
+    final vm = context.read<LeadsViewModel>();
+    final apiType = _apiLoanTypeParam();
+    final apiStatus = _apiStatusParam();
+    final apiSource = _apiSourceParam();
+    try {
+      var res = await vm.fetchFilteredLeadsWithStats(
+        type: apiType,
+        status: apiStatus,
+        source: apiSource,
+      );
+      if (res.leads.isEmpty && (apiStatus != null || apiSource != null)) {
+        res = await vm.fetchFilteredLeadsWithStats(type: apiType);
+      }
+      if (!mounted) return;
+      setState(() {
+        _apiLeads = res.leads;
+        _apiTotalLeads = res.totalLeads;
+        _apiNewLeads = res.newLeads;
+        _apiInPipeline = res.inPipeline;
+        _apiDisbursedAmount = res.disbursedAmount;
+        _apiDisbursedFormatted = res.disbursedFormatted;
+        _apiRunningCases = res.runningCases;
+        _apiUnassignedCases = res.unassignedCases;
+        _isLoadingApi = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _apiError = e.toString().replaceFirst('Exception: ', '');
+        _isLoadingApi = false;
+      });
+    }
   }
 
   @override
@@ -119,6 +247,13 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
         !rs.contains('REJECT');
   }
 
+  bool get _isStageScoped =>
+      _stageFilter != null || _incomingFilter != null || _loggedInOnly;
+
+  bool _isRtoUnassigned(CrmLeadModel lead) {
+    return lead.rtoAgent == null || lead.rtoAgent!.trim().isEmpty;
+  }
+
   bool _isUnassigned(CrmLeadModel lead) {
     return lead.assignedTo == null || lead.assignedTo!.trim().isEmpty;
   }
@@ -138,7 +273,10 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     }
   }
 
-  List<CrmLeadModel> _filterLeads(List<CrmLeadModel> all) {
+  List<CrmLeadModel> _filterLeads(
+    List<CrmLeadModel> all, {
+    bool applyRtoFilter = true,
+  }) {
     var list = all.where(_matchesCategory).toList();
     if (_incomingFilter != null) {
       list = list.where(_matchesIncomingSource).toList();
@@ -152,10 +290,18 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     if (_loggedInOnly) {
       list = list.where(_isLoggedInLead).toList();
     }
-    if (_rtoFilter == "running") {
-      list = list.where(_isRunningRto).toList();
-    } else if (_rtoFilter == "unassigned") {
-      list = list.where((l) => _isRunningRto(l) && _isUnassigned(l)).toList();
+    if (applyRtoFilter) {
+      if (_isStageScoped) {
+        if (_rtoFilter == "unassigned") {
+          list = list.where(_isRtoUnassigned).toList();
+        }
+      } else {
+        if (_rtoFilter == "running") {
+          list = list.where(_isRunningRto).toList();
+        } else if (_rtoFilter == "unassigned") {
+          list = list.where((l) => _isRunningRto(l) && _isUnassigned(l)).toList();
+        }
+      }
     }
     if (_searchQuery.trim().isNotEmpty) {
       final q = _searchQuery.trim().toLowerCase();
@@ -211,69 +357,21 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     return AppColors.primary;
   }
 
-  void _showRemarksDialog(CrmLeadModel lead) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: Text(
-          "Lead Notes (#${lead.leadCode ?? lead.id})",
-          style: GoogleFonts.poppins(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF0F172A),
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              lead.name,
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              (lead.remarks != null && lead.remarks!.trim().isNotEmpty)
-                  ? lead.remarks!
-                  : "No remarks added yet.",
-              style: GoogleFonts.poppins(
-                fontSize: 12.5,
-                color: const Color(0xFF475569),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Close"),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Consumer<LeadsViewModel>(
       builder: (context, vm, _) {
-        final categoryLeads = vm.leads.where(_matchesCategory).toList();
-        final filtered = _filterLeads(vm.leads);
-        final runningLeads = categoryLeads.where(_isRunningRto).toList();
-        final runningCount = runningLeads.length;
-        final unassignedCount = runningLeads.where(_isUnassigned).length;
-
-        final activeFilterCount = (_loggedInOnly ? 1 : 0) +
-            (_categoryFilter.trim().toLowerCase() != "all" ? 1 : 0) +
-            (_stageFilter != null ? 1 : 0) +
-            (_incomingFilter != null ? 1 : 0) +
-            (_rtoFilter != "all" ? 1 : 0);
+        final stageScopedLeads = _filterLeads(_apiLeads, applyRtoFilter: false);
+        final filtered = _filterLeads(_apiLeads);
+        final runningCount =
+            _isStageScoped ? stageScopedLeads.length : _apiRunningCases;
+        final unassignedCount = _isStageScoped
+            ? stageScopedLeads.where(_isRtoUnassigned).length
+            : _apiUnassignedCases;
+        final disbursedText = (_apiDisbursedFormatted != null &&
+                _apiDisbursedFormatted!.trim().isNotEmpty)
+            ? _apiDisbursedFormatted!.trim()
+            : _formatCurrency(_apiDisbursedAmount, decimals: true);
 
         final isDark = context.watch<ThemeViewModel>().isDarkMode;
 
@@ -286,7 +384,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
             elevation: 0.5,
             leading: CustomBackButton(isDarkMode: isDark),
             title: Text(
-              _stageFilter ?? _incomingFilter ?? "Leads",
+              "${_stageFilter ?? _incomingFilter ?? "Leads"} (${filtered.length})",
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.poppins(
@@ -308,7 +406,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Search Bar + Filter Button
+                    // 1. Search Bar
                     Row(
                       children: [
                         Expanded(
@@ -318,23 +416,23 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                 setState(() => _searchQuery = val),
                             style: GoogleFonts.poppins(
                               fontSize: 13,
-                              color: const Color(0xFF0F172A),
+                              color: context.textPrimary,
                             ),
                             decoration: InputDecoration(
                               hintText: "Search leads...",
                               hintStyle: GoogleFonts.poppins(
                                 fontSize: 13,
-                                color: const Color(0xFF94A3B8),
+                                color: context.textMuted,
                               ),
-                              prefixIcon: const Icon(
+                              prefixIcon: Icon(
                                 Icons.search,
                                 size: 20,
-                                color: Color(0xFF64748B),
+                                color: context.textMuted,
                               ),
                               suffixIcon: _searchQuery.isNotEmpty
                                   ? IconButton(
-                                      icon: const Icon(Icons.cancel_outlined,
-                                          size: 18, color: Color(0xFF94A3B8)),
+                                      icon: Icon(Icons.cancel_outlined,
+                                          size: 18, color: context.textMuted),
                                       onPressed: () {
                                         _searchController.clear();
                                         setState(() => _searchQuery = "");
@@ -342,69 +440,24 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                     )
                                   : null,
                               filled: true,
-                              fillColor: Colors.white,
+                              fillColor: context.cardBg,
                               contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 10),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
                                 borderSide:
-                                    const BorderSide(color: Color(0xFFE2E8F0)),
+                                    BorderSide(color: context.borderColor),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
                                 borderSide:
-                                    const BorderSide(color: Color(0xFFE2E8F0)),
+                                    BorderSide(color: context.borderColor),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide: const BorderSide(
-                                    color: AppColors.primary, width: 1.5),
+                                borderSide: BorderSide(
+                                    color: context.accentBlue, width: 1.5),
                               ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        InkWell(
-                          onTap: _showFilterSheet,
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            height: 44,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: activeFilterCount > 0
-                                  ? const Color(0xFFEFF6FF)
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: activeFilterCount > 0
-                                    ? AppColors.primary
-                                    : const Color(0xFFE2E8F0),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.tune_rounded,
-                                  size: 16,
-                                  color: activeFilterCount > 0
-                                      ? AppColors.primary
-                                      : const Color(0xFF334155),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  activeFilterCount > 0
-                                      ? "Filter ($activeFilterCount)"
-                                      : "Filter",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: activeFilterCount > 0
-                                        ? AppColors.primary
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                ),
-                              ],
                             ),
                           ),
                         ),
@@ -412,194 +465,199 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                     ),
                     const SizedBox(height: 10),
 
-                    // 2. Action Buttons Row: + Create Lead | Export | Pipeline
+                    // 2. Action Buttons Row: Export RTO | Hub | CSV
                     Row(
                       children: [
                         Expanded(
+                          flex: 4,
                           child: SizedBox(
                             height: 40,
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const CreateLoanLeadScreen(),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.add,
-                                  size: 16, color: Colors.white),
-                              label: Text(
-                                "Create Lead",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: SizedBox(
-                            height: 40,
-                            child: OutlinedButton.icon(
+                            child: OutlinedButton(
                               onPressed: () {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                        "Exporting ${filtered.length} leads..."),
+                                        "Exporting ${filtered.length} RTO cases..."),
                                     backgroundColor: AppColors.primary,
                                   ),
                                 );
                               },
-                              icon: const Icon(Icons.download_outlined,
-                                  size: 16, color: AppColors.primary),
-                              label: Text(
-                                "Export",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                              ),
                               style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                side:
-                                    const BorderSide(color: AppColors.primary),
+                                backgroundColor: context.cardBg,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 10),
+                                side: BorderSide(color: context.accentBlue),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.description_outlined,
+                                        size: 15, color: AppColors.primary),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      "Export RTO",
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        InkWell(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => LeadsListScreen(
-                                    initialType: _categoryFilter),
+                        Expanded(
+                          flex: 3,
+                          child: InkWell(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => LeadsListScreen(
+                                      initialType: _categoryFilter),
+                                ),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              height: 40,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: context.cardBg,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: context.borderColor),
                               ),
-                            );
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(10),
-                              border:
-                                  Border.all(color: const Color(0xFFE2E8F0)),
+                              alignment: Alignment.center,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.grid_view_rounded,
+                                      size: 15,
+                                      color: context.textSecondary,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      "Hub",
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: context.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.account_tree_outlined,
-                              size: 18,
-                              color: Color(0xFF334155),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 3,
+                          child: InkWell(
+                            onTap: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                      "Downloading CSV for ${filtered.length} leads..."),
+                                  backgroundColor: AppColors.primary,
+                                ),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              height: 40,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: context.cardBg,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: context.borderColor),
+                              ),
+                              alignment: Alignment.center,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.download_outlined,
+                                      size: 15,
+                                      color: context.textSecondary,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      "CSV",
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: context.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
 
-                    // 3. Active Filter Chips + Clear all
-                    if (activeFilterCount > 0 || _searchQuery.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                if (_stageFilter != null)
-                                  _buildActiveFilterChip(
-                                    label: "Stage: $_stageFilter",
-                                    onRemove: () =>
-                                        setState(() => _stageFilter = null),
-                                  ),
-                                if (_incomingFilter != null)
-                                  _buildActiveFilterChip(
-                                    label: "Incoming: $_incomingFilter",
-                                    onRemove: () =>
-                                        setState(() => _incomingFilter = null),
-                                  ),
-                                if (_loggedInOnly)
-                                  _buildActiveFilterChip(
-                                    label: "Stage: Login",
-                                    onRemove: () =>
-                                        setState(() => _loggedInOnly = false),
-                                  ),
-                                if (_categoryFilter.trim().toLowerCase() !=
-                                    "all")
-                                  _buildActiveFilterChip(
-                                    label: _categoryFilter,
-                                    onRemove: () =>
-                                        setState(() => _categoryFilter = "All"),
-                                  ),
-                                if (_rtoFilter != "all")
-                                  _buildActiveFilterChip(
-                                    label: _rtoFilter == "running"
-                                        ? "RTO: Running"
-                                        : "RTO: Unassigned",
-                                    onRemove: () =>
-                                        setState(() => _rtoFilter = "all"),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() {
-                                _searchQuery = "";
-                                _loggedInOnly = false;
-                                _categoryFilter = "All";
-                                _stageFilter = null;
-                                _incomingFilter = null;
-                                _rtoFilter = "all";
-                              });
-                            },
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: Text(
-                              "Clear all",
-                              style: GoogleFonts.poppins(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 8),
+
+                    // Summary Strip from API (/leads & /leads/stats)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: context.cardBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: context.borderColor),
                       ),
-                    ],
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _buildSummaryMetric("Showing: ", "${filtered.length}",
+                                context.textPrimary),
+                            _buildSummaryDivider(),
+                            _buildSummaryMetric("Total: ", "$_apiTotalLeads",
+                                context.textPrimary),
+                            _buildSummaryDivider(),
+                            _buildSummaryMetric("New: ", "$_apiNewLeads",
+                                const Color(0xFF059669)),
+                            _buildSummaryDivider(),
+                            _buildSummaryMetric("In Pipeline: ",
+                                "$_apiInPipeline", const Color(0xFFD97706)),
+                            _buildSummaryDivider(),
+                            _buildSummaryMetric("Disbursed: ", disbursedText,
+                                const Color(0xFF059669)),
+                          ],
+                        ),
+                      ),
+                    ),
+
                     const SizedBox(height: 10),
 
-                    // 4. RTO Agents • Running Cases Bar
+                    // 3. RTO Agents • Running Cases Bar
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.cardBg,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Column(
                         children: [
@@ -614,48 +672,10 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                   style: GoogleFonts.poppins(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF0F172A),
+                                    color: context.textPrimary,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              InkWell(
-                                onTap: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                          "Downloading CSV for ${filtered.length} leads..."),
-                                      backgroundColor: AppColors.primary,
-                                    ),
-                                  );
-                                },
-                                borderRadius: BorderRadius.circular(6),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                        color: const Color(0xFFE2E8F0)),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.download_outlined,
-                                          size: 12, color: Color(0xFF475569)),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        "CSV",
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF475569),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                                 ),
                               ),
                             ],
@@ -675,14 +695,19 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 10, vertical: 7),
                                     decoration: BoxDecoration(
-                                      color: _rtoFilter == "running"
-                                          ? const Color(0xFFD1FAE5)
-                                          : const Color(0xFFECFDF5),
+                                      color: isDark
+                                          ? const Color(0xFF059669)
+                                              .withValues(alpha: _rtoFilter == "running" ? 0.25 : 0.14)
+                                          : (_rtoFilter == "running"
+                                              ? const Color(0xFFD1FAE5)
+                                              : const Color(0xFFECFDF5)),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: _rtoFilter == "running"
                                             ? const Color(0xFF059669)
-                                            : const Color(0xFFA7F3D0),
+                                            : (isDark
+                                                ? const Color(0xFF059669).withValues(alpha: 0.4)
+                                                : const Color(0xFFA7F3D0)),
                                       ),
                                     ),
                                     child: Row(
@@ -694,7 +719,9 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                           style: GoogleFonts.poppins(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF047857),
+                                            color: isDark
+                                                ? const Color(0xFF34D399)
+                                                : const Color(0xFF047857),
                                           ),
                                         ),
                                         Container(
@@ -731,14 +758,19 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 10, vertical: 7),
                                     decoration: BoxDecoration(
-                                      color: _rtoFilter == "unassigned"
-                                          ? const Color(0xFFFEE2E2)
-                                          : const Color(0xFFFEF2F2),
+                                      color: isDark
+                                          ? const Color(0xFFDC2626)
+                                              .withValues(alpha: _rtoFilter == "unassigned" ? 0.25 : 0.14)
+                                          : (_rtoFilter == "unassigned"
+                                              ? const Color(0xFFFEE2E2)
+                                              : const Color(0xFFFEF2F2)),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: _rtoFilter == "unassigned"
                                             ? const Color(0xFFDC2626)
-                                            : const Color(0xFFFECACA),
+                                            : (isDark
+                                                ? const Color(0xFFDC2626).withValues(alpha: 0.4)
+                                                : const Color(0xFFFECACA)),
                                       ),
                                     ),
                                     child: Row(
@@ -758,7 +790,9 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                               style: GoogleFonts.poppins(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w600,
-                                                color: const Color(0xFFB91C1C),
+                                                color: isDark
+                                                    ? const Color(0xFFF87171)
+                                                    : const Color(0xFFB91C1C),
                                               ),
                                             ),
                                           ],
@@ -813,7 +847,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 0.4,
-                                color: const Color(0xFF475569),
+                                color: context.textSecondary,
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -821,7 +855,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 7, vertical: 1),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE2E8F0),
+                                color: context.borderColor,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -829,7 +863,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                 style: GoogleFonts.poppins(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF0F172A),
+                                  color: context.textPrimary,
                                 ),
                               ),
                             ),
@@ -870,12 +904,12 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
 
               // Body List (Loading / Error / Empty / Cards)
               Expanded(
-                child: vm.isLoading && vm.leads.isEmpty
+                child: _isLoadingApi && _apiLeads.isEmpty
                     ? const Center(
                         child:
                             CircularProgressIndicator(color: AppColors.primary),
                       )
-                    : vm.errorMessage != null && vm.leads.isEmpty
+                    : _apiError != null && _apiLeads.isEmpty
                         ? Center(
                             child: Padding(
                               padding: const EdgeInsets.all(24),
@@ -886,7 +920,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                       size: 42, color: Color(0xFFDC2626)),
                                   const SizedBox(height: 10),
                                   Text(
-                                    vm.errorMessage!,
+                                    _apiError!,
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
@@ -895,7 +929,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                   ),
                                   const SizedBox(height: 12),
                                   ElevatedButton.icon(
-                                    onPressed: vm.fetchLeads,
+                                    onPressed: _loadLeadsFromApi,
                                     icon: const Icon(Icons.refresh, size: 16),
                                     label: const Text("Retry"),
                                     style: ElevatedButton.styleFrom(
@@ -920,29 +954,223 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                               )
                             : RefreshIndicator(
                                 color: AppColors.primary,
-                                onRefresh: vm.fetchLeads,
+                                onRefresh: _loadLeadsFromApi,
                                 child: ListView.builder(
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
                                   padding:
                                       const EdgeInsets.fromLTRB(14, 0, 14, 16),
                                   itemCount: filtered.length,
-                                  itemBuilder: (ctx, index) =>
-                                      _buildLeadCard(vm, filtered[index]),
+                                  itemBuilder: (ctx, index) => _buildLeadCard(
+                                      vm, filtered[index], index + 1),
                                 ),
                               ),
               ),
             ],
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            backgroundColor: const Color(0xFF003366),
+            icon: const Icon(Icons.add, color: Colors.white),
+            label: Text(
+              "Create Lead",
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                color: Colors.white,
+              ),
+            ),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const CreateLoanLeadScreen(),
+                ),
+              );
+            },
           ),
         );
       },
     );
   }
 
-  Widget _buildLeadCard(LeadsViewModel vm, CrmLeadModel lead) {
+  Widget _buildSummaryMetric(String label, String value, Color valueColor) {
+    return Text.rich(
+      TextSpan(
+        text: label,
+        style: GoogleFonts.poppins(
+          fontSize: 11,
+          color: context.textMuted,
+        ),
+        children: [
+          TextSpan(
+            text: value,
+            style: GoogleFonts.poppins(
+              fontSize: 11.5,
+              fontWeight: FontWeight.bold,
+              color: valueColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSummaryDivider() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      width: 1,
+      height: 12,
+      color: context.borderColor,
+    );
+  }
+
+  void _showLeadDetailsDialog(CrmLeadModel lead) {
+    final code = (lead.leadCode != null && lead.leadCode!.trim().isNotEmpty)
+        ? (lead.leadCode!.startsWith('#') ? lead.leadCode! : '#${lead.leadCode}')
+        : '#${lead.id}';
+    final assignedVal = (lead.assignedTo != null && lead.assignedTo!.trim().isNotEmpty)
+        ? lead.assignedTo!.trim()
+        : (lead.sourcingManager != null && lead.sourcingManager!.trim().isNotEmpty
+            ? lead.sourcingManager!.trim()
+            : 'Unassigned');
+    final sourceVal = lead.leadSource.trim().isNotEmpty
+        ? '${lead.leadSource[0].toUpperCase()}${lead.leadSource.substring(1)}'
+        : 'N/A';
+
+    showCrmDetailDialog(
+      context: context,
+      isDarkMode: context.isDark,
+      headerIcon: Icons.assignment_outlined,
+      title: lead.name.trim().isNotEmpty ? lead.name.trim() : 'Customer',
+      badgeText: '$code • ${lead.status}',
+      summaryIcon: Icons.account_balance_wallet_outlined,
+      summaryTitle: 'Req Loan: ${_formatCurrency(lead.amount)}',
+      summarySubtitle: lead.type,
+      rows: [
+        CrmDetailRow(
+          icon: Icons.phone_outlined,
+          label: 'Phone',
+          value: lead.phone.isNotEmpty ? lead.phone : 'N/A',
+        ),
+        CrmDetailRow(
+          icon: Icons.mail_outline,
+          label: 'Email',
+          value: (lead.email != null &&
+                  lead.email!.trim().isNotEmpty &&
+                  lead.email!.toLowerCase() != 'null')
+              ? lead.email!.trim()
+              : 'N/A',
+        ),
+        CrmDetailRow(
+          icon: Icons.payments_outlined,
+          label: 'Monthly Income',
+          value: _formatCurrency(lead.monthlyIncome),
+        ),
+        if ((lead.disbursedAmount ?? 0) > 0)
+          CrmDetailRow(
+            icon: Icons.verified_outlined,
+            label: 'Disbursement Amount',
+            value: _formatCurrency(lead.disbursedAmount, decimals: true),
+          ),
+        CrmDetailRow(
+          icon: Icons.person_outline,
+          label: 'Assigned To',
+          value: assignedVal,
+        ),
+        CrmDetailRow(
+          icon: Icons.business_outlined,
+          label: 'Dealer',
+          value: (lead.dealerName != null && lead.dealerName!.trim().isNotEmpty)
+              ? lead.dealerName!.trim()
+              : 'N/A',
+        ),
+        if (lead.carName != null && lead.carName!.trim().isNotEmpty)
+          CrmDetailRow(
+            icon: Icons.directions_car_outlined,
+            label: 'Vehicle',
+            value: lead.carName!.trim(),
+          ),
+        if (lead.employmentType != null && lead.employmentType!.trim().isNotEmpty)
+          CrmDetailRow(
+            icon: Icons.work_outline,
+            label: 'Employment',
+            value: lead.employmentType!.trim(),
+          ),
+        CrmDetailRow(
+          icon: Icons.source_outlined,
+          label: 'Source',
+          value: sourceVal,
+        ),
+        CrmDetailRow(
+          icon: Icons.notes_outlined,
+          label: 'Last Call Log',
+          value: (lead.remarks != null && lead.remarks!.trim().isNotEmpty)
+              ? lead.remarks!.trim()
+              : 'N/A',
+        ),
+        CrmDetailRow(
+          icon: Icons.event_outlined,
+          label: 'Next Call',
+          value:
+              (lead.nextCallDate != null && lead.nextCallDate!.trim().isNotEmpty)
+                  ? lead.nextCallDate!.trim()
+                  : 'N/A',
+        ),
+        CrmDetailRow(
+          icon: Icons.update_outlined,
+          label: 'Updated',
+          value: (lead.updatedAt != null && lead.updatedAt!.trim().isNotEmpty)
+              ? lead.updatedAt!.trim()
+              : lead.createdAt,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCardTagChip({
+    required String label,
+    required Color bg,
+    required Color border,
+    required Color fg,
+    IconData? icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 11.5, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLeadCard(LeadsViewModel vm, CrmLeadModel lead, int index) {
     final statusCol = _statusColor(lead.status);
     final code = (lead.leadCode != null && lead.leadCode!.isNotEmpty)
-        ? "#${lead.leadCode}"
+        ? (lead.leadCode!.startsWith('#')
+            ? lead.leadCode!
+            : "#${lead.leadCode}")
         : "#${lead.id}";
     final customerName =
         lead.name.trim().isNotEmpty ? lead.name.trim() : 'Customer';
@@ -950,17 +1178,45 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
             lead.email!.trim().isNotEmpty &&
             lead.email!.toLowerCase() != 'null')
         ? lead.email!.trim()
-        : '--';
+        : 'N/A';
+    final dealerText =
+        (lead.dealerName != null && lead.dealerName!.trim().isNotEmpty)
+            ? lead.dealerName!.trim()
+            : 'N/A';
+    final assignedName =
+        (lead.assignedTo != null && lead.assignedTo!.trim().isNotEmpty)
+            ? lead.assignedTo!.trim()
+            : ((lead.sourcingManager != null &&
+                    lead.sourcingManager!.trim().isNotEmpty)
+                ? 'SM: ${lead.sourcingManager!.trim()}'
+                : 'Unassigned');
+    final isUnassigned = assignedName == 'Unassigned';
+    final sourceLabel = lead.leadSource.trim().isNotEmpty
+        ? '${lead.leadSource[0].toUpperCase()}${lead.leadSource.substring(1)}'
+        : 'N/A';
+    final remarksText =
+        (lead.remarks != null && lead.remarks!.trim().isNotEmpty)
+            ? lead.remarks!.trim()
+            : 'N/A';
+    final nextCallText =
+        (lead.nextCallDate != null && lead.nextCallDate!.trim().isNotEmpty)
+            ? lead.nextCallDate!.trim()
+            : 'N/A';
+    final updatedText =
+        (lead.updatedAt != null && lead.updatedAt!.trim().isNotEmpty)
+            ? lead.updatedAt!.trim()
+            : lead.createdAt;
+    final hasDisbursement = (lead.disbursedAmount ?? 0) > 0;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.25 : 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -985,7 +1241,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Row 1: #Code • Name + Status Pill + Date
+                    // Row 1: #Index #Code • Name + Status Pill + Updated
                     Row(
                       children: [
                         Expanded(
@@ -995,18 +1251,26 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                             text: TextSpan(
                               children: [
                                 TextSpan(
+                                  text: "#$index  ",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: context.textMuted,
+                                  ),
+                                ),
+                                TextSpan(
                                   text: code,
                                   style: GoogleFonts.poppins(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.primary,
+                                    color: context.accentBlue,
                                   ),
                                 ),
                                 TextSpan(
                                   text: "  •  ",
                                   style: GoogleFonts.poppins(
                                     fontSize: 12,
-                                    color: const Color(0xFF94A3B8),
+                                    color: context.textMuted,
                                   ),
                                 ),
                                 TextSpan(
@@ -1014,7 +1278,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                   style: GoogleFonts.poppins(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF0F172A),
+                                    color: context.textPrimary,
                                   ),
                                 ),
                               ],
@@ -1052,130 +1316,394 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 85),
-                          child: Text(
-                            lead.createdAt,
-                            style: GoogleFonts.poppins(
-                              fontSize: 10,
-                              color: const Color(0xFF64748B),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Row 2: Badges (Loan Type, Assigned To, Case Type, Employment)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _buildCardTagChip(
+                          label: lead.type,
+                          bg: context.isDark
+                              ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                              : const Color(0xFFEFF6FF),
+                          border: context.isDark
+                              ? const Color(0xFF1D4ED8)
+                              : const Color(0xFFBFDBFE),
+                          fg: context.accentBlue,
+                        ),
+                        _buildCardTagChip(
+                          icon: Icons.person_outline,
+                          label: assignedName,
+                          bg: isUnassigned
+                              ? (context.isDark
+                                  ? const Color(0xFF7F1D1D)
+                                      .withValues(alpha: 0.3)
+                                  : const Color(0xFFFEF2F2))
+                              : (context.isDark
+                                  ? const Color(0xFF065F46)
+                                      .withValues(alpha: 0.3)
+                                  : const Color(0xFFF0FDF4)),
+                          border: isUnassigned
+                              ? const Color(0xFFFECACA)
+                              : const Color(0xFFBBF7D0),
+                          fg: isUnassigned
+                              ? const Color(0xFFDC2626)
+                              : const Color(0xFF059669),
+                        ),
+                        if (lead.caseType != null &&
+                            lead.caseType!.trim().isNotEmpty)
+                          _buildCardTagChip(
+                            label: lead.caseType!.trim(),
+                            bg: context.isDark
+                                ? const Color(0xFF065F46).withValues(alpha: 0.3)
+                                : const Color(0xFFECFDF5),
+                            border: const Color(0xFFA7F3D0),
+                            fg: const Color(0xFF059669),
+                          ),
+                        if (lead.employmentType != null &&
+                            lead.employmentType!.trim().isNotEmpty)
+                          _buildCardTagChip(
+                            label: lead.employmentType!.trim(),
+                            bg: context.surfaceBg,
+                            border: context.borderColor,
+                            fg: context.textSecondary,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Row 3: Contact, Dealer, Email, Vehicle & Source
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: context.surfaceBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: context.borderColor),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.verified_outlined,
+                                size: 13,
+                                color: Color(0xFF10B981),
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  lead.phone.isNotEmpty ? lead.phone : 'N/A',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: context.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: context.cardBg,
+                                  borderRadius: BorderRadius.circular(5),
+                                  border:
+                                      Border.all(color: context.borderColor),
+                                ),
+                                child: Text(
+                                  sourceLabel,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: context.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          Row(
+                            children: [
+                              Icon(Icons.mail_outline,
+                                  size: 13, color: context.textMuted),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  emailText,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    color: context.textSecondary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.business_outlined,
+                                  size: 13, color: context.textMuted),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  "Dealer: $dealerText",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    color: context.textSecondary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (lead.regNo != null &&
+                                  lead.regNo!.trim().isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: context.cardBg,
+                                    borderRadius: BorderRadius.circular(4),
+                                    border:
+                                        Border.all(color: context.borderColor),
+                                  ),
+                                  child: Text(
+                                    lead.regNo!.trim(),
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: context.textMuted,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (lead.carName != null &&
+                              lead.carName!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Icon(Icons.directions_car_outlined,
+                                    size: 13, color: context.textMuted),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    lead.carName!.trim(),
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: context.textPrimary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Row 4: Income & Requested Loan Boxes
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: context.surfaceBg,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: context.borderColor),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "INCOME",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.4,
+                                    color: context.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  _formatCurrency(lead.monthlyIncome),
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: context.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: context.surfaceBg,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: context.borderColor),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "REQ LOAN",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.4,
+                                    color: context.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  _formatCurrency(lead.amount),
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF059669),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    if (hasDisbursement) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: context.isDark
+                              ? const Color(0xFF10B981).withValues(alpha: 0.14)
+                              : const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: context.isDark
+                                ? const Color(0xFF10B981)
+                                    .withValues(alpha: 0.35)
+                                : const Color(0xFFA7F3D0),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              "DISBURSEMENT AMOUNT",
+                              style: GoogleFonts.poppins(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF059669),
+                              ),
+                            ),
+                            Text(
+                              _formatCurrency(lead.disbursedAmount,
+                                  decimals: true),
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF059669),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
 
-                    // Inner Info Box: REQUESTED LOAN (Left) + PRIMARY MOBILE (Right)
+                    // Row 5: Call Logs & Updated Box
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        color: context.surfaceBg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  "REQUESTED LOAN",
+                                  "CALL LOGS",
                                   style: GoogleFonts.poppins(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.4,
-                                    color: const Color(0xFF64748B),
+                                    color: context.textMuted,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
+                                const SizedBox(height: 1),
                                 Text(
-                                  _formatCurrency(lead.amount),
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF0F172A),
-                                  ),
+                                  "Last: $remarksText | Next: $nextCallText",
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  lead.type,
                                   style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    color: const Color(0xFF64748B),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: context.textSecondary,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "PRIMARY MOBILE",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.4,
-                                    color: const Color(0xFF64748B),
-                                  ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                "UPDATED",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: context.textMuted,
                                 ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.verified_outlined,
-                                      size: 13,
-                                      color: Color(0xFF059669),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        lead.phone.isNotEmpty
-                                            ? lead.phone
-                                            : '--',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF0F172A),
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                updatedText,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: context.textSecondary,
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  emailText,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    color: const Color(0xFF64748B),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 10),
 
-                    // Action Buttons Row: Call, Note, WhatsApp, Edit, Delete
+                    // Row 6: Action Buttons (Call, View, History, WhatsApp, Edit, Delete)
                     Row(
                       children: [
                         Expanded(
@@ -1186,16 +1714,30 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                             onTap: () => vm.makePhoneCall(lead.phone),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildActionBtn(
-                            icon: Icons.history,
-                            bg: const Color(0xFFF1F5F9),
-                            fg: const Color(0xFF334155),
-                            onTap: () => _showRemarksDialog(lead),
-                          ),
+                        const SizedBox(width: 6),
+                        _buildActionBtn(
+                          icon: Icons.menu_book_outlined,
+                          bg: const Color(0xFF0284C7),
+                          fg: Colors.white,
+                          width: 38,
+                          onTap: () => _showLeadDetailsDialog(lead),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
+                        _buildActionBtn(
+                          icon: Icons.history,
+                          bg: const Color(0xFFF1F5F9),
+                          fg: const Color(0xFF334155),
+                          width: 38,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => LeadTimelineScreen(lead: lead),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 6),
                         Expanded(
                           child: _buildActionBtn(
                             icon: Icons.chat_outlined,
@@ -1204,35 +1746,40 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                             onTap: () => vm.openWhatsApp(lead.phone, lead.name),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         _buildActionBtn(
                           icon: Icons.edit_outlined,
                           bg: const Color(0xFFFFFBEB),
                           fg: const Color(0xFFD97706),
-                          width: 40,
-                          onTap: () {
-                            Navigator.push(
+                          width: 38,
+                          onTap: () async {
+                            await Navigator.push(
                               context,
                               MaterialPageRoute(
                                 builder: (_) => EditLoanLeadScreen(lead: lead),
                               ),
                             );
+                            if (mounted) {
+                              _loadLeadsFromApi();
+                            }
                           },
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         _buildActionBtn(
                           icon: Icons.delete_outline,
                           bg: const Color(0xFFFEF2F2),
                           fg: const Color(0xFFDC2626),
-                          width: 40,
+                          width: 38,
                           onTap: () {
                             showDialog<void>(
                               context: context,
                               builder: (ctx) => AlertDialog(
-                                backgroundColor: Colors.white,
-                                title: const Text("Delete Lead"),
+                                backgroundColor: ctx.cardBg,
+                                title: Text("Delete Lead",
+                                    style: TextStyle(color: ctx.textPrimary)),
                                 content: Text(
-                                    "Are you sure you want to delete lead $code?"),
+                                    "Are you sure you want to delete lead $code?",
+                                    style: TextStyle(color: ctx.textSecondary)),
                                 actions: [
                                   TextButton(
                                     onPressed: () => Navigator.pop(ctx),
@@ -1270,182 +1817,6 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildActiveFilterChip({
-    required String label,
-    required VoidCallback onRemove,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: GoogleFonts.poppins(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: const Color(0xFF334155),
-            ),
-          ),
-          const SizedBox(width: 5),
-          InkWell(
-            onTap: onRemove,
-            child: const Icon(
-              Icons.close,
-              size: 13,
-              color: Color(0xFF64748B),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showFilterSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Filter Leads",
-                        style: GoogleFonts.poppins(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          setState(() {
-                            _loggedInOnly = false;
-                            _categoryFilter = "All";
-                            _stageFilter = null;
-                            _incomingFilter = null;
-                            _rtoFilter = "all";
-                          });
-                          Navigator.pop(ctx);
-                        },
-                        child: Text(
-                          "Reset",
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    activeThumbColor: AppColors.primary,
-                    title: Text(
-                      "Logged In Stage Only",
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF0F172A),
-                      ),
-                    ),
-                    value: _loggedInOnly,
-                    onChanged: (val) {
-                      setSheetState(() {});
-                      setState(() => _loggedInOnly = val);
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "RTO Running Cases",
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF475569),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label: const Text("All"),
-                        selected: _rtoFilter == "all",
-                        selectedColor: const Color(0xFFEFF6FF),
-                        onSelected: (_) {
-                          setSheetState(() {});
-                          setState(() => _rtoFilter = "all");
-                        },
-                      ),
-                      ChoiceChip(
-                        label: const Text("All Running"),
-                        selected: _rtoFilter == "running",
-                        selectedColor: const Color(0xFFECFDF5),
-                        onSelected: (_) {
-                          setSheetState(() {});
-                          setState(() => _rtoFilter = "running");
-                        },
-                      ),
-                      ChoiceChip(
-                        label: const Text("Unassigned"),
-                        selected: _rtoFilter == "unassigned",
-                        selectedColor: const Color(0xFFFEF2F2),
-                        onSelected: (_) {
-                          setSheetState(() {});
-                          setState(() => _rtoFilter = "unassigned");
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 42,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: Text(
-                        "Apply Filters",
-                        style: GoogleFonts.poppins(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
     );
   }
 

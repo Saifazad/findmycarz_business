@@ -20,6 +20,18 @@ class CrmLeadModel {
   final String leadSource; // e.g. "manual", "enquiry", "callback"
   final String? assignedTo;
   final String? sourcingManager;
+  final String? dealerName;
+  final String? nextCallDate;
+  final String? followupCreatedAt;
+  final String? updatedAt;
+  final String? bankName;
+  final String? employmentType;
+  final String? caseType;
+  final String? rtoAgent;
+  final String? rtoManager;
+  final String? rtoDocsStatus;
+  final String? leadMovedBy;
+  final String? accountsStatus;
   final String? remarks;
   final String createdAt;
 
@@ -45,13 +57,49 @@ class CrmLeadModel {
     this.leadSource = '',
     this.assignedTo,
     this.sourcingManager,
+    this.dealerName,
+    this.nextCallDate,
+    this.followupCreatedAt,
+    this.updatedAt,
+    this.bankName,
+    this.employmentType,
+    this.caseType,
+    this.rtoAgent,
+    this.rtoManager,
+    this.rtoDocsStatus,
+    this.leadMovedBy,
+    this.accountsStatus,
     this.remarks,
     required this.createdAt,
   });
 
+  static String? _extractStaffName(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is Map) {
+      final s = (raw['full_name'] ??
+              raw['name'] ??
+              raw['dealer_name'] ??
+              raw['username'] ??
+              '')
+          .toString()
+          .trim();
+      return (s.isNotEmpty && s.toLowerCase() != 'null') ? s : null;
+    }
+    final s = raw.toString().trim();
+    return (s.isNotEmpty && s.toLowerCase() != 'null') ? s : null;
+  }
+
+  static String? _cleanNullable(dynamic raw) {
+    if (raw == null) return null;
+    final s = raw.toString().trim();
+    return (s.isNotEmpty && s.toLowerCase() != 'null') ? s : null;
+  }
+
   factory CrmLeadModel.fromJson(Map<String, dynamic> json) {
     // 1. Extract Customer Info
-    final customer = json['customer'] is Map ? json['customer'] as Map<String, dynamic> : null;
+    final customer = json['customer'] is Map
+        ? json['customer'] as Map<String, dynamic>
+        : null;
     final name = customer?['full_name'] ??
         json['applicant_name'] ??
         json['name'] ??
@@ -66,7 +114,9 @@ class CrmLeadModel {
     final pan = customer?['pan_number'] ?? json['pan_number'];
 
     // 2. Extract Financials
-    final financials = json['financials'] is Map ? json['financials'] as Map<String, dynamic> : null;
+    final financials = json['financials'] is Map
+        ? json['financials'] as Map<String, dynamic>
+        : null;
     final amountVal = financials?['required_loan_amount'] ??
         json['required_loan_amount'] ??
         financials?['disbursed_amount'] ??
@@ -74,54 +124,79 @@ class CrmLeadModel {
         json['loan_amount'];
     final amount = double.tryParse(amountVal?.toString() ?? '0');
     final monthlyIncome = double.tryParse(
-        (financials?['monthly_income'] ?? json['monthly_income'])?.toString() ?? '0');
-    final disbursedAmount = double.tryParse(
-        (financials?['disbursed_amount'] ??
+        (financials?['monthly_income'] ?? json['monthly_income'])?.toString() ??
+            '0');
+    final disbursedAmount = double.tryParse((financials?['disbursed_amount'] ??
                 json['disbursal_loan_amount'] ??
                 json['disbursed_amount'])
             ?.toString() ??
-            '0');
+        '0');
     final disbursedDate = financials?['disbursed_date']?.toString();
 
     // 3. Extract Car Info
     final car = json['car'] is Map
         ? json['car'] as Map<String, dynamic>
-        : (json['vehicle'] is Map ? json['vehicle'] as Map<String, dynamic> : null);
+        : (json['vehicle'] is Map
+            ? json['vehicle'] as Map<String, dynamic>
+            : null);
     final carName = car?['car_name'] ?? json['car_name'] ?? json['model_name'];
-    final regNo = car?['registration_number'] ?? json['reg_no'] ?? json['registration_number'];
+    final regNo = car?['registration_number'] ??
+        json['reg_no'] ??
+        json['registration_number'];
     final carBrand = car?['brand']?.toString();
 
-    // 4. Extract Staff / Agents
-    String? assignedTo;
-    if (json['assigned_officer'] is Map) {
-      assignedTo = json['assigned_officer']['full_name'] ?? json['assigned_officer']['username'];
-    } else if (json['assigned_to'] is Map) {
-      assignedTo = json['assigned_to']['full_name'] ?? json['assigned_to']['username'];
-    } else if (json['assigned_to'] != null) {
-      assignedTo = json['assigned_to'].toString();
-    } else {
-      assignedTo = json['partner_name']?.toString();
-    }
+    // 4. Extract Staff / Agents / Dealer
+    final assignedTo = _extractStaffName(json['assigned_officer']) ??
+        _extractStaffName(json['assigned_to']) ??
+        _cleanNullable(json['partner_name']);
 
-    String? sourcingManager;
-    if (json['sourcing_manager'] is Map) {
-      sourcingManager = json['sourcing_manager']['full_name'];
-    } else if (json['sourcing_manager'] != null) {
-      sourcingManager = json['sourcing_manager'].toString();
-    }
+    final sourcingManager = _extractStaffName(json['sourcing_manager']);
+    final dealerName = _extractStaffName(json['dealer']) ??
+        _cleanNullable(json['dealer_name']);
+    final rtoAgent = _extractStaffName(json['rto_agent']);
+    final rtoManager = _extractStaffName(json['rto_manager'] ?? json['mgr']);
+    final leadMovedBy =
+        _extractStaffName(json['lead_moved_by'] ?? json['moved_by']);
 
-    // 5. Followup / Remarks
-    final followup = json['latest_followup'] is Map ? json['latest_followup'] as Map<String, dynamic> : null;
-    final remarks = followup?['remark'] ?? followup?['remarks'] ?? json['remarks'] ?? json['note'];
+    // 5. Followup / Remarks / Bank / Status Sub-details
+    final followup = json['latest_followup'] is Map
+        ? json['latest_followup'] as Map<String, dynamic>
+        : null;
+    final sentToBank = json['sent_to_bank'] is Map
+        ? json['sent_to_bank'] as Map<String, dynamic>
+        : null;
+    final remarks = followup?['remark'] ??
+        followup?['remarks'] ??
+        json['remarks'] ??
+        json['note'];
+    final nextCallDate = _cleanNullable(followup?['next_call_date'] ??
+        followup?['next_followup_date'] ??
+        json['next_call_date']);
+    final followupCreatedAt = _cleanNullable(followup?['created_at']);
+    final updatedAt = _cleanNullable(json['updated_at_human'] ??
+        json['updated_at'] ??
+        followup?['created_at']);
+    final bankName = _cleanNullable(sentToBank?['bank_name'] ??
+        followup?['bank_name'] ??
+        json['bank_name']);
+    final employmentType =
+        _cleanNullable(customer?['employment_type'] ?? json['employment_type']);
+    final caseType =
+        _cleanNullable(json['case_type'] ?? json['limit_case_label']);
+    final rtoDocsStatus = _cleanNullable(json['rto_docs_status']);
+    final accountsStatus = _cleanNullable(json['accounts_status']);
 
     // 6. Types & Statuses
-    final rawLoanType = (json['loan_type'] ?? json['type'] ?? 'USED_CAR_LOAN').toString();
-    final rawStatus = (json['lead_status'] ?? json['status'] ?? 'NEW_LEAD').toString();
+    final rawLoanType =
+        (json['loan_type'] ?? json['type'] ?? 'USED_CAR_LOAN').toString();
+    final rawStatus =
+        (json['lead_status'] ?? json['status'] ?? 'NEW_LEAD').toString();
     final statusLabel = json['status_label']?.toString().trim() ?? '';
-    final leadSource = (json['lead_sourse'] ?? json['lead_source'] ?? json['source'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
+    final leadSource =
+        (json['lead_sourse'] ?? json['lead_source'] ?? json['source'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
 
     return CrmLeadModel(
       id: json['id']?.toString() ?? '',
@@ -130,7 +205,10 @@ class CrmLeadModel {
       phone: phone.toString(),
       email: email?.toString(),
       panNumber: pan?.toString(),
-      city: json['city'] ?? json['state'],
+      city: _cleanNullable(customer?['city'] ??
+          json['city'] ??
+          json['location'] ??
+          json['state']),
       type: json['loan_type_label']?.toString().trim().isNotEmpty == true
           ? json['loan_type_label'].toString().trim()
           : _beautifyLoanType(rawLoanType),
@@ -147,6 +225,18 @@ class CrmLeadModel {
       leadSource: leadSource,
       assignedTo: assignedTo,
       sourcingManager: sourcingManager,
+      dealerName: dealerName,
+      nextCallDate: nextCallDate,
+      followupCreatedAt: followupCreatedAt,
+      updatedAt: updatedAt,
+      bankName: bankName,
+      employmentType: employmentType,
+      caseType: caseType,
+      rtoAgent: rtoAgent,
+      rtoManager: rtoManager,
+      rtoDocsStatus: rtoDocsStatus,
+      leadMovedBy: leadMovedBy,
+      accountsStatus: accountsStatus,
       remarks: remarks?.toString(),
       createdAt: json['created_at']?.toString() ?? 'Recent',
     );
@@ -231,8 +321,21 @@ class CrmLeadModel {
       disbursedDate: disbursedDate,
       status: status ?? this.status,
       rawStatus: rawStatus,
+      leadSource: leadSource,
       assignedTo: assignedTo,
       sourcingManager: sourcingManager,
+      dealerName: dealerName,
+      nextCallDate: nextCallDate,
+      followupCreatedAt: followupCreatedAt,
+      updatedAt: updatedAt,
+      bankName: bankName,
+      employmentType: employmentType,
+      caseType: caseType,
+      rtoAgent: rtoAgent,
+      rtoManager: rtoManager,
+      rtoDocsStatus: rtoDocsStatus,
+      leadMovedBy: leadMovedBy,
+      accountsStatus: accountsStatus,
       remarks: remarks ?? this.remarks,
       createdAt: createdAt,
     );
