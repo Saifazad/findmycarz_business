@@ -439,33 +439,61 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                                 ),
                                 const SizedBox(width: 8),
 
-                                // T Text Only
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      "T",
-                                      style: TextStyle(
-                                        fontFamily: 'serif',
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: _isDarkMode
-                                            ? Colors.grey.shade400
-                                            : const Color(0xFF64748B),
+                                // Type Badge (Link / Text)
+                                Builder(
+                                  builder: (_) {
+                                    final rawType = item.type.trim();
+                                    final isLinkType = rawType
+                                        .toLowerCase()
+                                        .contains('link');
+                                    final displayType = rawType.isEmpty
+                                        ? "Text"
+                                        : "${rawType[0].toUpperCase()}${rawType.substring(1)}";
+                                    final badgeBg = isLinkType
+                                        ? (_isDarkMode
+                                            ? const Color(0xFF1E3A8A)
+                                                .withValues(alpha: 0.35)
+                                            : const Color(0xFFEFF6FF))
+                                        : (_isDarkMode
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFF1F5F9));
+                                    final badgeFg = isLinkType
+                                        ? (_isDarkMode
+                                            ? const Color(0xFF60A5FA)
+                                            : const Color(0xFF2563EB))
+                                        : (_isDarkMode
+                                            ? Colors.white70
+                                            : const Color(0xFF475569));
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2.5),
+                                      decoration: BoxDecoration(
+                                        color: badgeBg,
+                                        borderRadius: BorderRadius.circular(6),
                                       ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      item.type,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: _isDarkMode
-                                            ? Colors.grey.shade400
-                                            : const Color(0xFF64748B),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            isLinkType
+                                                ? Icons.link_rounded
+                                                : Icons.text_fields_rounded,
+                                            size: 13,
+                                            color: badgeFg,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            displayType,
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: badgeFg,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                  ],
+                                    );
+                                  },
                                 ),
                                 const Spacer(),
 

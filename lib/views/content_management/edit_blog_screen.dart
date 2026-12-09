@@ -68,12 +68,13 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     _titleCtrl = TextEditingController(text: widget.blog.title);
     _writerCtrl = TextEditingController(text: widget.blog.author);
     _descCtrl = TextEditingController(
-      text: widget.blog.description ??
-          "Festivals are coming... Godowns must be filled with adequate stock to meet high customer demand during the upcoming festive season.",
+      text: widget.blog.description != null
+          ? BlogItem.stripHtml(widget.blog.description)
+          : "Festivals are coming... Godowns must be filled with adequate stock to meet high customer demand during the upcoming festive season.",
     );
     _imagePathCtrl = TextEditingController(text: widget.blog.imagePath ?? "");
     _dateCtrl = TextEditingController(text: widget.blog.date);
-    _publishingStatus = widget.blog.isActive ? "Active" : "Draft";
+    _publishingStatus = widget.blog.status;
     _visibility = "Public";
     _publishDateStr = "2026-09-01 14:26";
     _tempStatus = _publishingStatus;
@@ -100,14 +101,14 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
         if (detail.author.trim().isNotEmpty) _writerCtrl.text = detail.author;
         if (detail.description != null &&
             detail.description!.trim().isNotEmpty) {
-          _descCtrl.text = detail.description!;
+          _descCtrl.text = BlogItem.stripHtml(detail.description);
         }
         if (detail.date.trim().isNotEmpty) _dateCtrl.text = detail.date;
         if (detail.imagePath != null && detail.imagePath!.trim().isNotEmpty) {
           _imagePathCtrl.text = detail.imagePath!;
           _mediaGallery = [_GalleryMediaItem(path: detail.imagePath!)];
         }
-        _publishingStatus = detail.isActive ? "Active" : "Draft";
+        _publishingStatus = detail.status;
         _tempStatus = _publishingStatus;
       });
     } catch (_) {
@@ -209,7 +210,15 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     );
   }
 
-  Future<void> _saveBlog() async {
+  Future<void> _saveAsDraft() async {
+    setState(() {
+      _publishingStatus = "Draft";
+      _tempStatus = "Draft";
+    });
+    await _saveBlog(savedAsDraft: true);
+  }
+
+  Future<void> _saveBlog({bool savedAsDraft = false}) async {
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
       _showError("Title is required");
@@ -233,6 +242,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
           author: author,
           description: description,
           isActive: isActive,
+          status: _publishingStatus,
           visibility: _visibility,
           publishDate: _publishDateStr,
           imagePath: imagePath,
@@ -244,6 +254,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
           author: author,
           description: description,
           isActive: isActive,
+          status: _publishingStatus,
           visibility: _visibility,
           publishDate: _publishDateStr,
           imagePath: imagePath,
@@ -263,7 +274,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
     widget.blog.author = author;
     widget.blog.description = description;
     widget.blog.imagePath = imagePath;
-    widget.blog.isActive = isActive;
+    widget.blog.status = _publishingStatus;
     widget.blog.date = _publishDateStr;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -274,15 +285,18 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                widget.isAdd
-                    ? "Blog added successfully!"
-                    : "Blog updated successfully!",
+                savedAsDraft
+                    ? "Blog saved as Draft!"
+                    : (widget.isAdd
+                        ? "Blog added successfully!"
+                        : "Blog updated successfully!"),
                 style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
               ),
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF10B981),
+        backgroundColor:
+            savedAsDraft ? AppColors.primary : const Color(0xFF10B981),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -536,10 +550,10 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                     Expanded(
                       child: RefreshIndicator(
                         color: AppColors.primary,
-                        onRefresh: () => (!widget.isAdd &&
-                                widget.blog.id.trim().isNotEmpty)
-                            ? _loadBlogDetail(widget.blog.id.trim())
-                            : Future<void>.value(),
+                        onRefresh: () =>
+                            (!widget.isAdd && widget.blog.id.trim().isNotEmpty)
+                                ? _loadBlogDetail(widget.blog.id.trim())
+                                : Future<void>.value(),
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           controller: _scrollController,
@@ -1259,26 +1273,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 OutlinedButton(
-                  onPressed: () {
-                    setState(() {
-                      _publishingStatus = "Draft";
-                    });
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Row(
-                          children: [
-                            const Icon(Icons.check_circle,
-                                color: Colors.white, size: 18),
-                            const SizedBox(width: 8),
-                            Text("Saved as Draft",
-                                style: GoogleFonts.poppins(fontSize: 12.5)),
-                          ],
-                        ),
-                        backgroundColor: AppColors.primary,
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  },
+                  onPressed: _isLoadingBlog ? null : _saveAsDraft,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     side:
