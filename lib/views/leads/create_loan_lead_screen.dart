@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -21,6 +22,7 @@ class CreateLoanLeadScreen extends StatefulWidget {
 class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   final ScrollController _scrollController = ScrollController();
   int _currentStep = 0;
+  int _highestStepReached = 0;
 
   // Step Form Keys
   final _step1Key = GlobalKey<FormState>();
@@ -237,9 +239,51 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     }
   }
 
+  bool _validateCurrentStep() {
+    GlobalKey<FormState>? activeKey;
+    switch (_currentStep) {
+      case 0:
+        activeKey = _step1Key;
+        break;
+      case 1:
+        activeKey = _step2Key;
+        break;
+      case 2:
+        activeKey = _step3Key;
+        break;
+      case 3:
+        activeKey = _step4Key;
+        break;
+    }
+
+    final isValid = activeKey?.currentState?.validate() ?? false;
+    if (!isValid && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              "Please fill all required fields correctly",
+              style: GoogleFonts.poppins(fontSize: 12.5),
+            ),
+            backgroundColor: AppColors.paletteRed,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+    }
+    return isValid;
+  }
+
   void _nextStep() {
+    if (!_validateCurrentStep()) return;
+
     if (_currentStep < 3) {
-      setState(() => _currentStep++);
+      setState(() {
+        _currentStep++;
+        if (_currentStep > _highestStepReached) {
+          _highestStepReached = _currentStep;
+        }
+      });
       _scrollToTop();
     } else {
       _submitForm();
@@ -361,8 +405,14 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             constraints: const BoxConstraints(maxWidth: 480),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              child: Container(
-                clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _LiveDateTimeCard(isDark: isDark),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: Container(
+                      clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF131B2E) : Colors.white,
                   borderRadius: BorderRadius.circular(20),
@@ -432,8 +482,36 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
 
                           return InkWell(
                             onTap: () {
-                              setState(() => _currentStep = index);
-                              _scrollToTop();
+                              if (index == _currentStep) return;
+                              if (index < _currentStep) {
+                                setState(() => _currentStep = index);
+                                _scrollToTop();
+                                return;
+                              }
+                              if (!_validateCurrentStep()) return;
+                              if (index <= _highestStepReached ||
+                                  index == _currentStep + 1) {
+                                setState(() {
+                                  _currentStep = index;
+                                  if (_currentStep > _highestStepReached) {
+                                    _highestStepReached = _currentStep;
+                                  }
+                                });
+                                _scrollToTop();
+                              } else {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        "Please complete Step ${_currentStep + 2} first",
+                                        style: GoogleFonts.poppins(fontSize: 12.5),
+                                      ),
+                                      backgroundColor: AppColors.navyStart,
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                              }
                             },
                             borderRadius: BorderRadius.circular(24),
                             child: Padding(
@@ -635,6 +713,9 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                     ),
                   ],
                 ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -663,6 +744,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   Widget _buildStep1Content(bool isDark) {
     return Form(
       key: _step1Key,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -688,7 +770,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             validator: (val) {
               if (val == null || val.trim().isEmpty) return "Phone number is required";
               final clean = val.replaceAll(RegExp(r'[^0-9]'), '');
-              if (clean.length < 10) return "Enter a valid 10-digit number";
+              if (clean.length != 10) return "Enter a valid 10-digit phone number";
               return null;
             },
             isDark: isDark,
@@ -702,7 +784,10 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             textCapitalization: TextCapitalization.characters,
             validator: (val) {
               if (val == null || val.trim().isEmpty) return "PAN number is required";
-              if (val.trim().length != 10) return "PAN must be 10 characters";
+              final pan = val.trim().toUpperCase();
+              if (!RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(pan)) {
+                return "Enter valid PAN (e.g. ABCDE1234F)";
+              }
               return null;
             },
             isDark: isDark,
@@ -714,6 +799,14 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             controller: _emailCtrl,
             hintText: "name@example.com",
             keyboardType: TextInputType.emailAddress,
+            validator: (val) {
+              if (val == null || val.trim().isEmpty) return null;
+              if (!RegExp(r'^[\w\.\+\-]+@([\w\-]+\.)+[a-zA-Z]{2,}$')
+                  .hasMatch(val.trim())) {
+                return "Enter a valid email address";
+              }
+              return null;
+            },
             isDark: isDark,
           ),
           const SizedBox(height: 12),
@@ -727,8 +820,9 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
               if (val == null || val.trim().isEmpty) {
                 return "Monthly income is required";
               }
-              if (double.tryParse(val.replaceAll(',', '').trim()) == null) {
-                return "Enter a valid number";
+              final num = double.tryParse(val.replaceAll(',', '').trim());
+              if (num == null || num <= 0) {
+                return "Enter a valid monthly income";
               }
               return null;
             },
@@ -745,6 +839,14 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             isRequired: true,
             value: _employmentType,
             items: _employmentTypes,
+            formattedMenu: true,
+            itemIcons: const {
+              "Salaried": Icons.work_outline_rounded,
+              "Self-Employed": Icons.business_center_outlined,
+            },
+            validator: (val) => val == null || val == "Select an option"
+                ? "Please select employment type"
+                : null,
             onChanged: (val) {
               if (val != null) setState(() => _employmentType = val);
             },
@@ -765,6 +867,14 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             controller: _existingEmiCtrl,
             hintText: "0",
             keyboardType: TextInputType.number,
+            validator: (val) {
+              if (val == null || val.trim().isEmpty) return null;
+              final num = double.tryParse(val.replaceAll(',', '').trim());
+              if (num == null || num < 0) {
+                return "Enter a valid EMI amount";
+              }
+              return null;
+            },
             isDark: isDark,
           ),
         ],
@@ -776,6 +886,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   Widget _buildStep2Content(bool isDark) {
     return Form(
       key: _step2Key,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -789,8 +900,9 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             keyboardType: TextInputType.number,
             validator: (val) {
               if (val == null || val.trim().isEmpty) return "Loan amount is required";
-              if (double.tryParse(val.replaceAll(',', '').trim()) == null) {
-                return "Enter a valid amount";
+              final num = double.tryParse(val.replaceAll(',', '').trim());
+              if (num == null || num <= 0) {
+                return "Enter a valid loan amount";
               }
               return null;
             },
@@ -818,6 +930,14 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             controller: _expectedInterestCtrl,
             hintText: "10.5",
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            validator: (val) {
+              if (val == null || val.trim().isEmpty) return null;
+              final num = double.tryParse(val.trim());
+              if (num == null || num < 0 || num > 100) {
+                return "Enter valid interest (0-100%)";
+              }
+              return null;
+            },
             isDark: isDark,
           ),
 
@@ -833,7 +953,10 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             textCapitalization: TextCapitalization.characters,
             validator: (val) {
               if (val == null || val.trim().isEmpty) return "IFSC code is required";
-              if (val.trim().length != 11) return "IFSC must be 11 characters";
+              final ifsc = val.trim().toUpperCase();
+              if (!RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(ifsc)) {
+                return "Enter valid IFSC (e.g. SBIN0001234)";
+              }
               return null;
             },
             isDark: isDark,
@@ -863,8 +986,15 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             controller: _accountNumberCtrl,
             hintText: "Account number",
             keyboardType: TextInputType.number,
-            validator: (val) =>
-                val == null || val.trim().isEmpty ? "Account number is required" : null,
+            validator: (val) {
+              if (val == null || val.trim().isEmpty) {
+                return "Account number is required";
+              }
+              if (!RegExp(r'^[0-9]{9,18}$').hasMatch(val.trim())) {
+                return "Enter valid 9-18 digit account number";
+              }
+              return null;
+            },
             isDark: isDark,
           ),
         ],
@@ -876,6 +1006,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   Widget _buildStep3Content(bool isDark) {
     return Form(
       key: _step3Key,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -889,7 +1020,9 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             keyboardType: TextInputType.number,
             validator: (val) {
               if (val == null || val.trim().isEmpty) return "Pincode is required";
-              if (val.trim().length != 6) return "Enter valid 6-digit pincode";
+              if (!RegExp(r'^[1-9][0-9]{5}$').hasMatch(val.trim())) {
+                return "Enter valid 6-digit pincode";
+              }
               return null;
             },
             isDark: isDark,
@@ -900,6 +1033,9 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             isRequired: true,
             value: _selectedState,
             isDark: isDark,
+            validator: (val) => val == null || val == "Select an option"
+                ? "Please select a state"
+                : null,
             onTap: () {
               final leadsVm = context.read<LeadsViewModel>();
               final List<String> stateItems;
@@ -923,6 +1059,9 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             label: "City",
             isRequired: true,
             value: _selectedCity,
+            validator: (val) => val == null || val == "Select an option"
+                ? "Please select a city"
+                : null,
             items: () {
               final leadsVm = context.watch<LeadsViewModel>();
               final set = <String>{"Select an option"};
@@ -1279,6 +1418,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   Widget _buildStep4Content(bool isDark) {
     return Form(
       key: _step4Key,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1289,6 +1429,9 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             isRequired: true,
             value: _loanType,
             items: _loanTypes,
+            validator: (val) => val == null || val.trim().isEmpty
+                ? "Please select loan type"
+                : null,
             onChanged: (val) {
               if (val != null) setState(() => _loanType = val);
             },
@@ -1458,7 +1601,12 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     required List<String> items,
     required ValueChanged<String?> onChanged,
     required bool isDark,
+    bool formattedMenu = false,
+    Map<String, IconData>? itemIcons,
+    String? Function(String?)? validator,
   }) {
+    final effectiveValue = items.contains(value) ? value : items.first;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1488,41 +1636,191 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           ),
         ),
         const SizedBox(height: 5),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0B1120) : AppColors.formFieldBg,
-            border: Border.all(
-              color: isDark
-                  ? const Color(0xFF334155)
-                  : AppColors.formFieldBorder,
-            ),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: items.contains(value) ? value : items.first,
-              isExpanded: true,
-              dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              icon: Icon(
-                Icons.arrow_drop_down,
-                color:
-                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+        FormField<String>(
+          key: ValueKey('dd_${label}_$effectiveValue'),
+          initialValue: effectiveValue,
+          validator: validator,
+          builder: (field) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF0B1120) : AppColors.formFieldBg,
+                  border: Border.all(
+                    color: field.hasError
+                        ? AppColors.paletteRed
+                        : (isDark
+                            ? const Color(0xFF334155)
+                            : AppColors.formFieldBorder),
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: formattedMenu
+                      ? Theme(
+                          data: Theme.of(context).copyWith(
+                            focusColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                          ),
+                          child: DropdownButton<String>(
+                            value: effectiveValue,
+                            isExpanded: true,
+                            borderRadius: BorderRadius.circular(12),
+                            elevation: 4,
+                            dropdownColor:
+                                isDark ? const Color(0xFF1E293B) : Colors.white,
+                            icon: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 20,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
+                            ),
+                            selectedItemBuilder: (_) => items.map((opt) {
+                              final isPlaceholder = opt == "Select an option";
+                              return Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  opt,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    fontWeight: isPlaceholder
+                                        ? FontWeight.w400
+                                        : FontWeight.w500,
+                                    color: isPlaceholder
+                                        ? (isDark
+                                            ? const Color(0xFF64748B)
+                                            : const Color(0xFF94A3B8))
+                                        : (isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A)),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                            items: items.map((opt) {
+                              final isPlaceholder = opt == "Select an option";
+                              final isSelected = opt == effectiveValue;
+                              final itemIcon = itemIcons?[opt];
+                              return DropdownMenuItem<String>(
+                                value: opt,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? (isDark
+                                            ? const Color(0xFF1E3A8A)
+                                                .withValues(alpha: 0.35)
+                                            : const Color(0xFFEFF6FF))
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      if (itemIcon != null) ...[
+                                        Icon(
+                                          itemIcon,
+                                          size: 16,
+                                          color: isSelected
+                                              ? (isDark
+                                                  ? const Color(0xFF60A5FA)
+                                                  : const Color(0xFF1D4ED8))
+                                              : (isDark
+                                                  ? const Color(0xFF94A3B8)
+                                                  : const Color(0xFF64748B)),
+                                        ),
+                                        const SizedBox(width: 9),
+                                      ],
+                                      Expanded(
+                                        child: Text(
+                                          opt,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            fontWeight: isSelected && !isPlaceholder
+                                                ? FontWeight.w600
+                                                : FontWeight.w500,
+                                            color: isPlaceholder
+                                                ? (isDark
+                                                    ? const Color(0xFF64748B)
+                                                    : const Color(0xFF94A3B8))
+                                                : (isSelected
+                                                    ? (isDark
+                                                        ? Colors.white
+                                                        : const Color(0xFF1D4ED8))
+                                                    : (isDark
+                                                        ? Colors.white
+                                                        : const Color(0xFF0F172A))),
+                                          ),
+                                        ),
+                                      ),
+                                      if (isSelected && !isPlaceholder)
+                                        Icon(
+                                          Icons.check_rounded,
+                                          size: 16,
+                                          color: isDark
+                                              ? const Color(0xFF60A5FA)
+                                              : const Color(0xFF1D4ED8),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              field.didChange(val);
+                              onChanged(val);
+                            },
+                          ),
+                        )
+                      : DropdownButton<String>(
+                          value: effectiveValue,
+                          isExpanded: true,
+                          dropdownColor:
+                              isDark ? const Color(0xFF1E293B) : Colors.white,
+                          icon: Icon(
+                            Icons.arrow_drop_down,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                          ),
+                          items: items.map((opt) {
+                            return DropdownMenuItem(
+                              value: opt,
+                              child: Text(
+                                opt,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (val) {
+                            field.didChange(val);
+                            onChanged(val);
+                          },
+                        ),
+                ),
               ),
-              items: items.map((opt) {
-                return DropdownMenuItem(
-                  value: opt,
+              if (field.hasError && field.errorText != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5, left: 12),
                   child: Text(
-                    opt,
+                    field.errorText!,
                     style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      fontSize: 11.5,
+                      color: AppColors.paletteRed,
                     ),
                   ),
-                );
-              }).toList(),
-              onChanged: onChanged,
-            ),
+                ),
+            ],
           ),
         ),
       ],
@@ -1535,6 +1833,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     required String value,
     required VoidCallback onTap,
     required bool isDark,
+    String? Function(String?)? validator,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1565,41 +1864,64 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           ),
         ),
         const SizedBox(height: 5),
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0B1120) : AppColors.formFieldBg,
-              border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : AppColors.formFieldBorder,
+        FormField<String>(
+          key: ValueKey('sdd_${label}_$value'),
+          initialValue: value,
+          validator: validator,
+          builder: (field) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF0B1120) : AppColors.formFieldBg,
+                    border: Border.all(
+                      color: field.hasError
+                          ? AppColors.paletteRed
+                          : (isDark
+                              ? const Color(0xFF334155)
+                              : AppColors.formFieldBorder),
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          value,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_drop_down,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                Expanded(
+              if (field.hasError && field.errorText != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5, left: 12),
                   child: Text(
-                    value,
-                    overflow: TextOverflow.ellipsis,
+                    field.errorText!,
                     style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      fontSize: 11.5,
+                      color: AppColors.paletteRed,
                     ),
                   ),
                 ),
-                Icon(
-                  Icons.arrow_drop_down,
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B),
-                ),
-              ],
-            ),
+            ],
           ),
         ),
       ],
@@ -1802,6 +2124,153 @@ class _SearchableStateSheetState extends State<_SearchableStateSheet> {
                           );
                         },
                       ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LiveDateTimeCard extends StatefulWidget {
+  final bool isDark;
+
+  const _LiveDateTimeCard({required this.isDark});
+
+  @override
+  State<_LiveDateTimeCard> createState() => _LiveDateTimeCardState();
+}
+
+class _LiveDateTimeCardState extends State<_LiveDateTimeCard> {
+  late DateTime _now;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _now = DateTime.now();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() => _now = DateTime.now());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final timeText = DateFormat('hh:mm:ss a').format(_now).toUpperCase();
+    final dateText = DateFormat('EEE, dd MMM yyyy').format(_now).toUpperCase();
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: widget.isDark ? const Color(0xFF131B2E) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: widget.isDark
+              ? const Color(0xFF334155)
+              : AppColors.cardBorder,
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: widget.isDark ? 0.25 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: widget.isDark
+                          ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                          : const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.access_time_rounded,
+                      size: 16,
+                      color: widget.isDark
+                          ? const Color(0xFF60A5FA)
+                          : const Color(0xFF2563EB),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        timeText,
+                        style: GoogleFonts.poppins(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.3,
+                          color: widget.isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: widget.isDark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: widget.isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.calendar_today_rounded,
+                    size: 11,
+                    color: widget.isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    dateText,
+                    style: GoogleFonts.poppins(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.4,
+                      color: widget.isDark
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF475569),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

@@ -23,26 +23,7 @@ class AdminProfileAvatar extends StatelessWidget {
       // Fallback
     }
 
-    if (imageUrl != null && imageUrl.isNotEmpty) {
-      return CircleAvatar(
-        radius: radius,
-        backgroundColor: const Color(0xFF003366),
-        backgroundImage: imageUrl.startsWith('http')
-            ? NetworkImage(imageUrl) as ImageProvider
-            : AssetImage(imageUrl),
-        onBackgroundImageError: imageUrl.startsWith('http') ? (_, __) {} : null,
-        child: Text(
-          initial,
-          style: GoogleFonts.poppins(
-            fontSize: radius * 0.85,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      );
-    }
-
-    return Container(
+    final fallback = Container(
       width: radius * 2,
       height: radius * 2,
       decoration: const BoxDecoration(
@@ -59,5 +40,31 @@ class AdminProfileAvatar extends StatelessWidget {
         ),
       ),
     );
+
+    final trimmedUrl = imageUrl?.trim();
+    if (trimmedUrl != null &&
+        trimmedUrl.isNotEmpty &&
+        !trimmedUrl.contains('dummy-profile')) {
+      final size = radius * 2;
+      return ClipOval(
+        child: trimmedUrl.startsWith('http')
+            ? Image.network(
+                trimmedUrl,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => fallback,
+              )
+            : Image.asset(
+                trimmedUrl,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => fallback,
+              ),
+      );
+    }
+
+    return fallback;
   }
 }

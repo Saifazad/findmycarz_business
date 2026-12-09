@@ -903,22 +903,37 @@ class _CarsScreenState extends State<CarsScreen> {
                   ),
                 ],
                 const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: const Color(0xFFA7F3D0)),
-                  ),
-                  child: Text(
-                    vehicle.condition,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF059669),
-                    ),
-                  ),
+                Builder(
+                  builder: (_) {
+                    final isNewCar =
+                        vehicle.condition.trim().toLowerCase() == 'new';
+                    final condBg = isNewCar
+                        ? const Color(0xFFEFF6FF)
+                        : const Color(0xFFFFFBEB);
+                    final condBorder = isNewCar
+                        ? const Color(0xFFBFDBFE)
+                        : const Color(0xFFFDE68A);
+                    final condText = isNewCar
+                        ? const Color(0xFF1D4ED8)
+                        : const Color(0xFFD97706);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: condBg,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: condBorder),
+                      ),
+                      child: Text(
+                        vehicle.condition,
+                        style: GoogleFonts.poppins(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: condText,
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(width: 5),
                 Container(

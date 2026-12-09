@@ -534,10 +534,18 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
 
                     // ================= 3. SCROLLABLE FORM BODY =================
                     Expanded(
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.all(18),
-                        child: _buildCurrentStepContent(isDark),
+                      child: RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: () => (!widget.isAdd &&
+                                widget.blog.id.trim().isNotEmpty)
+                            ? _loadBlogDetail(widget.blog.id.trim())
+                            : Future<void>.value(),
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          controller: _scrollController,
+                          padding: const EdgeInsets.all(18),
+                          child: _buildCurrentStepContent(isDark),
+                        ),
                       ),
                     ),
 

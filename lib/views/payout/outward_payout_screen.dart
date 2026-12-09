@@ -51,6 +51,7 @@ class _OutwardPayoutScreenState extends State<OutwardPayoutScreen> {
       body: RefreshIndicator(
         onRefresh: () => payoutVM.fetchPayouts(),
         child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

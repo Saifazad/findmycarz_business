@@ -497,29 +497,39 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
           // Header Row
           Row(
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: isUnapproved
-                    ? const Color(0xFFD97706)
-                    : const Color(0xFF003366),
-                backgroundImage: admin.imageUrl != null &&
-                        admin.imageUrl!.startsWith('http') &&
-                        !admin.imageUrl!.contains('dummy-profile')
-                    ? NetworkImage(admin.imageUrl!)
-                    : null,
-                onBackgroundImageError: admin.imageUrl != null &&
-                        admin.imageUrl!.startsWith('http') &&
-                        !admin.imageUrl!.contains('dummy-profile')
-                    ? (_, __) {}
-                    : null,
-                child: Text(
-                  initial,
-                  style: GoogleFonts.poppins(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    fontSize: 16,
-                  ),
-                ),
+              Builder(
+                builder: (_) {
+                  final hasImage = admin.imageUrl != null &&
+                      admin.imageUrl!.startsWith('http') &&
+                      !admin.imageUrl!.contains('dummy-profile');
+                  final bg = isUnapproved
+                      ? const Color(0xFFD97706)
+                      : const Color(0xFF003366);
+                  final fallback = Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+                    alignment: Alignment.center,
+                    child: Text(
+                      initial,
+                      style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                        fontSize: 16,
+                      ),
+                    ),
+                  );
+                  if (!hasImage) return fallback;
+                  return ClipOval(
+                    child: Image.network(
+                      admin.imageUrl!,
+                      width: 44,
+                      height: 44,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => fallback,
+                    ),
+                  );
+                },
               ),
               const SizedBox(width: 12),
               Expanded(

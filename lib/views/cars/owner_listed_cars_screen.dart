@@ -719,18 +719,50 @@ class _OwnerListedCarsScreenState extends State<OwnerListedCarsScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    onPressed: () {
-                      context
-                          .read<InventoryViewModel>()
-                          .deleteOwnerListedCar(car.id);
-                      _pagingController.refresh();
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final vm = context.read<InventoryViewModel>();
+                      final targetId = car.id.replaceAll('#', '').trim();
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Car deleted successfully!"),
-                          backgroundColor: Color(0xFFEF4D56),
-                        ),
-                      );
+                      if (targetId.isEmpty) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text("Car ID missing for delete."),
+                            backgroundColor: Color(0xFFEF4D56),
+                          ),
+                        );
+                        return;
+                      }
+                      try {
+                        final ok = await vm.deleteOwnerListedCar(targetId);
+                        if (!mounted) return;
+                        if (ok) {
+                          _pagingController.refresh();
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text("Car deleted successfully!"),
+                              backgroundColor: Color(0xFFEF4D56),
+                            ),
+                          );
+                        } else {
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text("Failed to delete car."),
+                              backgroundColor: Color(0xFFEF4D56),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (!mounted) return;
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              e.toString().replaceFirst('Exception: ', ''),
+                            ),
+                            backgroundColor: const Color(0xFFEF4D56),
+                          ),
+                        );
+                      }
                     },
                     child: Text(
                       "Delete",

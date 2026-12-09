@@ -352,16 +352,65 @@ class InventoryViewModel extends ChangeNotifier {
     return response.statusCode == 200 || response.statusCode == 201;
   }
 
-  /// Create a new brand/manufacturer via POST /fmc@1357admin/api/master-data/store
+  /// Create a new brand/manufacturer via POST /master/brands
   Future<bool> createMasterBrand({
     required String name,
     String? imagePath,
-  }) =>
-      _createMasterDataItem(
-        type: 'brand',
-        name: name,
-        imagePath: imagePath,
-      );
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return false;
+
+    final formMap = <String, dynamic>{'name': cleanName};
+    final cleanPath = (imagePath ?? '').trim();
+    dynamic payload = formMap;
+    if (cleanPath.isNotEmpty &&
+        !cleanPath.startsWith('http') &&
+        cleanPath != 'logo.png' &&
+        cleanPath != 'body_type.png' &&
+        cleanPath != 'swatch.png') {
+      final fileName = cleanPath.split(RegExp(r'[/\\]')).last;
+      formMap['image'] =
+          await MultipartFile.fromFile(cleanPath, filename: fileName);
+      payload = FormData.fromMap(formMap);
+    }
+
+    final response = await _dioClient.post(
+      ApiConfig.masterBrands,
+      data: payload,
+    );
+    return _isMasterMutationSuccess(response, 'Failed to add brand');
+  }
+
+  /// Create a new car model via POST /master/models
+  Future<bool> createMasterModel({
+    required String brandId,
+    required String name,
+  }) async {
+    final cleanBrandId = brandId.trim();
+    final cleanName = name.trim();
+    if (cleanBrandId.isEmpty || cleanName.isEmpty) return false;
+    final response = await _dioClient.post(
+      ApiConfig.masterModels,
+      data: {
+        'brand_id': int.tryParse(cleanBrandId) ?? cleanBrandId,
+        'name': cleanName,
+      },
+    );
+    return _isMasterMutationSuccess(response, 'Failed to add model');
+  }
+
+  bool _isMasterMutationSuccess(dynamic response, String fallbackError) {
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.data is Map) {
+        final map = response.data as Map;
+        if (map['status'] == false || map['success'] == false) {
+          throw Exception(map['message']?.toString() ?? fallbackError);
+        }
+      }
+      return true;
+    }
+    return false;
+  }
 
   /// Update an existing brand/manufacturer via POST /fmc@1357admin/api/master-data/store
   Future<bool> updateMasterBrand({
@@ -517,9 +566,39 @@ class InventoryViewModel extends ChangeNotifier {
     return response.statusCode == 200 || response.statusCode == 204;
   }
 
-  /// Delete a brand/manufacturer via POST /fmc@1357admin/api/master-data/delete
-  Future<bool> deleteMasterBrand(String id) =>
-      _deleteMasterDataItem(type: 'brand', id: id);
+  Future<bool> _deleteMasterResource(
+    String endpoint,
+    String id,
+    String fallbackError,
+  ) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+    final response = await _dioClient.delete('$endpoint/$cleanId');
+    if (response.statusCode == 200 || response.statusCode == 204) {
+      if (response.data is Map) {
+        final map = response.data as Map;
+        if (map['status'] == false || map['success'] == false) {
+          throw Exception(map['message']?.toString() ?? fallbackError);
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /// Delete a brand/manufacturer via DELETE /master/brands/{id}
+  Future<bool> deleteMasterBrand(String id) => _deleteMasterResource(
+        ApiConfig.masterBrands,
+        id,
+        'Failed to delete brand',
+      );
+
+  /// Delete a car model via DELETE /master/models/{id}
+  Future<bool> deleteMasterModel(String id) => _deleteMasterResource(
+        ApiConfig.masterModels,
+        id,
+        'Failed to delete model',
+      );
 
   /// Delete a body type via POST /fmc@1357admin/api/master-data/delete
   Future<bool> deleteMasterBodyType(String id) =>
@@ -1017,11 +1096,21 @@ class InventoryViewModel extends ChangeNotifier {
         response.statusCode == 302;
   }
 
-  /// Delete an owner-listed car from the local list
-  void deleteOwnerListedCar(String id) {
-    _ownerListedCars.removeWhere((v) => v.id == id);
-    if (_ownerListedTotal > 0) _ownerListedTotal--;
-    notifyListeners();
+  /// Delete an owner-listed car via DELETE /api/admin/cars/{id}
+  Future<bool> deleteOwnerListedCar(String id) async {
+    final cleanId = id.replaceAll('#', '').trim();
+    if (cleanId.isEmpty) return false;
+    final ok = await _deleteMasterResource(
+      ApiConfig.cars,
+      cleanId,
+      'Failed to delete car',
+    );
+    if (ok) {
+      _ownerListedCars.removeWhere((v) => v.id == id || v.id == cleanId);
+      if (_ownerListedTotal > 0) _ownerListedTotal--;
+      notifyListeners();
+    }
+    return ok;
   }
 
   /// Toggle selection state

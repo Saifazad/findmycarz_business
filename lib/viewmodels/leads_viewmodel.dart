@@ -362,6 +362,28 @@ class LeadsViewModel extends ChangeNotifier {
     return [];
   }
 
+  /// Delete a single insurance lead via DELETE /leads/insurance/{id}
+  Future<void> deleteInsuranceLead(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) {
+      throw Exception('Invalid lead ID');
+    }
+    final response =
+        await _dioClient.delete('${ApiConfig.insuranceLeads}/$cleanId');
+    _validateDeleteContactResponse(response, 'Failed to delete insurance lead');
+  }
+
+  /// Delete multiple insurance leads via POST /leads/insurance/delete-multiple
+  Future<void> deleteMultipleInsuranceLeads(List<String> ids) async {
+    final cleanIds = _normalizeDeleteIds(ids, 'No leads selected');
+    final response = await _dioClient.post(
+      '${ApiConfig.insuranceLeads}/delete-multiple',
+      data: {'ids': cleanIds},
+    );
+    _validateDeleteContactResponse(
+        response, 'Failed to delete selected insurance leads');
+  }
+
   /// Delete a contact enquiry via DELETE /leads/contact/{id}
   Future<void> deleteContactEnquiry(String id) async {
     final cleanId = id.trim();
@@ -379,14 +401,7 @@ class LeadsViewModel extends ChangeNotifier {
 
   /// Delete multiple contact enquiries via POST /leads/contact/delete-multiple
   Future<void> deleteMultipleContactEnquiries(List<String> ids) async {
-    final cleanIds = ids
-        .map((id) => id.trim())
-        .where((id) => id.isNotEmpty)
-        .map((id) => int.tryParse(id) ?? id)
-        .toList();
-    if (cleanIds.isEmpty) {
-      throw Exception('No enquiries selected');
-    }
+    final cleanIds = _normalizeDeleteIds(ids, 'No enquiries selected');
     final response = await _dioClient.post(
       '${ApiConfig.contactLeads}/delete-multiple',
       data: {'ids': cleanIds},
@@ -397,6 +412,18 @@ class LeadsViewModel extends ChangeNotifier {
       _contactTotal = (_contactTotal - cleanIds.length).clamp(0, _contactTotal);
       notifyListeners();
     }
+  }
+
+  List<dynamic> _normalizeDeleteIds(List<String> ids, String emptyError) {
+    final cleanIds = ids
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .map((id) => int.tryParse(id) ?? id)
+        .toList();
+    if (cleanIds.isEmpty) {
+      throw Exception(emptyError);
+    }
+    return cleanIds;
   }
 
   void _validateDeleteContactResponse(dynamic response, String fallbackError) {

@@ -9,6 +9,7 @@ import '../widgets/crm_drawer.dart';
 import '../widgets/custom_back_button.dart';
 import '../widgets/admin_profile_avatar.dart';
 import 'create_loan_lead_screen.dart';
+import 'loan_leads_cards_screen.dart';
 
 class LoanCategoryFilter {
   final String label;
@@ -67,6 +68,98 @@ class LeadsListScreen extends StatefulWidget {
   final String? initialType;
   const LeadsListScreen({super.key, this.initialType});
 
+  static const List<String> stageTitles = [
+    "Contact Est.",
+    "Follow Up",
+    "Pick Up",
+    "Doc Pending",
+    "Doc Received",
+    "Sent to Bank",
+    "Login",
+    "Rejected",
+    "Approved",
+    "Disbursed",
+    "RTO Process (RTO Person)",
+    "RTO Done",
+    "Payment Requested",
+    "Payment In Process",
+    "Payment Done (Accounts)",
+    "Vehicle Handover",
+    "PDD Pending",
+    "PDD Submitted",
+    "Case Completed",
+    "Case Cancellation",
+    "Case Cancelled",
+  ];
+
+  static bool isIncomingLead(CrmLeadModel lead) {
+    final rs = lead.rawStatus.toUpperCase();
+    final s = lead.status.toLowerCase();
+    return rs == 'NEW_LEAD' || rs == 'NEW' || s == 'new lead' || s == 'new';
+  }
+
+  static String stageTitleForLead(CrmLeadModel lead) {
+    final rs = lead.rawStatus.toUpperCase();
+    switch (rs) {
+      case 'CONTACT_EST':
+      case 'CONTACT_ESTABLISHED':
+        return "Contact Est.";
+      case 'FOLLOW_UP':
+        return "Follow Up";
+      case 'PICK_UP':
+      case 'PICKUP':
+        return "Pick Up";
+      case 'DOC_PENDING':
+        return "Doc Pending";
+      case 'DOC_RECEIVED':
+        return "Doc Received";
+      case 'SENT_TO_BANK':
+        return "Sent to Bank";
+      case 'UNDER_PROCESS':
+      case 'LOGIN':
+        return "Login";
+      case 'REJECTED':
+        return "Rejected";
+      case 'APPROVED':
+        return "Approved";
+      case 'DISBURSED':
+        return "Disbursed";
+      case 'RTO_PROCESS':
+        return "RTO Process (RTO Person)";
+      case 'RTO_DONE':
+        return "RTO Done";
+      case 'PAYMENT_REQUESTED':
+        return "Payment Requested";
+      case 'PAYMENT_IN_PROCESS':
+        return "Payment In Process";
+      case 'PAYMENT_DONE':
+        return "Payment Done (Accounts)";
+      case 'VEHICLE_HANDOVER':
+        return "Vehicle Handover";
+      case 'PDD_PENDING':
+        return "PDD Pending";
+      case 'PDD_SUBMITTED':
+        return "PDD Submitted";
+      case 'CASE_COMPLETED':
+      case 'COMPLETED':
+        return "Case Completed";
+      case 'CASE_CANCELLATION':
+        return "Case Cancellation";
+      case 'CANCEL':
+      case 'CASE_CANCELLED':
+      case 'CANCELLED':
+        return "Case Cancelled";
+    }
+
+    final label = lead.status.trim().toLowerCase().replaceAll(' ', '');
+    for (final stTitle in stageTitles) {
+      if (stTitle.toLowerCase().replaceAll(' ', '') == label) {
+        return stTitle;
+      }
+    }
+    return lead.status;
+  }
+
   @override
   State<LeadsListScreen> createState() => _LeadsListScreenState();
 }
@@ -74,34 +167,7 @@ class LeadsListScreen extends StatefulWidget {
 class _LeadsListScreenState extends State<LeadsListScreen> {
   bool get _isDarkMode => context.watch<ThemeViewModel>().isDarkMode;
   String _activeCategory = "All";
-  bool _isSyncing = false;
   bool _isFiltersExpanded = false;
-
-  Future<void> _handleLiveSync() async {
-    if (_isSyncing) return;
-    setState(() {
-      _isSyncing = true;
-    });
-    final vm = context.read<LeadsViewModel>();
-    await vm.fetchLeads();
-    if (!mounted) return;
-    setState(() {
-      _isSyncing = false;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          vm.errorMessage == null
-              ? "Leads live sync completed"
-              : vm.errorMessage!,
-        ),
-        backgroundColor: vm.errorMessage == null
-            ? AppColors.heroNavyStart
-            : AppColors.paletteRed,
-        duration: const Duration(milliseconds: 1200),
-      ),
-    );
-  }
 
   @override
   void initState() {
@@ -159,75 +225,6 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     }
   }
 
-  static bool _isIncomingLead(CrmLeadModel lead) {
-    final rs = lead.rawStatus.toUpperCase();
-    final s = lead.status.toLowerCase();
-    return rs == 'NEW_LEAD' || rs == 'NEW' || s == 'new lead' || s == 'new';
-  }
-
-  String _stageTitleForLead(CrmLeadModel lead) {
-    final rs = lead.rawStatus.toUpperCase();
-    switch (rs) {
-      case 'CONTACT_EST':
-      case 'CONTACT_ESTABLISHED':
-        return "Contact Est.";
-      case 'FOLLOW_UP':
-        return "Follow Up";
-      case 'PICK_UP':
-      case 'PICKUP':
-        return "Pick Up";
-      case 'DOC_PENDING':
-        return "Doc Pending";
-      case 'DOC_RECEIVED':
-        return "Doc Received";
-      case 'SENT_TO_BANK':
-        return "Sent to Bank";
-      case 'UNDER_PROCESS':
-      case 'LOGIN':
-        return "Login";
-      case 'REJECTED':
-        return "Rejected";
-      case 'APPROVED':
-        return "Approved";
-      case 'DISBURSED':
-        return "Disbursed";
-      case 'RTO_PROCESS':
-        return "RTO Process (RTO Person)";
-      case 'RTO_DONE':
-        return "RTO Done";
-      case 'PAYMENT_REQUESTED':
-        return "Payment Requested";
-      case 'PAYMENT_IN_PROCESS':
-        return "Payment In Process";
-      case 'PAYMENT_DONE':
-        return "Payment Done (Accounts)";
-      case 'VEHICLE_HANDOVER':
-        return "Vehicle Handover";
-      case 'PDD_PENDING':
-        return "PDD Pending";
-      case 'PDD_SUBMITTED':
-        return "PDD Submitted";
-      case 'CASE_COMPLETED':
-      case 'COMPLETED':
-        return "Case Completed";
-      case 'CASE_CANCELLATION':
-        return "Case Cancellation";
-      case 'CANCEL':
-      case 'CASE_CANCELLED':
-      case 'CANCELLED':
-        return "Case Cancelled";
-    }
-
-    final label = lead.status.trim().toLowerCase();
-    for (final stage in _stages) {
-      final st = stage.title.toLowerCase().replaceAll(' ', '');
-      if (st == label.replaceAll(' ', '')) {
-        return stage.title;
-      }
-    }
-    return lead.status;
-  }
-
   _CategoryDashboardData _computeDashboardData(List<CrmLeadModel> leads) {
     final filtered = _activeCategory == "All"
         ? leads
@@ -241,7 +238,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     final stageCounts = <String, int>{};
 
     for (final lead in filtered) {
-      if (_isIncomingLead(lead)) {
+      if (LeadsListScreen.isIncomingLead(lead)) {
         incomingTotal++;
         final src = lead.leadSource;
         if (src == 'callback') {
@@ -253,7 +250,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
         }
       } else {
         pipelineTotal++;
-        final stage = _stageTitleForLead(lead);
+        final stage = LeadsListScreen.stageTitleForLead(lead);
         stageCounts[stage] = (stageCounts[stage] ?? 0) + 1;
       }
     }
@@ -458,11 +455,25 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
   }
 
   void _onStageTap(PipelineStage stage) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("Viewing ${stage.title} (${stage.count} leads)"),
-        backgroundColor: AppColors.heroNavyStart,
-        duration: const Duration(seconds: 1),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LoanLeadsCardsScreen(
+          initialType: _activeCategory,
+          initialStage: stage.title,
+        ),
+      ),
+    );
+  }
+
+  void _onIncomingTap(String incomingLabel) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LoanLeadsCardsScreen(
+          initialType: _activeCategory,
+          initialIncomingFilter: incomingLabel,
+        ),
       ),
     );
   }
@@ -660,7 +671,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Fixed Top Section (Live Sync, Create Lead, and Filters)
+                            // Fixed Top Section (Create Lead and Filters)
                             Container(
                               color: _isDarkMode
                                   ? const Color(0xFF0F172A)
@@ -670,191 +681,124 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // 1. Header: "Live Sync" (Left) & "+ Create Lead" (Right)
+                                  // 1. Compact Header Row: "Filters" (Left) & "+ Create Lead" pill (Right)
                                   Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Expanded(
-                                        child: OutlinedButton.icon(
-                                          onPressed: _handleLiveSync,
-                                          icon: _isSyncing
-                                              ? SizedBox(
-                                                  width: 14,
-                                                  height: 14,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                    strokeWidth: 2,
-                                                    color: _isDarkMode
-                                                        ? const Color(
-                                                            0xFF60A5FA)
-                                                        : AppColors
-                                                            .heroNavyStart,
-                                                  ),
-                                                )
-                                              : Icon(
-                                                  Icons.sync,
-                                                  size: 16,
-                                                  color: _isDarkMode
-                                                      ? const Color(0xFF60A5FA)
-                                                      : AppColors.heroNavyStart,
-                                                ),
-                                          label: Text(
-                                            "Live Sync",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: _isDarkMode
-                                                  ? const Color(0xFF60A5FA)
-                                                  : AppColors.heroNavyStart,
-                                            ),
-                                          ),
-                                          style: OutlinedButton.styleFrom(
-                                            backgroundColor: _isDarkMode
+                                      InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            _isFiltersExpanded =
+                                                !_isFiltersExpanded;
+                                          });
+                                        },
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 7),
+                                          decoration: BoxDecoration(
+                                            color: _isDarkMode
                                                 ? const Color(0xFF1E293B)
                                                 : Colors.white,
-                                            side: BorderSide(
-                                              color: _isDarkMode
-                                                  ? const Color(0xFF60A5FA)
-                                                  : AppColors.heroNavyStart,
-                                              width: 1.2,
-                                            ),
-                                            elevation: 0,
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 12, vertical: 10),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: ElevatedButton.icon(
-                                          onPressed: _showCreateLeadModal,
-                                          icon: const Icon(Icons.add,
-                                              size: 16, color: Colors.white),
-                                          label: Text(
-                                            "Create Lead",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor:
-                                                AppColors.heroNavyStart,
-                                            elevation: 0,
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 12, vertical: 10),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-
-                                  // 2. Filters Section (Expandable on tap)
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          InkWell(
-                                            onTap: () {
-                                              setState(() {
-                                                _isFiltersExpanded =
-                                                    !_isFiltersExpanded;
-                                              });
-                                            },
                                             borderRadius:
-                                                BorderRadius.circular(6),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      vertical: 4,
-                                                      horizontal: 2),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                    Icons.filter_alt_outlined,
-                                                    size: 16,
-                                                    color: _isDarkMode
-                                                        ? Colors.grey.shade400
-                                                        : const Color(
-                                                            0xFF64748B),
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  Text(
-                                                    "Filters:",
-                                                    style: GoogleFonts.poppins(
-                                                      fontSize: 12,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      color: _isDarkMode
-                                                          ? Colors.grey.shade400
-                                                          : const Color(
-                                                              0xFF64748B),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 2),
-                                                  Icon(
-                                                    _isFiltersExpanded
-                                                        ? Icons
-                                                            .keyboard_arrow_up_rounded
-                                                        : Icons
-                                                            .keyboard_arrow_down_rounded,
-                                                    size: 18,
-                                                    color: _isDarkMode
-                                                        ? Colors.grey.shade400
-                                                        : const Color(
-                                                            0xFF64748B),
-                                                  ),
-                                                ],
-                                              ),
+                                                BorderRadius.circular(9),
+                                            border: Border.all(
+                                              color: _isDarkMode
+                                                  ? const Color(0xFF334155)
+                                                  : const Color(0xFFE2E8F0),
                                             ),
                                           ),
-                                          if (!_isFiltersExpanded) ...[
-                                            const SizedBox(width: 6),
-                                            Expanded(
-                                              child: SingleChildScrollView(
-                                                scrollDirection:
-                                                    Axis.horizontal,
-                                                child: Row(
-                                                  children:
-                                                      categories.map((cat) {
-                                                    return Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                              right: 8),
-                                                      child: _buildCategoryChip(
-                                                          cat),
-                                                    );
-                                                  }).toList(),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.filter_alt_outlined,
+                                                size: 15,
+                                                color: _isDarkMode
+                                                    ? Colors.grey.shade300
+                                                    : const Color(0xFF475569),
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                "Filters",
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _isDarkMode
+                                                      ? Colors.grey.shade300
+                                                      : const Color(0xFF334155),
                                                 ),
                                               ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                      if (_isFiltersExpanded) ...[
-                                        const SizedBox(height: 10),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 8,
-                                          children: categories.map((cat) {
-                                            return _buildCategoryChip(cat);
-                                          }).toList(),
+                                              const SizedBox(width: 2),
+                                              Icon(
+                                                _isFiltersExpanded
+                                                    ? Icons
+                                                        .keyboard_arrow_up_rounded
+                                                    : Icons
+                                                        .keyboard_arrow_down_rounded,
+                                                size: 17,
+                                                color: _isDarkMode
+                                                    ? Colors.grey.shade400
+                                                    : const Color(0xFF64748B),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ],
+                                      ),
+                                      ElevatedButton.icon(
+                                        onPressed: _showCreateLeadModal,
+                                        icon: const Icon(Icons.add_rounded,
+                                            size: 16, color: Colors.white),
+                                        label: Text(
+                                          "Create Lead",
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              AppColors.heroNavyStart,
+                                          elevation: 0,
+                                          minimumSize: const Size(0, 38),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 16, vertical: 9),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ),
+                                  const SizedBox(height: 10),
+
+                                  // 2. Category Chips (Scrollable or Expanded Wrap)
+                                  if (!_isFiltersExpanded)
+                                    SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Row(
+                                        children: categories.map((cat) {
+                                          return Padding(
+                                            padding:
+                                                const EdgeInsets.only(right: 8),
+                                            child: _buildCategoryChip(cat),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    )
+                                  else
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: categories.map((cat) {
+                                        return _buildCategoryChip(cat);
+                                      }).toList(),
+                                    ),
                                   const SizedBox(height: 14),
 
                                   // 3. INCOMING LEADS Section Title
@@ -872,111 +816,116 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                   const SizedBox(height: 8),
 
                                   // Total New Leads Big Navy Banner
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 11),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          AppColors.heroNavyStart,
-                                          AppColors.heroNavyEnd
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      borderRadius: BorderRadius.circular(12),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: AppColors.heroNavyStart
-                                              .withValues(alpha: 0.25),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 4),
+                                  InkWell(
+                                    onTap: () =>
+                                        _onIncomingTap("Total New Leads"),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 14, vertical: 11),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [
+                                            AppColors.heroNavyStart,
+                                            AppColors.heroNavyEnd
+                                          ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
                                         ),
-                                      ],
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              "TOTAL NEW LEADS",
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.white
-                                                    .withValues(alpha: 0.9),
-                                                letterSpacing: 0.5,
-                                              ),
-                                            ),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 7,
-                                                      vertical: 1.5),
-                                              decoration: BoxDecoration(
-                                                color: Colors.white
-                                                    .withValues(alpha: 0.2),
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                              ),
-                                              child: Text(
-                                                activeData.incomingNew > 0
-                                                    ? "+${activeData.incomingNew} New"
-                                                    : "0 New",
+                                        borderRadius: BorderRadius.circular(12),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppColors.heroNavyStart
+                                                .withValues(alpha: 0.25),
+                                            blurRadius: 10,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                "TOTAL NEW LEADS",
                                                 style: GoogleFonts.poppins(
-                                                  fontSize: 9.5,
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.9),
+                                                  letterSpacing: 0.5,
+                                                ),
+                                              ),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 7,
+                                                        vertical: 1.5),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.2),
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                                child: Text(
+                                                  activeData.incomingNew > 0
+                                                      ? "+${activeData.incomingNew} New"
+                                                      : "0 New",
+                                                  style: GoogleFonts.poppins(
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            "${activeData.incomingTotal}",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 26,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.white,
+                                              height: 1.1,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Divider(
+                                            height: 1,
+                                            thickness: 1,
+                                            color: Colors.white
+                                                .withValues(alpha: 0.2),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                "Today",
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 11,
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.85),
+                                                ),
+                                              ),
+                                              Text(
+                                                "0",
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 12,
                                                   fontWeight: FontWeight.bold,
                                                   color: Colors.white,
                                                 ),
                                               ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          "${activeData.incomingTotal}",
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 26,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.white,
-                                            height: 1.1,
+                                            ],
                                           ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Divider(
-                                          height: 1,
-                                          thickness: 1,
-                                          color: Colors.white
-                                              .withValues(alpha: 0.2),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              "Today",
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 11,
-                                                color: Colors.white
-                                                    .withValues(alpha: 0.85),
-                                              ),
-                                            ),
-                                            Text(
-                                              "0",
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -1016,6 +965,8 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                               newCount:
                                                   activeData.webEnquiryNew,
                                               newColor: AppColors.paletteGreen,
+                                              onTap: () =>
+                                                  _onIncomingTap("Web Enquiry"),
                                             ),
                                           ),
                                           const SizedBox(width: 8),
@@ -1033,6 +984,8 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                               todayCount: 0,
                                               newCount: activeData.callbackNew,
                                               newColor: AppColors.paletteOrange,
+                                              onTap: () =>
+                                                  _onIncomingTap("Callback"),
                                             ),
                                           ),
                                           const SizedBox(width: 8),
@@ -1049,6 +1002,8 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                               todayCount: 0,
                                               newCount: activeData.manualNew,
                                               newColor: AppColors.paletteBlue,
+                                              onTap: () =>
+                                                  _onIncomingTap("Manual"),
                                             ),
                                           ),
                                         ],
@@ -1128,97 +1083,104 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     required int todayCount,
     required int newCount,
     required Color newColor,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: _isDarkMode ? const Color(0xFF334155) : AppColors.cardBorder,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color:
+                _isDarkMode ? const Color(0xFF334155) : AppColors.cardBorder,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: GoogleFonts.poppins(
-              fontSize: 9.5,
-              fontWeight: FontWeight.bold,
-              color: titleColor,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.03),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "$count",
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: newColor,
-                ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: GoogleFonts.poppins(
+                fontSize: 9.5,
+                fontWeight: FontWeight.bold,
+                color: titleColor,
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: newColor.withValues(alpha: _isDarkMode ? 0.2 : 0.12),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  pillText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "$count",
                   style: GoogleFonts.poppins(
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
                     color: newColor,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color:
-                _isDarkMode ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Today: $todayCount",
-                style: GoogleFonts.poppins(
-                  fontSize: 9,
-                  color: _isDarkMode
-                      ? Colors.grey.shade400
-                      : const Color(0xFF64748B),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                  decoration: BoxDecoration(
+                    color: newColor.withValues(alpha: _isDarkMode ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    pillText,
+                    style: GoogleFonts.poppins(
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w600,
+                      color: newColor,
+                    ),
+                  ),
                 ),
-              ),
-              Text(
-                "New: $newCount",
-                style: GoogleFonts.poppins(
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                  color: newColor,
+              ],
+            ),
+            const SizedBox(height: 6),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: _isDarkMode
+                  ? const Color(0xFF334155)
+                  : const Color(0xFFF1F5F9),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "Today: $todayCount",
+                  style: GoogleFonts.poppins(
+                    fontSize: 9,
+                    color: _isDarkMode
+                        ? Colors.grey.shade400
+                        : const Color(0xFF64748B),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+                Text(
+                  "New: $newCount",
+                  style: GoogleFonts.poppins(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: newColor,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
