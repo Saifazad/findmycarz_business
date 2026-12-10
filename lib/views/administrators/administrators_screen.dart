@@ -3,8 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/administrator_model.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/custom_back_button.dart';
 import '../dashboard/administrator_dashboard_screen.dart';
@@ -73,27 +75,28 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeViewModel>();
     final vm = context.watch<AdministratorsViewModel>();
     final admins = vm.filteredAdministrators;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
         title: Text(
           "Administrators & Roles",
           style: GoogleFonts.poppins(
             fontWeight: FontWeight.w700,
             fontSize: 18,
-            color: const Color(0xFF0F172A),
+            color: context.textPrimary,
           ),
         ),
         leading: const CustomBackButton(),
-        backgroundColor: Colors.white,
+        backgroundColor: context.appBarBg,
         elevation: 0.5,
       ),
       drawer: const CrmDrawer(),
       body: RefreshIndicator(
-        color: const Color(0xFF003366),
+        color: context.accentBlue,
         onRefresh: () async {
           await vm.fetchAdministrators(page: vm.currentPage);
           await vm.fetchMetaOptions();
@@ -144,11 +147,11 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
 
             // 1. Web CRM Mirror: Segmented "Approved" vs "UnApproved" Tabs
             Container(
-              color: Colors.white,
+              color: context.appBarBg,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: context.surfaceBg,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 padding: const EdgeInsets.all(4),
@@ -167,12 +170,12 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: vm.mainTab == "Approved" ? Colors.white : Colors.transparent,
+                            color: vm.mainTab == "Approved" ? context.cardBg : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
                             boxShadow: vm.mainTab == "Approved"
                                 ? [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.06),
+                                      color: Colors.black.withValues(alpha: context.isDark ? 0.25 : 0.06),
                                       blurRadius: 4,
                                       offset: const Offset(0, 1),
                                     ),
@@ -190,7 +193,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
                                       fontWeight: vm.mainTab == "Approved" ? FontWeight.w700 : FontWeight.w500,
-                                      color: vm.mainTab == "Approved" ? const Color(0xFF003366) : const Color(0xFF64748B),
+                                      color: vm.mainTab == "Approved" ? context.accentBlue : context.textMuted,
                                     ),
                                   ),
                                   const SizedBox(width: 6),
@@ -198,8 +201,10 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                                     decoration: BoxDecoration(
                                       color: vm.mainTab == "Approved"
-                                          ? const Color(0xFF003366).withOpacity(0.1)
-                                          : Colors.grey.withOpacity(0.15),
+                                          ? (context.isDark
+                                              ? const Color(0xFF3B82F6).withValues(alpha: 0.2)
+                                              : const Color(0xFF003366).withValues(alpha: 0.1))
+                                          : Colors.grey.withValues(alpha: 0.15),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Text(
@@ -207,7 +212,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                                       style: GoogleFonts.poppins(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
-                                        color: vm.mainTab == "Approved" ? const Color(0xFF003366) : const Color(0xFF64748B),
+                                        color: vm.mainTab == "Approved" ? context.accentBlue : context.textMuted,
                                       ),
                                     ),
                                   ),
@@ -230,12 +235,12 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: vm.mainTab == "UnApproved" ? Colors.white : Colors.transparent,
+                            color: vm.mainTab == "UnApproved" ? context.cardBg : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
                             boxShadow: vm.mainTab == "UnApproved"
                                 ? [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.06),
+                                      color: Colors.black.withValues(alpha: context.isDark ? 0.25 : 0.06),
                                       blurRadius: 4,
                                       offset: const Offset(0, 1),
                                     ),
@@ -253,7 +258,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
                                       fontWeight: vm.mainTab == "UnApproved" ? FontWeight.w700 : FontWeight.w500,
-                                      color: vm.mainTab == "UnApproved" ? Colors.redAccent : const Color(0xFF64748B),
+                                      color: vm.mainTab == "UnApproved" ? Colors.redAccent : context.textMuted,
                                     ),
                                   ),
                                   const SizedBox(width: 6),
@@ -261,8 +266,8 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                                     decoration: BoxDecoration(
                                       color: vm.mainTab == "UnApproved"
-                                          ? Colors.redAccent.withOpacity(0.15)
-                                          : Colors.grey.withOpacity(0.15),
+                                          ? Colors.redAccent.withValues(alpha: 0.15)
+                                          : Colors.grey.withValues(alpha: 0.15),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Text(
@@ -270,7 +275,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                                       style: GoogleFonts.poppins(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
-                                        color: vm.mainTab == "UnApproved" ? Colors.redAccent : const Color(0xFF64748B),
+                                        color: vm.mainTab == "UnApproved" ? Colors.redAccent : context.textMuted,
                                       ),
                                     ),
                                   ),
@@ -289,14 +294,16 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
             // 2. Pending Notice (only for UnApproved Tab)
             if (vm.mainTab == "UnApproved")
               Container(
-                color: Colors.white,
+                color: context.appBarBg,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF2F2),
+                    color: context.isDark ? Colors.red.withValues(alpha: 0.14) : const Color(0xFFFEF2F2),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFCA5A5)),
+                    border: Border.all(
+                      color: context.isDark ? Colors.redAccent.withValues(alpha: 0.4) : const Color(0xFFFCA5A5),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -305,7 +312,11 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                       Expanded(
                         child: Text(
                           "${vm.unapprovedCount} staff member(s) pending approval. Tap 'Approve' to activate CRM access.",
-                          style: GoogleFonts.poppins(fontSize: 11, color: const Color(0xFF991B1B), fontWeight: FontWeight.w500),
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: context.isDark ? Colors.red.shade200 : const Color(0xFF991B1B),
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
@@ -315,19 +326,20 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
 
             // 3. Search Field
             Container(
-              color: Colors.white,
+              color: context.appBarBg,
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
               child: TextField(
                 controller: _searchController,
                 onChanged: (val) => vm.setSearchQuery(val),
                 onSubmitted: (_) => vm.fetchAdministrators(page: 1),
+                style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                 decoration: InputDecoration(
                   hintText: "Search staff by name, email, role or ID...",
-                  hintStyle: GoogleFonts.poppins(fontSize: 13, color: const Color(0xFF94A3B8)),
-                  prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF003366)),
+                  hintStyle: GoogleFonts.poppins(fontSize: 13, color: context.textMuted),
+                  prefixIcon: Icon(Icons.search, size: 20, color: context.accentBlue),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
+                          icon: Icon(Icons.clear, size: 18, color: context.textMuted),
                           onPressed: () {
                             _searchController.clear();
                             vm.setSearchQuery("");
@@ -335,50 +347,50 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                         )
                       : null,
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: context.inputBg,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
+                    borderSide: BorderSide(color: context.accentBlue, width: 1.5),
                   ),
                 ),
               ),
             ),
-            const Divider(height: 1),
+            Divider(height: 1, color: context.borderColor),
 
             // 3. Body List
             Expanded(
               child: vm.isLoading
-                  ? const Center(
-                      child: CircularProgressIndicator(color: Color(0xFF003366)),
+                  ? Center(
+                      child: CircularProgressIndicator(color: context.accentBlue),
                     )
                   : admins.isEmpty
                       ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.person_off_outlined, size: 48, color: Colors.grey.shade400),
+                              Icon(Icons.person_off_outlined, size: 48, color: context.textMuted),
                               const SizedBox(height: 12),
                               Text(
                                 "No administrators found",
                                 style: GoogleFonts.poppins(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF64748B),
+                                  color: context.textMuted,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 "Try adjusting your search or filters.",
-                                style: GoogleFonts.poppins(fontSize: 12, color: const Color(0xFF94A3B8)),
+                                style: GoogleFonts.poppins(fontSize: 12, color: context.textMuted),
                               ),
                             ],
                           ),
@@ -476,16 +488,16 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isUnapproved
               ? const Color(0xFFF59E0B).withValues(alpha: 0.4)
-              : const Color(0xFFE2E8F0),
+              : context.borderColor,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.22 : 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -545,7 +557,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0F172A),
+                              color: context.textPrimary,
                             ),
                           ),
                         ),
@@ -572,7 +584,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                       "${admin.administratorId} • @${admin.username}",
                       style: GoogleFonts.poppins(
                         fontSize: 11,
-                        color: const Color(0xFF64748B),
+                        color: context.textMuted,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -583,13 +595,13 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          const Divider(height: 1),
+          Divider(height: 1, color: context.borderColor),
           const SizedBox(height: 10),
 
           // Role & Hierarchy
           Row(
             children: [
-              const Icon(Icons.badge_outlined, size: 16, color: Color(0xFF003366)),
+              Icon(Icons.badge_outlined, size: 16, color: context.accentBlue),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -597,7 +609,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF1E293B),
+                    color: context.textPrimary,
                   ),
                 ),
               ),
@@ -605,7 +617,9 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF003366).withValues(alpha: 0.08),
+                    color: context.isDark
+                        ? const Color(0xFF3B82F6).withValues(alpha: 0.18)
+                        : const Color(0xFF003366).withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -613,7 +627,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                     style: GoogleFonts.poppins(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF003366),
+                      color: context.accentBlue,
                     ),
                   ),
                 ),
@@ -640,22 +654,22 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: context.surfaceBg,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.borderColor),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.edit_outlined,
-                          size: 13, color: Color(0xFF475569)),
+                      Icon(Icons.edit_outlined,
+                          size: 13, color: context.textSecondary),
                       const SizedBox(width: 4),
                       Text(
                         "Edit",
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF334155),
+                          color: context.textSecondary,
                         ),
                       ),
                     ],
@@ -669,14 +683,14 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(Icons.account_tree_outlined, size: 16, color: Color(0xFF64748B)),
+                Icon(Icons.account_tree_outlined, size: 16, color: context.textMuted),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     "Reports to: ${admin.parent!.fullName}",
                     style: GoogleFonts.poppins(
                       fontSize: 11,
-                      color: const Color(0xFF64748B),
+                      color: context.textMuted,
                     ),
                   ),
                 ),
@@ -702,7 +716,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF059669),
+                          color: const Color(0xFF10B981),
                         ),
                       ),
                     ],
@@ -711,14 +725,14 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                 const SizedBox(width: 14),
               ],
               if (admin.city != null && admin.city!.isNotEmpty) ...[
-                const Icon(Icons.location_on_outlined, size: 15, color: Color(0xFF64748B)),
+                Icon(Icons.location_on_outlined, size: 15, color: context.textMuted),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     "${admin.city}${admin.state != null ? ', ${admin.state}' : ''}",
                     style: GoogleFonts.poppins(
                       fontSize: 11,
-                      color: const Color(0xFF64748B),
+                      color: context.textMuted,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -732,14 +746,14 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(Icons.email_outlined, size: 15, color: Color(0xFF64748B)),
+                Icon(Icons.email_outlined, size: 15, color: context.textMuted),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     admin.email!,
                     style: GoogleFonts.poppins(
                       fontSize: 11,
-                      color: const Color(0xFF475569),
+                      color: context.textSecondary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -749,7 +763,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                   _formatDate(admin.createdAt),
                   style: GoogleFonts.poppins(
                     fontSize: 10,
-                    color: const Color(0xFF94A3B8),
+                    color: context.textMuted,
                   ),
                 ),
               ],
@@ -757,7 +771,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
           ],
 
           const SizedBox(height: 12),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          Divider(height: 1, color: context.borderColor),
           const SizedBox(height: 10),
 
           // Action Strip (Web CRM: Delete, Auto Login / Approve)
@@ -773,9 +787,15 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade50,
+                      color: context.isDark
+                          ? Colors.redAccent.withValues(alpha: 0.14)
+                          : Colors.red.shade50,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.red.shade200),
+                      border: Border.all(
+                        color: context.isDark
+                            ? Colors.redAccent.withValues(alpha: 0.4)
+                            : Colors.red.shade200,
+                      ),
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -783,14 +803,19 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.delete_outline_rounded,
-                              size: 14, color: Colors.red.shade600),
+                              size: 14,
+                              color: context.isDark
+                                  ? Colors.red.shade300
+                                  : Colors.red.shade600),
                           const SizedBox(width: 4),
                           Text(
                             "Delete",
                             style: GoogleFonts.poppins(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
-                              color: Colors.red.shade700,
+                              color: context.isDark
+                                  ? Colors.red.shade300
+                                  : Colors.red.shade700,
                             ),
                           ),
                         ],
@@ -931,6 +956,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -940,10 +966,10 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
+                color: ctx.isDark ? Colors.red.withValues(alpha: 0.16) : Colors.red.shade50,
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.delete_forever_rounded, color: Colors.red.shade700, size: 22),
+              child: Icon(Icons.delete_forever_rounded, color: Colors.red.shade400, size: 22),
             ),
             const SizedBox(width: 12),
             Text(
@@ -951,7 +977,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
               style: GoogleFonts.poppins(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: const Color(0xFF0F172A),
+                color: ctx.textPrimary,
               ),
             ),
           ],
@@ -960,7 +986,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
           "Are you sure you want to remove ${admin.fullName} (${admin.administratorId}) from administrators? This action cannot be undone.",
           style: GoogleFonts.poppins(
             fontSize: 13,
-            color: const Color(0xFF475569),
+            color: ctx.textSecondary,
             height: 1.4,
           ),
         ),
@@ -971,7 +997,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
               "Cancel",
               style: GoogleFonts.poppins(
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
+                color: ctx.textMuted,
               ),
             ),
           ),
@@ -1016,6 +1042,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -1036,7 +1063,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
               style: GoogleFonts.poppins(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: const Color(0xFF0F172A),
+                color: ctx.textPrimary,
               ),
             ),
           ],
@@ -1045,7 +1072,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
           "Do you want to approve ${admin.fullName} (${admin.administratorId})? They will be granted Active Administrator status.",
           style: GoogleFonts.poppins(
             fontSize: 13,
-            color: const Color(0xFF475569),
+            color: ctx.textSecondary,
             height: 1.4,
           ),
         ),
@@ -1056,7 +1083,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
               "Cancel",
               style: GoogleFonts.poppins(
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
+                color: ctx.textMuted,
               ),
             ),
           ),
@@ -1101,6 +1128,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -1121,7 +1149,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
               style: GoogleFonts.poppins(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: const Color(0xFF0F172A),
+                color: ctx.textPrimary,
               ),
             ),
           ],
@@ -1130,7 +1158,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
           "Switch session and log in as ${admin.fullName} (@${admin.username})?\n\nYou can exit this session anytime from the banner at top of the screen.",
           style: GoogleFonts.poppins(
             fontSize: 13,
-            color: const Color(0xFF475569),
+            color: ctx.textSecondary,
             height: 1.4,
           ),
         ),
@@ -1141,7 +1169,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
               "Cancel",
               style: GoogleFonts.poppins(
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
+                color: ctx.textMuted,
               ),
             ),
           ),
@@ -1153,16 +1181,16 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
               showDialog(
                 context: context,
                 barrierDismissible: false,
-                builder: (_) => Center(
+                builder: (lctx) => Center(
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 40),
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: lctx.cardBg,
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.12),
+                          color: Colors.black.withValues(alpha: lctx.isDark ? 0.35 : 0.12),
                           blurRadius: 16,
                           offset: const Offset(0, 4),
                         ),
@@ -1182,7 +1210,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: lctx.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -1191,7 +1219,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                           textAlign: TextAlign.center,
                           style: GoogleFonts.poppins(
                             fontSize: 11,
-                            color: const Color(0xFF64748B),
+                            color: lctx.textMuted,
                           ),
                         ),
                       ],

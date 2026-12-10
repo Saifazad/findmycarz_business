@@ -314,12 +314,104 @@ class CmsViewModel extends ChangeNotifier {
     return response.statusCode == 200 || response.statusCode == 204;
   }
 
+  String _blogStatusCode(String? status, bool isActive) {
+    final normalized = (status ?? '').trim().toLowerCase();
+    if (normalized == 'draft' || normalized == '2') return '2';
+    if (normalized == 'inactive' || normalized == '0') return '0';
+    if (normalized == 'active' || normalized == '1') return '1';
+    return isActive ? '1' : '0';
+  }
+
+  String _blogStatusLabelFromRaw(dynamic raw, {required String fallback}) {
+    if (raw == null) return fallback;
+    if (raw is bool) return raw ? 'Active' : 'Inactive';
+    final s = raw.toString().trim().toLowerCase();
+    if (s == '2' || s == 'draft') return 'Draft';
+    if (s == '0' || s == 'false' || s == 'inactive') return 'Inactive';
+    if (s == '1' || s == 'true' || s == 'active' || s == 'published') {
+      return 'Active';
+    }
+    return fallback;
+  }
+
+  /// Toggle blog status via POST /cms/blogs/{id}
+  /// Returns the updated status label ('Active', 'Draft', or 'Inactive').
+  Future<String?> toggleBlogStatus(BlogItem blog) async {
+    final cleanId = blog.id.trim();
+    if (cleanId.isEmpty) return null;
+
+    final targetStatus = blog.isActive ? 'Inactive' : 'Active';
+    final targetCode = targetStatus == 'Active' ? '1' : '0';
+    String title = blog.title.trim();
+    String author = blog.author.trim();
+    String description = (blog.description ?? '').trim();
+
+    if (description.isEmpty || title.isEmpty || author.isEmpty) {
+      try {
+        final detail = await fetchBlogDetail(cleanId);
+        if (detail != null) {
+          if (title.isEmpty && detail.title.trim().isNotEmpty) {
+            title = detail.title.trim();
+          }
+          if (author.isEmpty && detail.author.trim().isNotEmpty) {
+            author = detail.author.trim();
+          }
+          if (description.isEmpty &&
+              (detail.description ?? '').trim().isNotEmpty) {
+            description = detail.description!.trim();
+          }
+        }
+      } catch (_) {}
+    }
+
+    final payload = <String, dynamic>{
+      if (title.isNotEmpty) 'title': title,
+      if (author.isNotEmpty) ...{
+        'writer': author,
+        'author': author,
+        'author_name': author,
+      },
+      if (description.isNotEmpty) ...{
+        'description': description,
+        'content': description,
+      },
+      'status': targetCode,
+      'is_active': targetCode == '1' ? 1 : 0,
+    };
+
+    final response = await _dioClient.post(
+      '${ApiConfig.cmsBlogs}/$cleanId',
+      data: payload,
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final body = response.data;
+      if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        final nested = map['data'] is Map
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : (map['blog'] is Map
+                ? Map<String, dynamic>.from(map['blog'] as Map)
+                : map);
+        final raw = nested['status'] ??
+            nested['is_active'] ??
+            map['status'] ??
+            map['is_active'];
+        return _blogStatusLabelFromRaw(raw, fallback: targetStatus);
+      }
+      return targetStatus;
+    }
+
+    throw Exception("Failed to update blog status (${response.statusCode})");
+  }
+
   /// Create a new blog via POST /cms/blogs
   Future<bool> createBlog({
     required String title,
     required String author,
     required String description,
     required bool isActive,
+    String? status,
     String visibility = 'public',
     String? publishDate,
     String? imagePath,
@@ -330,6 +422,7 @@ class CmsViewModel extends ChangeNotifier {
       author: author,
       description: description,
       isActive: isActive,
+      status: status,
       visibility: visibility,
       publishDate: publishDate,
       imagePath: imagePath,
@@ -343,6 +436,7 @@ class CmsViewModel extends ChangeNotifier {
     required String author,
     required String description,
     required bool isActive,
+    String? status,
     String visibility = 'public',
     String? publishDate,
     String? imagePath,
@@ -355,6 +449,7 @@ class CmsViewModel extends ChangeNotifier {
       author: author,
       description: description,
       isActive: isActive,
+      status: status,
       visibility: visibility,
       publishDate: publishDate,
       imagePath: imagePath,
@@ -367,10 +462,12 @@ class CmsViewModel extends ChangeNotifier {
     required String author,
     required String description,
     required bool isActive,
+    String? status,
     String visibility = 'public',
     String? publishDate,
     String? imagePath,
   }) async {
+    final statusCode = _blogStatusCode(status, isActive);
     final fields = <String, dynamic>{
       'title': title,
       'writer': author,
@@ -378,8 +475,8 @@ class CmsViewModel extends ChangeNotifier {
       'author_name': author,
       'description': description,
       'content': description,
-      'status': isActive ? '1' : '0',
-      'is_active': isActive ? 1 : 0,
+      'status': statusCode,
+      'is_active': statusCode == '1' ? 1 : 0,
       'visibility': visibility.toLowerCase(),
       if (publishDate != null && publishDate.trim().isNotEmpty)
         'publish_date': publishDate.trim(),

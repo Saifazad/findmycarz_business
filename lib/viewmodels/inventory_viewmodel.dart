@@ -1009,6 +1009,137 @@ class InventoryViewModel extends ChangeNotifier {
     return false;
   }
 
+  /// Toggle a car field ('status', 'visibility', or 'car_status') via
+  /// POST /api/admin/cars/{id}/toggle-field.
+  Future<String?> toggleVehicleField({
+    required String carId,
+    String field = 'status',
+    String? currentValue,
+    String? targetValue,
+  }) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return null;
+
+    final payload = <String, dynamic>{'field': field};
+    if (targetValue != null && targetValue.trim().isNotEmpty) {
+      payload['value'] = targetValue.trim().toLowerCase();
+    }
+
+    final response = await _dioClient.post(
+      ApiConfig.carToggleField(cleanId),
+      data: payload,
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final fieldLower = field.toLowerCase();
+      final isVisibility = fieldLower == 'visibility';
+      final isCarStatus =
+          fieldLower == 'car_status' || fieldLower == 'availability';
+      String? resolvedValue;
+      final body = response.data;
+      if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        final nested = map['data'] is Map
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : (map['car'] is Map
+                ? Map<String, dynamic>.from(map['car'] as Map)
+                : map);
+
+        if (isVisibility) {
+          final rawVis = nested['visibility'] ??
+              nested['value'] ??
+              map['visibility'] ??
+              map['value'] ??
+              nested['is_public'];
+          if (rawVis != null) {
+            final s = rawVis.toString().trim().toLowerCase();
+            if (s == '0' || s == 'false' || s == 'private') {
+              resolvedValue = 'Private';
+            } else if (s == '1' || s == 'true' || s == 'public') {
+              resolvedValue = 'Public';
+            }
+          }
+        } else if (isCarStatus) {
+          final rawAvail = nested['car_status'] ??
+              nested['availability'] ??
+              nested['value'] ??
+              map['car_status'] ??
+              map['availability'] ??
+              map['value'];
+          if (rawAvail != null) {
+            final s = rawAvail.toString().trim().toLowerCase();
+            if (s.isNotEmpty && s != 'null') {
+              resolvedValue = s[0].toUpperCase() + s.substring(1);
+            }
+          }
+        } else {
+          final label = (nested['status_label'] ?? map['status_label'])
+              ?.toString()
+              .trim();
+          if (label != null &&
+              label.isNotEmpty &&
+              label.toLowerCase() != 'null') {
+            resolvedValue =
+                label[0].toUpperCase() + label.substring(1).toLowerCase();
+          } else {
+            final rawVal = nested['status'] ??
+                nested['value'] ??
+                map['status'] ??
+                map['value'] ??
+                nested['is_active'];
+            if (rawVal != null) {
+              final s = rawVal.toString().trim().toLowerCase();
+              if (s == '0' || s == 'false' || s == 'inactive') {
+                resolvedValue = 'Inactive';
+              } else if (s == '1' ||
+                  s == 'true' ||
+                  s == 'active' ||
+                  s == 'published') {
+                resolvedValue = 'Published';
+              }
+            }
+          }
+        }
+      }
+
+      if (isVisibility) {
+        resolvedValue ??= (currentValue ?? '').toLowerCase() == 'private'
+            ? 'Public'
+            : 'Private';
+      } else if (isCarStatus) {
+        if (resolvedValue == null) {
+          final curr = (currentValue ?? '').trim().toLowerCase();
+          if (curr == 'available') {
+            resolvedValue = 'Sold';
+          } else if (curr == 'sold') {
+            resolvedValue = 'Upcoming';
+          } else {
+            resolvedValue = 'Available';
+          }
+        }
+      } else {
+        resolvedValue ??= (currentValue ?? '').toLowerCase() == 'inactive'
+            ? 'Published'
+            : 'Inactive';
+      }
+
+      final idx = _vehicles.indexWhere(
+        (v) => v.apiId == cleanId || v.id == cleanId,
+      );
+      if (idx != -1) {
+        _vehicles[idx] = isVisibility
+            ? _vehicles[idx].copyWith(visibility: resolvedValue)
+            : (isCarStatus
+                ? _vehicles[idx].copyWith(availability: resolvedValue)
+                : _vehicles[idx].copyWith(status: resolvedValue));
+        notifyListeners();
+      }
+      return resolvedValue;
+    }
+
+    throw Exception("Failed to update vehicle field (${response.statusCode})");
+  }
+
   /// Verify RC and fetch vehicle details via POST /api/vehicle/verify-rc
   Future<Map<String, dynamic>?> verifyRcDetails(String rcNumber) async {
     final cleanRc = rcNumber.trim().toUpperCase();
@@ -1046,19 +1177,32 @@ class InventoryViewModel extends ChangeNotifier {
         imagePaths: imagePaths,
       );
 
-  /// Update an existing vehicle via POST /fmc@1357admin/cars/{id}
+  /// Update an existing vehicle via POST /api/admin/cars/{id}
   Future<bool> updateVehicle({
     required String carId,
     required Map<String, dynamic> fields,
     List<String> imagePaths = const [],
-  }) {
+  }) async {
     final cleanId = carId.trim();
-    if (cleanId.isEmpty) return Future.value(false);
-    return _submitVehicle(
-      endpoint: '${ApiConfig.siteUrl}/fmc@1357admin/cars/$cleanId',
-      fields: fields,
-      imagePaths: imagePaths,
-    );
+    if (cleanId.isEmpty) return false;
+    final endpoint = '${ApiConfig.cars}/$cleanId';
+    try {
+      return await _submitVehicle(
+        endpoint: endpoint,
+        fields: fields,
+        imagePaths: imagePaths,
+      );
+    } catch (e) {
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('405') || msg.contains('method not allowed')) {
+        return _submitVehicle(
+          endpoint: endpoint,
+          fields: {...fields, '_method': 'PUT'},
+          imagePaths: imagePaths,
+        );
+      }
+      rethrow;
+    }
   }
 
   Future<bool> _submitVehicle({

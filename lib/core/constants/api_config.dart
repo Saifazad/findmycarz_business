@@ -26,9 +26,12 @@ class ApiConfig {
   static const String leadAjaxCars = "$siteUrl/fmc@1357admin/leads/ajax/cars";
   static const String leadAjaxCities =
       "$siteUrl/fmc@1357admin/leads/ajax/cities";
+  static const String leadUpdateCardSeen =
+      "$siteUrl/fmc@1357admin/leads/loan/update-card-seen";
 
   // Legacy / Master Fallbacks
   static const String cars = "/cars";
+  static String carToggleField(String id) => "/cars/$id/toggle-field";
   static const String carsStats = "/cars/stats";
   static const String carsMyInventory = "/cars/my-inventory";
   static const String carsOwnerListed = "/cars/owner-listed";

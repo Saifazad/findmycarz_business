@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import '../dashboard/admin_dashboard_screen.dart';
 import '../dashboard/administrator_dashboard_screen.dart';
 
@@ -63,46 +65,48 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   InputDecoration _buildFieldDecoration({
+    required BuildContext context,
     required String hint,
     required IconData prefixIcon,
     Widget? suffixIcon,
   }) {
     const borderRadius = BorderRadius.all(Radius.circular(10));
-    const borderSide = BorderSide(color: Color(0xFFE2E8F0));
-    const focusedBorderSide = BorderSide(color: Color(0xFF003366), width: 1.3);
+    final borderSide = BorderSide(color: context.borderColor);
+    final focusedBorderSide =
+        BorderSide(color: context.accentBlue, width: 1.3);
     return InputDecoration(
       hintText: hint,
       hintStyle: GoogleFonts.poppins(
         fontSize: 13.5,
-        color: const Color(0xFF64748B),
+        color: context.textMuted,
       ),
-      prefixIcon: Icon(prefixIcon, size: 19, color: const Color(0xFF64748B)),
+      prefixIcon: Icon(prefixIcon, size: 19, color: context.textMuted),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: context.cardBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: const OutlineInputBorder(
+      border: OutlineInputBorder(
         borderRadius: borderRadius,
         borderSide: borderSide,
       ),
-      enabledBorder: const OutlineInputBorder(
+      enabledBorder: OutlineInputBorder(
         borderRadius: borderRadius,
         borderSide: borderSide,
       ),
-      focusedBorder: const OutlineInputBorder(
+      focusedBorder: OutlineInputBorder(
         borderRadius: borderRadius,
         borderSide: focusedBorderSide,
       ),
     );
   }
 
-  Widget _wrapFieldShadow({required Widget child}) {
+  Widget _wrapFieldShadow({required BuildContext context, required Widget child}) {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.22 : 0.04),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -114,23 +118,30 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeViewModel>();
     final authVM = context.watch<AuthViewModel>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: context.scaffoldBg,
       body: Stack(
         children: [
-          const Positioned.fill(
+          Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFFF8FAFC),
-                    Color(0xFFFFFFFF),
-                    Color(0xFFF1F5F9),
-                  ],
+                  colors: context.isDark
+                      ? const [
+                          Color(0xFF0F172A),
+                          Color(0xFF1E293B),
+                          Color(0xFF0F172A),
+                        ]
+                      : const [
+                          Color(0xFFF8FAFC),
+                          Color(0xFFFFFFFF),
+                          Color(0xFFF1F5F9),
+                        ],
                 ),
               ),
             ),
@@ -153,16 +164,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           height: 120,
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: context.cardBg,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: const Color(0xFFE2E8F0),
+                              color: context.borderColor,
                               width: 1.5,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF003366)
-                                    .withValues(alpha: 0.12),
+                                color: context.accentBlue.withValues(
+                                    alpha: context.isDark ? 0.25 : 0.12),
                                 blurRadius: 18,
                                 offset: const Offset(0, 6),
                               ),
@@ -171,10 +182,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFCFDFF),
+                              color: context.cardBg,
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: const Color(0xFFF1F5F9),
+                                color: context.borderColor,
                                 width: 1,
                               ),
                             ),
@@ -197,7 +208,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF003366),
+                          color: context.accentBlue,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -207,7 +218,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF64748B),
+                          color: context.textMuted,
                           letterSpacing: 1.4,
                         ),
                       ),
@@ -215,9 +226,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       // Email or Staff ID
                       _wrapFieldShadow(
+                        context: context,
                         child: TextFormField(
                           controller: _loginController,
+                          style: GoogleFonts.poppins(
+                              fontSize: 14, color: context.textPrimary),
                           decoration: _buildFieldDecoration(
+                            context: context,
                             hint: "Email or Staff ID",
                             prefixIcon: Icons.email_outlined,
                           ),
@@ -233,10 +248,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       // Password
                       _wrapFieldShadow(
+                        context: context,
                         child: TextFormField(
                           controller: _passwordController,
                           obscureText: _obscurePassword,
+                          style: GoogleFonts.poppins(
+                              fontSize: 14, color: context.textPrimary),
                           decoration: _buildFieldDecoration(
+                            context: context,
                             hint: "Password",
                             prefixIcon: Icons.lock_outline,
                             suffixIcon: IconButton(
@@ -245,7 +264,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ? Icons.visibility_off
                                     : Icons.visibility,
                                 size: 20,
-                                color: const Color(0xFF64748B),
+                                color: context.textMuted,
                               ),
                               onPressed: () => setState(
                                   () => _obscurePassword = !_obscurePassword),

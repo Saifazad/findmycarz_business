@@ -416,8 +416,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               );
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: const Color(0xFF003366),
+                              backgroundColor: _isDarkMode
+                                  ? const Color(0xFF2B2D30)
+                                  : Colors.white,
+                              foregroundColor: _isDarkMode
+                                  ? const Color(0xFF22C55E)
+                                  : const Color(0xFF003366),
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               minimumSize: const Size(0, 36),
@@ -426,12 +430,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            icon: const Icon(Icons.add,
-                                size: 15, color: Color(0xFF008844)),
+                            icon: Icon(
+                              Icons.add,
+                              size: 16,
+                              color: _isDarkMode
+                                  ? const Color(0xFF22C55E)
+                                  : const Color(0xFF008844),
+                            ),
                             label: Text(
                               "Add Car",
                               style: GoogleFonts.poppins(
-                                fontSize: 12,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -448,8 +457,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               );
                             },
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: const BorderSide(color: Colors.white60),
+                              backgroundColor: _isDarkMode
+                                  ? const Color(0xFF2B2D30)
+                                  : Colors.transparent,
+                              foregroundColor: _isDarkMode
+                                  ? const Color(0xFF22C55E)
+                                  : Colors.white,
+                              side: _isDarkMode
+                                  ? BorderSide.none
+                                  : const BorderSide(color: Colors.white60),
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               minimumSize: const Size(0, 36),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -457,13 +473,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            icon: const Icon(
-                                Icons.account_balance_wallet_outlined,
-                                size: 15),
+                            icon: Icon(
+                              Icons.account_balance_wallet_outlined,
+                              size: 16,
+                              color: _isDarkMode
+                                  ? const Color(0xFF22C55E)
+                                  : Colors.white,
+                            ),
                             label: Text(
                               "Loan Hub",
                               style: GoogleFonts.poppins(
-                                fontSize: 12,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -889,8 +909,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 onViewLoggedIn: () => _navigateToLeadCards(
                     "Loan Against Property",
                     loggedInOnly: true),
-                onAllLeads: () =>
-                    _navigateToLeadCards("Loan Against Property"),
+                onAllLeads: () => _navigateToLeadCards("Loan Against Property"),
               ),
               const SizedBox(height: 24),
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../models/administrator_meta_model.dart';
 
 class Step5ModularAccessTab extends StatefulWidget {
@@ -191,19 +192,19 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: !isNoneGranted
               ? themeColor.withValues(alpha: 0.35)
-              : const Color(0xFFE2E8F0),
+              : context.borderColor,
           width: !isNoneGranted ? 1.5 : 1,
         ),
         boxShadow: [
           BoxShadow(
             color: !isNoneGranted
                 ? themeColor.withValues(alpha: 0.05)
-                : Colors.black.withValues(alpha: 0.02),
+                : Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -245,7 +246,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                           style: GoogleFonts.poppins(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: context.textPrimary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -277,7 +278,9 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                       activeThumbColor: Colors.white,
                       activeTrackColor: themeColor,
                       inactiveThumbColor: Colors.grey.shade400,
-                      inactiveTrackColor: Colors.grey.shade200,
+                      inactiveTrackColor: context.isDark
+                          ? const Color(0xFF334155)
+                          : Colors.grey.shade200,
                       onChanged: (val) {
                         setState(() {
                           sPerms['view'] = val;
@@ -297,7 +300,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                     isExpanded
                         ? Icons.keyboard_arrow_up_rounded
                         : Icons.keyboard_arrow_down_rounded,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                     size: 22,
                   ),
                 ],
@@ -305,7 +308,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
             ),
           ),
           if (isExpanded) ...[
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            Divider(height: 1, color: context.borderColor),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
               child: Column(
@@ -319,7 +322,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
+                          color: context.textMuted,
                         ),
                       ),
                       Row(
@@ -342,7 +345,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                               style: GoogleFonts.poppins(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF003366),
+                                color: context.accentBlue,
                               ),
                             ),
                           ),
@@ -475,10 +478,10 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: isActive ? activeColor : const Color(0xFFF8FAFC),
+          color: isActive ? activeColor : context.inputBg,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isActive ? activeColor : const Color(0xFFE2E8F0),
+            color: isActive ? activeColor : context.borderColor,
             width: 1.2,
           ),
           boxShadow: isActive
@@ -497,7 +500,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
             Icon(
               icon,
               size: 14,
-              color: isActive ? Colors.white : const Color(0xFF64748B),
+              color: isActive ? Colors.white : context.textMuted,
             ),
             const SizedBox(width: 5),
             Text(
@@ -505,7 +508,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
               style: GoogleFonts.poppins(
                 fontSize: 11,
                 fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                color: isActive ? Colors.white : const Color(0xFF334155),
+                color: isActive ? Colors.white : context.textSecondary,
               ),
             ),
           ],
@@ -578,19 +581,19 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: !isNoneGranted
               ? themeColor.withValues(alpha: 0.35)
-              : const Color(0xFFE2E8F0),
+              : context.borderColor,
           width: !isNoneGranted ? 1.5 : 1,
         ),
         boxShadow: [
           BoxShadow(
             color: !isNoneGranted
                 ? themeColor.withValues(alpha: 0.05)
-                : Colors.black.withValues(alpha: 0.02),
+                : Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -632,7 +635,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                           style: GoogleFonts.poppins(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: context.textPrimary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -664,7 +667,9 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                       activeThumbColor: Colors.white,
                       activeTrackColor: themeColor,
                       inactiveThumbColor: Colors.grey.shade400,
-                      inactiveTrackColor: Colors.grey.shade200,
+                      inactiveTrackColor: context.isDark
+                          ? const Color(0xFF334155)
+                          : Colors.grey.shade200,
                       onChanged: (val) {
                         setState(() {
                           if (m.hasView) perms['view'] = val;
@@ -687,7 +692,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                     isExpanded
                         ? Icons.keyboard_arrow_up_rounded
                         : Icons.keyboard_arrow_down_rounded,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                     size: 22,
                   ),
                 ],
@@ -695,7 +700,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
             ),
           ),
           if (isExpanded) ...[
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            Divider(height: 1, color: context.borderColor),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
               child: Column(
@@ -709,7 +714,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
+                          color: context.textMuted,
                         ),
                       ),
                       Row(
@@ -735,7 +740,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                               style: GoogleFonts.poppins(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF003366),
+                                color: context.accentBlue,
                               ),
                             ),
                           ),
@@ -956,7 +961,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: const Color(0xFFE2E8F0),
+              color: context.surfaceBg,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
@@ -970,13 +975,14 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: _selectedAccessSection == 0
-                            ? Colors.white
+                            ? context.cardBg
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: _selectedAccessSection == 0
                             ? [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.05),
+                                  color: Colors.black.withValues(
+                                      alpha: context.isDark ? 0.2 : 0.05),
                                   blurRadius: 4,
                                   offset: const Offset(0, 2),
                                 ),
@@ -991,8 +997,8 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                             Icons.dashboard_customize_outlined,
                             size: 15,
                             color: _selectedAccessSection == 0
-                                ? const Color(0xFF003366)
-                                : const Color(0xFF64748B),
+                                ? context.accentBlue
+                                : context.textMuted,
                           ),
                           const SizedBox(width: 6),
                           Text(
@@ -1003,8 +1009,8 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                                   ? FontWeight.bold
                                   : FontWeight.w500,
                               color: _selectedAccessSection == 0
-                                  ? const Color(0xFF003366)
-                                  : const Color(0xFF64748B),
+                                  ? context.accentBlue
+                                  : context.textMuted,
                             ),
                           ),
                         ],
@@ -1021,13 +1027,14 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: _selectedAccessSection == 1
-                            ? Colors.white
+                            ? context.cardBg
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: _selectedAccessSection == 1
                             ? [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.05),
+                                  color: Colors.black.withValues(
+                                      alpha: context.isDark ? 0.2 : 0.05),
                                   blurRadius: 4,
                                   offset: const Offset(0, 2),
                                 ),
@@ -1042,8 +1049,8 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                             Icons.timeline_rounded,
                             size: 15,
                             color: _selectedAccessSection == 1
-                                ? const Color(0xFF003366)
-                                : const Color(0xFF64748B),
+                                ? context.accentBlue
+                                : context.textMuted,
                           ),
                           const SizedBox(width: 6),
                           Text(
@@ -1054,8 +1061,8 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                                   ? FontWeight.bold
                                   : FontWeight.w500,
                               color: _selectedAccessSection == 1
-                                  ? const Color(0xFF003366)
-                                  : const Color(0xFF64748B),
+                                  ? context.accentBlue
+                                  : context.textMuted,
                             ),
                           ),
                         ],
@@ -1076,23 +1083,25 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                   child: TextField(
                     onChanged: (val) =>
                         setState(() => _moduleSearchQuery = val),
+                    style: GoogleFonts.poppins(
+                        fontSize: 12, color: context.textPrimary),
                     decoration: InputDecoration(
                       hintText: "Search module (e.g. Cars, Loans)...",
                       hintStyle: GoogleFonts.poppins(
-                          fontSize: 12, color: const Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search,
-                          size: 18, color: Color(0xFF003366)),
+                          fontSize: 12, color: context.textMuted),
+                      prefixIcon: Icon(Icons.search,
+                          size: 18, color: context.accentBlue),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: context.cardBg,
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: context.borderColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: context.borderColor),
                       ),
                     ),
                   ),
@@ -1104,12 +1113,12 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                   icon: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: context.cardBg,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: context.borderColor),
                     ),
-                    child: const Icon(Icons.tune_rounded,
-                        size: 18, color: Color(0xFF003366)),
+                    child: Icon(Icons.tune_rounded,
+                        size: 18, color: context.accentBlue),
                   ),
                   onSelected: (val) {
                     if (val == "expand_all") {
@@ -1165,12 +1174,13 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.cardBg,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.borderColor),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
+                    color: Colors.black
+                        .withValues(alpha: context.isDark ? 0.2 : 0.02),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   ),
@@ -1184,11 +1194,11 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF003366).withValues(alpha: 0.08),
+                          color: context.accentBlue.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.playlist_add_check_rounded,
-                            size: 18, color: Color(0xFF003366)),
+                        child: Icon(Icons.playlist_add_check_rounded,
+                            size: 18, color: context.accentBlue),
                       ),
                       const SizedBox(width: 8),
                       Text(
@@ -1196,7 +1206,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                         style: GoogleFonts.poppins(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
+                          color: context.textPrimary,
                         ),
                       ),
                     ],
@@ -1206,7 +1216,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                     "Select a lead module from the dropdown below to configure permissions per status.",
                     style: GoogleFonts.poppins(
                       fontSize: 11,
-                      color: const Color(0xFF64748B),
+                      color: context.textMuted,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -1217,7 +1227,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                         style: GoogleFonts.poppins(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF1E293B),
+                          color: context.textSecondary,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1227,18 +1237,18 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                           isExpanded: true,
                           decoration: InputDecoration(
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
+                            fillColor: context.inputBg,
                             contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 10),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
                               borderSide:
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
+                                  BorderSide(color: context.borderColor),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
                               borderSide:
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
+                                  BorderSide(color: context.borderColor),
                             ),
                           ),
                           items: widget.leadModulesList
@@ -1280,7 +1290,9 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                               activeThumbColor: Colors.white,
                               activeTrackColor: const Color(0xFF10B981),
                               inactiveThumbColor: Colors.grey.shade400,
-                              inactiveTrackColor: Colors.grey.shade200,
+                              inactiveTrackColor: context.isDark
+                                  ? const Color(0xFF334155)
+                                  : Colors.grey.shade200,
                               onChanged: (val) {
                                 setState(() {
                                   for (var s in widget.leadStatuses) {
@@ -1315,7 +1327,7 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                             style: GoogleFonts.poppins(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: const Color(0xFF334155),
+                              color: context.textSecondary,
                               height: 1.1,
                             ),
                           ),
@@ -1387,23 +1399,25 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                   child: TextField(
                     onChanged: (val) =>
                         setState(() => _pipelineSearchQuery = val),
+                    style: GoogleFonts.poppins(
+                        fontSize: 12, color: context.textPrimary),
                     decoration: InputDecoration(
                       hintText: "Search status (e.g. New Lead, Approved)...",
                       hintStyle: GoogleFonts.poppins(
-                          fontSize: 12, color: const Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search,
-                          size: 18, color: Color(0xFF003366)),
+                          fontSize: 12, color: context.textMuted),
+                      prefixIcon: Icon(Icons.search,
+                          size: 18, color: context.accentBlue),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: context.cardBg,
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: context.borderColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: context.borderColor),
                       ),
                     ),
                   ),
@@ -1415,12 +1429,12 @@ class _Step5ModularAccessTabState extends State<Step5ModularAccessTab> {
                   icon: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: context.cardBg,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: context.borderColor),
                     ),
-                    child: const Icon(Icons.tune_rounded,
-                        size: 18, color: Color(0xFF003366)),
+                    child: Icon(Icons.tune_rounded,
+                        size: 18, color: context.accentBlue),
                   ),
                   onSelected: (val) {
                     if (val == "expand_all") {

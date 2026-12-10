@@ -31,6 +31,7 @@ class _CarsScreenState extends State<CarsScreen> {
   String _activeTab = "All Cars"; // "All Cars", "New Cars", "Used Cars"
   final int _entriesPerPage = 10;
   String _searchQuery = "";
+  final Set<String> _togglingFieldKeys = {};
 
   final TextEditingController _searchController = TextEditingController();
 
@@ -328,9 +329,7 @@ class _CarsScreenState extends State<CarsScreen> {
                                 availability: "Available",
                                 company: companyCtrl.text.trim(),
                                 agent: agentCtrl.text.trim(),
-                                phone: phoneCtrl.text.trim().isNotEmpty
-                                    ? phoneCtrl.text.trim()
-                                    : "9897323603",
+                                phone: phoneCtrl.text.trim(),
                                 location: locationCtrl.text.trim(),
                                 date: "Today",
                                 status: status,
@@ -805,6 +804,9 @@ class _CarsScreenState extends State<CarsScreen> {
   Widget _buildVehicleCard(InventoryVehicle vehicle, int index) {
     final dividerColor =
         _isDarkMode ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
+    final isInactive = vehicle.status.trim().toLowerCase() == 'inactive';
+    final strikeDecoration =
+        isInactive ? TextDecoration.lineThrough : TextDecoration.none;
     final availLower = vehicle.availability.toLowerCase();
     final Color availBg;
     final Color availText;
@@ -877,6 +879,8 @@ class _CarsScreenState extends State<CarsScreen> {
                     fontSize: 11.5,
                     fontWeight: FontWeight.bold,
                     color: AppColors.primary,
+                    decoration: strikeDecoration,
+                    decorationColor: AppColors.primary,
                   ),
                 ),
                 if (vehicle.year.isNotEmpty) ...[
@@ -903,56 +907,60 @@ class _CarsScreenState extends State<CarsScreen> {
                   ),
                 ],
                 const Spacer(),
-                Builder(
-                  builder: (_) {
-                    final isNewCar =
-                        vehicle.condition.trim().toLowerCase() == 'new';
-                    final condBg = isNewCar
-                        ? const Color(0xFFEFF6FF)
-                        : const Color(0xFFFFFBEB);
-                    final condBorder = isNewCar
-                        ? const Color(0xFFBFDBFE)
-                        : const Color(0xFFFDE68A);
-                    final condText = isNewCar
-                        ? const Color(0xFF1D4ED8)
-                        : const Color(0xFFD97706);
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: condBg,
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(color: condBorder),
-                      ),
-                      child: Text(
-                        vehicle.condition,
-                        style: GoogleFonts.poppins(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w600,
-                          color: condText,
+                if (vehicle.condition.isNotEmpty)
+                  Builder(
+                    builder: (_) {
+                      final isNewCar =
+                          vehicle.condition.trim().toLowerCase() == 'new';
+                      final condBg = isNewCar
+                          ? const Color(0xFFEFF6FF)
+                          : const Color(0xFFFFFBEB);
+                      final condBorder = isNewCar
+                          ? const Color(0xFFBFDBFE)
+                          : const Color(0xFFFDE68A);
+                      final condText = isNewCar
+                          ? const Color(0xFF1D4ED8)
+                          : const Color(0xFFD97706);
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: condBg,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: condBorder),
                         ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 5),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: availBg,
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: availBorder),
+                        child: Text(
+                          vehicle.condition,
+                          style: GoogleFonts.poppins(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w600,
+                            color: condText,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  child: Text(
-                    vehicle.availability,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w600,
-                      color: availText,
+                if (vehicle.condition.isNotEmpty &&
+                    vehicle.availability.isNotEmpty)
+                  const SizedBox(width: 5),
+                if (vehicle.availability.isNotEmpty)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: availBg,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: availBorder),
+                    ),
+                    child: Text(
+                      vehicle.availability,
+                      style: GoogleFonts.poppins(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: availText,
+                      ),
                     ),
                   ),
-                ),
                 const SizedBox(width: 8),
                 Text(
                   "#${index + 1}",
@@ -1032,11 +1040,17 @@ class _CarsScreenState extends State<CarsScreen> {
                           color: _isDarkMode
                               ? Colors.white
                               : const Color(0xFF0F172A),
+                          decoration: strikeDecoration,
+                          decorationColor: _isDarkMode
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (vehicle.subtitle.isNotEmpty) ...[
+                      if (vehicle.subtitle.isNotEmpty &&
+                          vehicle.subtitle.toLowerCase() !=
+                              vehicle.makeModel.toLowerCase()) ...[
                         const SizedBox(height: 2),
                         Text(
                           vehicle.subtitle,
@@ -1045,47 +1059,61 @@ class _CarsScreenState extends State<CarsScreen> {
                             color: _isDarkMode
                                 ? Colors.grey.shade400
                                 : const Color(0xFF64748B),
+                            decoration: strikeDecoration,
+                            decorationColor: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF64748B),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
-                      const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.badge_outlined,
-                            size: 13,
-                            color: _isDarkMode
-                                ? Colors.grey.shade400
-                                : const Color(0xFF94A3B8),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            "Client: ",
-                            style: GoogleFonts.poppins(
-                              fontSize: 10.5,
+                      if (vehicle.company.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.badge_outlined,
+                              size: 13,
                               color: _isDarkMode
                                   ? Colors.grey.shade400
-                                  : const Color(0xFF64748B),
+                                  : const Color(0xFF94A3B8),
                             ),
-                          ),
-                          Flexible(
-                            child: Text(
-                              vehicle.company,
+                            const SizedBox(width: 4),
+                            Text(
+                              "C: ",
                               style: GoogleFonts.poppins(
                                 fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
                                 color: _isDarkMode
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
+                                    ? Colors.grey.shade400
+                                    : const Color(0xFF64748B),
+                                decoration: strikeDecoration,
+                                decorationColor: _isDarkMode
+                                    ? Colors.grey.shade400
+                                    : const Color(0xFF64748B),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
-                      ),
+                            Flexible(
+                              child: Text(
+                                vehicle.company,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: _isDarkMode
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                                  decoration: strikeDecoration,
+                                  decorationColor: _isDarkMode
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1094,92 +1122,153 @@ class _CarsScreenState extends State<CarsScreen> {
           ),
           Divider(height: 1, thickness: 1, color: dividerColor),
 
-          // Agent + Phone + Date Section
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.person_outline,
-                      size: 14,
-                      color: _isDarkMode
-                          ? Colors.grey.shade400
-                          : const Color(0xFF94A3B8),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      "Agent: ",
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        color: _isDarkMode
-                            ? Colors.grey.shade400
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        vehicle.agent,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: _isDarkMode
-                              ? Colors.white
-                              : const Color(0xFF0F172A),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.phone_outlined,
-                      size: 13,
-                      color: _isDarkMode
-                          ? Colors.grey.shade400
-                          : const Color(0xFF94A3B8),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      vehicle.phone,
-                      style: GoogleFonts.poppins(
-                        fontSize: 10.5,
-                        color: _isDarkMode
-                            ? Colors.grey.shade400
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                    const Spacer(),
-                    if (vehicle.date.isNotEmpty) ...[
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: 12,
-                        color: _isDarkMode
-                            ? Colors.grey.shade400
-                            : const Color(0xFF94A3B8),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        vehicle.date,
-                        style: GoogleFonts.poppins(
-                          fontSize: 10.5,
+          // Agent + Phone + Location + Date Section
+          if (vehicle.agent.isNotEmpty ||
+              vehicle.phone.isNotEmpty ||
+              vehicle.location.isNotEmpty ||
+              vehicle.date.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (vehicle.agent.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.person_outline,
+                          size: 14,
                           color: _isDarkMode
                               ? Colors.grey.shade400
-                              : const Color(0xFF64748B),
+                              : const Color(0xFF94A3B8),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 5),
+                        Text(
+                          "A: ",
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF64748B),
+                            decoration: strikeDecoration,
+                            decorationColor: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            vehicle.agent,
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: _isDarkMode
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                              decoration: strikeDecoration,
+                              decorationColor: _isDarkMode
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (vehicle.phone.isNotEmpty ||
+                        vehicle.location.isNotEmpty ||
+                        vehicle.date.isNotEmpty)
+                      const SizedBox(height: 5),
                   ],
-                ),
-              ],
+                  if (vehicle.phone.isNotEmpty || vehicle.date.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        if (vehicle.phone.isNotEmpty) ...[
+                          Icon(
+                            Icons.phone_outlined,
+                            size: 13,
+                            color: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF94A3B8),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            vehicle.phone,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              color: _isDarkMode
+                                  ? Colors.grey.shade300
+                                  : const Color(0xFF334155),
+                              decoration: strikeDecoration,
+                              decorationColor: _isDarkMode
+                                  ? Colors.grey.shade300
+                                  : const Color(0xFF334155),
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        if (vehicle.date.isNotEmpty) ...[
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 12,
+                            color: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF94A3B8),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            vehicle.date,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              color: _isDarkMode
+                                  ? Colors.grey.shade400
+                                  : const Color(0xFF64748B),
+                              decoration: strikeDecoration,
+                              decorationColor: _isDarkMode
+                                  ? Colors.grey.shade400
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (vehicle.location.isNotEmpty) const SizedBox(height: 5),
+                  ],
+                  if (vehicle.location.isNotEmpty)
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 13,
+                          color: _isDarkMode
+                              ? Colors.grey.shade400
+                              : const Color(0xFF94A3B8),
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            vehicle.location,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              color: _isDarkMode
+                                  ? Colors.grey.shade400
+                                  : const Color(0xFF64748B),
+                              decoration: strikeDecoration,
+                              decorationColor: _isDarkMode
+                                  ? Colors.grey.shade400
+                                  : const Color(0xFF64748B),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
-          ),
           Divider(height: 1, thickness: 1, color: dividerColor),
 
           // Bottom Row: Status Pills on Left + Action Icons on Right
@@ -1187,65 +1276,165 @@ class _CarsScreenState extends State<CarsScreen> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
             child: Row(
               children: [
-                // Status 1: Inactive or Published
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: vehicle.status.toLowerCase() == "inactive"
-                        ? AppColors.chipInactiveBg
-                        : AppColors.chipPublishedBg,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text(
-                    vehicle.status,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.bold,
-                      color: vehicle.status.toLowerCase() == "inactive"
-                          ? AppColors.chipInactiveText
-                          : AppColors.chipPublishedText,
-                    ),
-                  ),
+                // Status 1: Inactive or Published (toggles via POST /cars/{id}/toggle-field)
+                Builder(
+                  builder: (_) {
+                    final targetId = _resolveTargetCarId(vehicle);
+                    final isToggling =
+                        _togglingFieldKeys.contains('status:$targetId');
+                    final chipColor = isInactive
+                        ? AppColors.chipInactiveText
+                        : AppColors.chipPublishedText;
+                    return InkWell(
+                      onTap: isToggling
+                          ? null
+                          : () => _toggleVehicleField(vehicle, field: 'status'),
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isInactive
+                              ? AppColors.chipInactiveBg
+                              : AppColors.chipPublishedBg,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: isToggling
+                            ? SizedBox(
+                                width: 11,
+                                height: 11,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.6,
+                                  color: chipColor,
+                                ),
+                              )
+                            : Text(
+                                vehicle.status,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: chipColor,
+                                ),
+                              ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(width: 6),
 
-                // Status 2: Public / Private
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.chipPublicBg,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text(
-                    vehicle.visibility,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.chipPublicText,
-                    ),
-                  ),
+                // Status 2: Public / Private (toggles via POST /cars/{id}/toggle-field)
+                Builder(
+                  builder: (_) {
+                    final targetId = _resolveTargetCarId(vehicle);
+                    final isToggling =
+                        _togglingFieldKeys.contains('visibility:$targetId');
+                    final isPrivate =
+                        vehicle.visibility.trim().toLowerCase() == 'private';
+                    final visBg = isPrivate
+                        ? (_isDarkMode
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0))
+                        : AppColors.chipPublicBg;
+                    final visText = isPrivate
+                        ? (_isDarkMode
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF475569))
+                        : AppColors.chipPublicText;
+                    return InkWell(
+                      onTap: isToggling
+                          ? null
+                          : () => _toggleVehicleField(
+                                vehicle,
+                                field: 'visibility',
+                              ),
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: visBg,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: isToggling
+                            ? SizedBox(
+                                width: 11,
+                                height: 11,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.6,
+                                  color: visText,
+                                ),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isPrivate
+                                        ? Icons.lock_outline
+                                        : Icons.home_outlined,
+                                    size: 11,
+                                    color: visText,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    vehicle.visibility,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: visText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    );
+                  },
                 ),
-                const SizedBox(width: 6),
+                if (vehicle.availability.isNotEmpty) ...[
+                  const SizedBox(width: 6),
 
-                // Status 3: Availability
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: availBg,
-                    borderRadius: BorderRadius.circular(5),
+                  // Status 3: Availability (Sold / Upcoming / Available via POST /cars/{id}/toggle-field)
+                  Builder(
+                    builder: (_) {
+                      final targetId = _resolveTargetCarId(vehicle);
+                      final isToggling =
+                          _togglingFieldKeys.contains('car_status:$targetId');
+                      return InkWell(
+                        onTap: isToggling
+                            ? null
+                            : () => _toggleVehicleField(
+                                  vehicle,
+                                  field: 'car_status',
+                                ),
+                        borderRadius: BorderRadius.circular(5),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: availBg,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: isToggling
+                              ? SizedBox(
+                                  width: 11,
+                                  height: 11,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.6,
+                                    color: availText,
+                                  ),
+                                )
+                              : Text(
+                                  vehicle.availability,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: availText,
+                                  ),
+                                ),
+                        ),
+                      );
+                    },
                   ),
-                  child: Text(
-                    vehicle.availability,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.bold,
-                      color: availText,
-                    ),
-                  ),
-                ),
+                ],
 
                 const Spacer(),
 
@@ -1421,6 +1610,94 @@ class _CarsScreenState extends State<CarsScreen> {
         ),
       ),
     );
+  }
+
+  String _resolveTargetCarId(InventoryVehicle v) {
+    final rawApiId = (v.apiId ?? '').trim();
+    if (rawApiId.isNotEmpty) return rawApiId;
+    return v.id.replaceAll(RegExp(r'[^0-9]'), '');
+  }
+
+  Future<void> _toggleVehicleField(
+    InventoryVehicle v, {
+    required String field,
+  }) async {
+    final targetId = _resolveTargetCarId(v);
+    if (targetId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Vehicle ID missing for update."),
+          backgroundColor: Color(0xFFEF4D56),
+        ),
+      );
+      return;
+    }
+
+    final toggleKey = '$field:$targetId';
+    final isVisibility = field == 'visibility';
+    final isCarStatus = field == 'car_status';
+    setState(() => _togglingFieldKeys.add(toggleKey));
+    try {
+      final vm = context.read<InventoryViewModel>();
+      final updatedValue = await vm.toggleVehicleField(
+        carId: targetId,
+        field: field,
+        currentValue: isVisibility
+            ? v.visibility
+            : (isCarStatus ? v.availability : v.status),
+      );
+      if (!mounted) return;
+      if (updatedValue != null) {
+        final pages = _pagingController.value.pages;
+        if (pages != null) {
+          _pagingController.value = _pagingController.value.copyWith(
+            pages: pages
+                .map(
+                  (page) => page
+                      .map((item) {
+                        if (_resolveTargetCarId(item) != targetId) return item;
+                        if (isVisibility) {
+                          return item.copyWith(visibility: updatedValue);
+                        }
+                        if (isCarStatus) {
+                          return item.copyWith(availability: updatedValue);
+                        }
+                        return item.copyWith(status: updatedValue);
+                      })
+                      .toList(),
+                )
+                .toList(),
+          );
+        }
+        final valLower = updatedValue.toLowerCase();
+        final snackColor = valLower == 'inactive' ||
+                valLower == 'private' ||
+                valLower == 'sold'
+            ? const Color(0xFFEF4D56)
+            : (valLower == 'upcoming'
+                ? const Color(0xFFD97706)
+                : const Color(0xFF10B981));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("${v.id} marked as $updatedValue"),
+            backgroundColor: snackColor,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFEF4D56),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _togglingFieldKeys.remove(toggleKey));
+      }
+    }
   }
 
   Future<void> _editVehicle(InventoryVehicle v) async {

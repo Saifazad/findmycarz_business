@@ -14,16 +14,16 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color:
-              hasMfgError ? const Color(0xFFDC2626) : const Color(0xFFE2E8F0),
+              hasMfgError ? const Color(0xFFDC2626) : context.borderColor,
           width: hasMfgError ? 1.5 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -59,7 +59,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
+                            color: context.textPrimary,
                           ),
                         ),
                         TextSpan(
@@ -79,7 +79,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                         ? Icons.keyboard_arrow_down_rounded
                         : Icons.keyboard_arrow_up_rounded,
                     size: 22,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ],
               ),
@@ -87,7 +87,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
           ),
 
           if (_manufacturerExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Search Bar: Find manufacturer...
             Padding(
@@ -97,31 +97,31 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                 onChanged: (_) => setState(() {}),
                 style: GoogleFonts.poppins(
                   fontSize: 13,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: "Find manufacturer...",
                   hintStyle: GoogleFonts.poppins(
                     fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
+                    color: context.textMuted,
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
                   ),
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: context.inputBg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF003366)),
+                    borderSide: BorderSide(color: context.accentBlue),
                   ),
                   isDense: true,
                 ),
@@ -139,7 +139,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           "No manufacturer found",
                           style: GoogleFonts.poppins(
                             fontSize: 13,
-                            color: const Color(0xFF94A3B8),
+                            color: context.textMuted,
                           ),
                         ),
                       ),
@@ -148,10 +148,10 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       shrinkWrap: true,
                       padding: EdgeInsets.zero,
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const Divider(
+                      separatorBuilder: (_, __) => Divider(
                         height: 1,
                         thickness: 1,
-                        color: Color(0xFFF1F5F9),
+                        color: context.borderColor,
                       ),
                       itemBuilder: (ctx, i) {
                         final mfg = filtered[i];
@@ -161,7 +161,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     ),
             ),
 
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Footer Button: + Add Manufacturer
             InkWell(
@@ -179,7 +179,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: context.surfaceBg,
                   borderRadius: _isAddingManufacturer
                       ? BorderRadius.zero
                       : const BorderRadius.vertical(
@@ -198,7 +198,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
 
             // Inline Add Manufacturer Form (Matching Image: media_1795244877941_05819741.png)
             if (_isAddingManufacturer) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, thickness: 1, color: context.borderColor),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
@@ -211,7 +211,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: context.textPrimary,
                           ),
                         ),
                         Text(
@@ -219,7 +219,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: context.accentBlue,
                           ),
                         ),
                       ],
@@ -269,14 +269,14 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                                   style: GoogleFonts.poppins(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF1E293B),
+                                    color: context.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                const Icon(
+                                Icon(
                                   Icons.close_rounded,
                                   size: 16,
-                                  color: Color(0xFF94A3B8),
+                                  color: context.textMuted,
                                 ),
                               ],
                             ),
@@ -289,7 +289,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
+                        color: context.accentBlue,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -297,25 +297,25 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             width: 44,
                             height: double.infinity,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
+                                right: BorderSide(color: context.borderColor),
                               ),
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: context.textMuted,
                             ),
                           ),
                           Expanded(
@@ -323,13 +323,13 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                               controller: _newManufacturerNameCtrl,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: context.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "Name",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: context.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -463,10 +463,10 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                   fontSize: 13.5,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
+                      ? context.textMuted
+                      : context.textPrimary,
                   decoration: isHidden ? TextDecoration.lineThrough : null,
-                  decorationColor: const Color(0xFF94A3B8),
+                  decorationColor: context.textMuted,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -565,7 +565,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: Center(
@@ -613,7 +613,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
           style: GoogleFonts.poppins(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: const Color(0xFF0F172A),
+            color: context.textPrimary,
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -661,7 +661,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
         return StatefulBuilder(
           builder: (ctx, setDState) {
             return Dialog(
-              backgroundColor: Colors.white,
+              backgroundColor: ctx.cardBg,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -679,7 +679,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: ctx.textPrimary,
                           ),
                         ),
                         Text(
@@ -687,7 +687,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: ctx.accentBlue,
                           ),
                         ),
                       ],
@@ -771,7 +771,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
+                        color: ctx.accentBlue,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -779,25 +779,25 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: ctx.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: ctx.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             width: 44,
                             height: double.infinity,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
+                                right: BorderSide(color: ctx.borderColor),
                               ),
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: ctx.textMuted,
                             ),
                           ),
                           Expanded(
@@ -805,13 +805,13 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                               controller: editCtrl,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: ctx.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "Name",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: ctx.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -971,7 +971,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -979,7 +979,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: const Color(0xFFDC2626).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.delete_outline_rounded,
@@ -991,7 +991,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
             ],
@@ -1000,7 +1000,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
             "Are you sure you want to remove \"$mfg\"? This action cannot be undone.",
             style: GoogleFonts.poppins(
               fontSize: 13,
-              color: const Color(0xFF475569),
+              color: ctx.textSecondary,
             ),
           ),
           actions: [
@@ -1008,7 +1008,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                style: GoogleFonts.poppins(color: ctx.textMuted),
               ),
             ),
             ElevatedButton(
@@ -1151,7 +1151,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
         return StatefulBuilder(
           builder: (dCtx, setDState) {
             return Dialog(
-              backgroundColor: Colors.white,
+              backgroundColor: dCtx.cardBg,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -1170,7 +1170,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: dCtx.textPrimary,
                           ),
                         ),
                         Text(
@@ -1178,7 +1178,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: dCtx.accentBlue,
                           ),
                         ),
                       ],
@@ -1226,14 +1226,14 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                                   style: GoogleFonts.poppins(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF1E293B),
+                                    color: dCtx.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                const Icon(
+                                Icon(
                                   Icons.close_rounded,
                                   size: 16,
-                                  color: Color(0xFF94A3B8),
+                                  color: dCtx.textMuted,
                                 ),
                               ],
                             ),
@@ -1244,32 +1244,32 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
+                        color: dCtx.accentBlue,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: dCtx.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: dCtx.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             width: 44,
                             height: double.infinity,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
+                                right: BorderSide(color: dCtx.borderColor),
                               ),
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: dCtx.textMuted,
                             ),
                           ),
                           Expanded(
@@ -1277,13 +1277,13 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                               controller: addCtrl,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: dCtx.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "Name",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: dCtx.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -1469,17 +1469,17 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: hasModelError
               ? const Color(0xFFDC2626)
-              : const Color(0xFFE2E8F0),
+              : context.borderColor,
           width: hasModelError ? 1.5 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -1515,7 +1515,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
+                            color: context.textPrimary,
                           ),
                         ),
                         TextSpan(
@@ -1535,7 +1535,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                         ? Icons.keyboard_arrow_down_rounded
                         : Icons.keyboard_arrow_up_rounded,
                     size: 22,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ],
               ),
@@ -1543,7 +1543,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
           ),
 
           if (_modelExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Search Bar: Find model...
             Padding(
@@ -1553,31 +1553,31 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                 onChanged: (_) => setState(() {}),
                 style: GoogleFonts.poppins(
                   fontSize: 13,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: "Find models...",
                   hintStyle: GoogleFonts.poppins(
                     fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
+                    color: context.textMuted,
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
                   ),
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: context.inputBg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF003366)),
+                    borderSide: BorderSide(color: context.accentBlue),
                   ),
                   isDense: true,
                 ),
@@ -1594,7 +1594,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     "Select Manufacturer First",
                     style: GoogleFonts.poppins(
                       fontSize: 13,
-                      color: const Color(0xFF94A3B8),
+                      color: context.textMuted,
                     ),
                   ),
                 ),
@@ -1610,7 +1610,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                             "No model found for $_selectedManufacturer",
                             style: GoogleFonts.poppins(
                               fontSize: 13,
-                              color: const Color(0xFF94A3B8),
+                              color: context.textMuted,
                             ),
                           ),
                         ),
@@ -1619,10 +1619,10 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,
                         itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const Divider(
+                        separatorBuilder: (_, __) => Divider(
                           height: 1,
                           thickness: 1,
-                          color: Color(0xFFF1F5F9),
+                          color: context.borderColor,
                         ),
                         itemBuilder: (ctx, i) {
                           final mod = filtered[i];
@@ -1640,7 +1640,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       ),
               ),
 
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Footer Button: + Add Model
             InkWell(
@@ -1658,7 +1658,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: context.surfaceBg,
                   borderRadius: _isAddingModel
                       ? BorderRadius.zero
                       : const BorderRadius.vertical(
@@ -1677,7 +1677,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
 
             // Inline Add Model Form (Matching Image: media_1795243797134_c5c8999b.png)
             if (_isAddingModel) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, thickness: 1, color: context.borderColor),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
@@ -1690,7 +1690,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: context.textPrimary,
                           ),
                         ),
                         Text(
@@ -1698,7 +1698,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF4F46E5),
+                            color: context.accentBlue,
                           ),
                         ),
                       ],
@@ -1706,27 +1706,27 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     const SizedBox(height: 10),
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 10),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.horizontal(
+                            decoration: BoxDecoration(
+                              color: context.surfaceBg,
+                              borderRadius: const BorderRadius.horizontal(
                                   left: Radius.circular(5)),
                               border: Border(
-                                right: BorderSide(color: Color(0xFFCBD5E1)),
+                                right: BorderSide(color: context.borderColor),
                               ),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.edit_note_rounded,
                               size: 19,
-                              color: Color(0xFF64748B),
+                              color: context.textMuted,
                             ),
                           ),
                           Expanded(
@@ -1735,13 +1735,13 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                               autofocus: true,
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
-                                color: const Color(0xFF0F172A),
+                                color: context.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "Name",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: context.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 10),
@@ -1933,9 +1933,11 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
           },
       child: Container(
         decoration: (isSelected && !isHidden)
-            ? const BoxDecoration(
-                color: Color(0xFFEFF6FF),
-                border: Border(
+            ? BoxDecoration(
+                color: context.isDark
+                    ? const Color(0xFF1E3A8A).withValues(alpha: 0.25)
+                    : const Color(0xFFEFF6FF),
+                border: const Border(
                   left: BorderSide(color: Color(0xFF2563EB), width: 3.5),
                 ),
               )
@@ -1954,12 +1956,12 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                       ? FontWeight.w600
                       : FontWeight.w500,
                   color: isHidden
-                      ? const Color(0xFF94A3B8)
+                      ? context.textMuted
                       : (isSelected
-                          ? const Color(0xFF2563EB)
-                          : const Color(0xFF0F172A)),
+                          ? context.accentBlue
+                          : context.textPrimary),
                   decoration: isHidden ? TextDecoration.lineThrough : null,
-                  decorationColor: const Color(0xFF94A3B8),
+                  decorationColor: context.textMuted,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -2050,10 +2052,10 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
 
   Widget _buildInlineEditModelForm(String mod, {VoidCallback? onStateChange}) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: context.surfaceBg,
         border: Border(
-          top: BorderSide(color: Color(0xFFE2E8F0)),
+          top: BorderSide(color: context.borderColor),
         ),
       ),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
@@ -2067,7 +2069,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
               ),
               Text(
@@ -2075,7 +2077,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF4F46E5),
+                  color: context.accentBlue,
                 ),
               ),
             ],
@@ -2083,27 +2085,27 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
           const SizedBox(height: 10),
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.inputBg,
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: const Color(0xFFCBD5E1)),
+              border: Border.all(color: context.borderColor),
             ),
             child: Row(
               children: [
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF8FAFC),
+                  decoration: BoxDecoration(
+                    color: context.surfaceBg,
                     borderRadius:
-                        BorderRadius.horizontal(left: Radius.circular(5)),
+                        const BorderRadius.horizontal(left: Radius.circular(5)),
                     border: Border(
-                      right: BorderSide(color: Color(0xFFCBD5E1)),
+                      right: BorderSide(color: context.borderColor),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.edit_note_rounded,
                     size: 19,
-                    color: Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ),
                 Expanded(
@@ -2112,13 +2114,13 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     autofocus: true,
                     style: GoogleFonts.poppins(
                       fontSize: 13,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: "Name",
                       hintStyle: GoogleFonts.poppins(
                         fontSize: 13,
-                        color: const Color(0xFF94A3B8),
+                        color: context.textMuted,
                       ),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
@@ -2228,7 +2230,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -2236,7 +2238,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: const Color(0xFFDC2626).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.delete_outline_rounded,
@@ -2248,7 +2250,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
             ],
@@ -2257,7 +2259,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
             "Are you sure you want to remove \"$mod\"? This action cannot be undone.",
             style: GoogleFonts.poppins(
               fontSize: 13,
-              color: const Color(0xFF475569),
+              color: ctx.textSecondary,
             ),
           ),
           actions: [
@@ -2265,7 +2267,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                style: GoogleFonts.poppins(color: ctx.textMuted),
               ),
             ),
             ElevatedButton(
@@ -2358,7 +2360,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
         return StatefulBuilder(
           builder: (dialogCtx, setDialogState) {
             return AlertDialog(
-              backgroundColor: Colors.white,
+              backgroundColor: dialogCtx.cardBg,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14)),
               title: Row(
@@ -2366,7 +2368,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
+                      color: const Color(0xFF059669).withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: const Icon(Icons.add_rounded,
@@ -2378,7 +2380,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: dialogCtx.textPrimary,
                     ),
                   ),
                 ],
@@ -2392,16 +2394,16 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: const Color(0xFF64748B),
+                      color: dialogCtx.textMuted,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
+                      color: dialogCtx.inputBg,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                      border: Border.all(color: dialogCtx.borderColor),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
@@ -2409,10 +2411,10 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                         isExpanded: true,
                         borderRadius: BorderRadius.circular(12),
                         elevation: 6,
-                        dropdownColor: Colors.white,
-                        icon: const Icon(
+                        dropdownColor: dialogCtx.cardBg,
+                        icon: Icon(
                           Icons.keyboard_arrow_down_rounded,
-                          color: Color(0xFF64748B),
+                          color: dialogCtx.textMuted,
                         ),
                         selectedItemBuilder: (context) {
                           return _manufacturers.map((m) {
@@ -2423,7 +2425,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF0F172A),
+                                  color: dialogCtx.textPrimary,
                                 ),
                               ),
                             );
@@ -2439,8 +2441,8 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                                   Icons.directions_car_outlined,
                                   size: 17,
                                   color: isSelected
-                                      ? AppColors.primary
-                                      : const Color(0xFF64748B),
+                                      ? dialogCtx.accentBlue
+                                      : dialogCtx.textMuted,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -2453,16 +2455,16 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                                           ? FontWeight.w600
                                           : FontWeight.w400,
                                       color: isSelected
-                                          ? AppColors.primary
-                                          : const Color(0xFF0F172A),
+                                          ? dialogCtx.accentBlue
+                                          : dialogCtx.textPrimary,
                                     ),
                                   ),
                                 ),
                                 if (isSelected)
-                                  const Icon(
+                                  Icon(
                                     Icons.check_rounded,
                                     size: 16,
-                                    color: AppColors.primary,
+                                    color: dialogCtx.accentBlue,
                                   ),
                               ],
                             ),
@@ -2482,7 +2484,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: const Color(0xFF64748B),
+                      color: dialogCtx.textMuted,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -2491,17 +2493,23 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                     autofocus: true,
                     style: GoogleFonts.poppins(
                       fontSize: 13.5,
-                      color: const Color(0xFF0F172A),
+                      color: dialogCtx.textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: "e.g. Slavia, Fronx, Elevate...",
                       hintStyle: GoogleFonts.poppins(
                         fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
+                        color: dialogCtx.textMuted,
                       ),
+                      filled: true,
+                      fillColor: dialogCtx.inputBg,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: dialogCtx.borderColor),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: dialogCtx.borderColor),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 11),
@@ -2514,7 +2522,7 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
                   onPressed: () => Navigator.pop(ctx),
                   child: Text(
                     "Cancel",
-                    style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                    style: GoogleFonts.poppins(color: dialogCtx.textMuted),
                   ),
                 ),
                 ElevatedButton(

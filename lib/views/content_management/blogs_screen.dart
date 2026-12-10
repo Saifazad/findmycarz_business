@@ -27,6 +27,7 @@ class _BlogsScreenState extends State<BlogsScreen> {
 
   final TextEditingController _searchController = TextEditingController();
   final List<BlogItem> _blogs = [];
+  final Set<String> _togglingStatusIds = {};
 
   @override
   void initState() {
@@ -62,6 +63,51 @@ class _BlogsScreenState extends State<BlogsScreen> {
     _pagingController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleBlogStatus(BlogItem blog) async {
+    final targetId = blog.id.trim();
+    if (targetId.isEmpty) return;
+
+    setState(() => _togglingStatusIds.add(targetId));
+    try {
+      final updatedStatus =
+          await context.read<CmsViewModel>().toggleBlogStatus(blog);
+      if (!mounted) return;
+      if (updatedStatus != null) {
+        blog.status = updatedStatus;
+        final pages = _pagingController.value.pages;
+        if (pages != null) {
+          _pagingController.value = _pagingController.value.copyWith(
+            pages: pages.map((p) => List<BlogItem>.from(p)).toList(),
+          );
+        }
+        final statusLower = updatedStatus.toLowerCase();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Blog marked as $updatedStatus"),
+            backgroundColor: statusLower == 'active'
+                ? const Color(0xFF10B981)
+                : (statusLower == 'draft'
+                    ? const Color(0xFFD97706)
+                    : const Color(0xFFEF4D56)),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFEF4D56),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _togglingStatusIds.remove(targetId));
+      }
+    }
   }
 
   void _openAddBlogScreen() async {
@@ -620,25 +666,60 @@ class _BlogsScreenState extends State<BlogsScreen> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: blog.isActive
+                        Builder(
+                          builder: (_) {
+                            final isToggling =
+                                _togglingStatusIds.contains(blog.id.trim());
+                            final statusLower = blog.status.trim().toLowerCase();
+                            final isDraft = statusLower == 'draft';
+                            final isActive = statusLower == 'active';
+                            final chipBg = isActive
                                 ? AppColors.chipActiveBg
-                                : AppColors.chipInactiveBg,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            blog.isActive ? "Active" : "Inactive",
-                            style: GoogleFonts.poppins(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              color: blog.isActive
-                                  ? AppColors.chipActiveText
-                                  : AppColors.chipInactiveText,
-                            ),
-                          ),
+                                : (isDraft
+                                    ? (_isDarkMode
+                                        ? const Color(0xFF78350F)
+                                            .withValues(alpha: 0.4)
+                                        : const Color(0xFFFEF3C7))
+                                    : AppColors.chipInactiveBg);
+                            final chipColor = isActive
+                                ? AppColors.chipActiveText
+                                : (isDraft
+                                    ? (_isDarkMode
+                                        ? const Color(0xFFFBBF24)
+                                        : const Color(0xFFB45309))
+                                    : AppColors.chipInactiveText);
+                            return InkWell(
+                              onTap: isToggling
+                                  ? null
+                                  : () => _toggleBlogStatus(blog),
+                              borderRadius: BorderRadius.circular(4),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: chipBg,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: isToggling
+                                    ? SizedBox(
+                                        width: 11,
+                                        height: 11,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.6,
+                                          color: chipColor,
+                                        ),
+                                      )
+                                    : Text(
+                                        blog.status,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: chipColor,
+                                        ),
+                                      ),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),

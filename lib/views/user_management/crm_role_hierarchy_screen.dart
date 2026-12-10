@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/crm_role_model.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/custom_back_button.dart';
 
@@ -33,6 +35,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeViewModel>();
     final vm = context.watch<AdministratorsViewModel>();
     final allRoles = vm.roles;
 
@@ -52,23 +55,23 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
         title: Text(
           "CRM Role Hierarchy",
           style: GoogleFonts.poppins(
             fontWeight: FontWeight.w700,
             fontSize: 18,
-            color: const Color(0xFF0F172A),
+            color: context.textPrimary,
           ),
         ),
         leading: const CustomBackButton(),
-        backgroundColor: Colors.white,
+        backgroundColor: context.appBarBg,
         elevation: 0.5,
         actions: [
           IconButton(
             tooltip: "Refresh Roles",
-            icon: const Icon(Icons.refresh, color: Color(0xFF003366)),
+            icon: Icon(Icons.refresh, color: context.accentBlue),
             onPressed: () => vm.fetchRoles(),
           ),
           const SizedBox(width: 8),
@@ -76,13 +79,13 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
       ),
       drawer: const CrmDrawer(),
       body: RefreshIndicator(
-        color: const Color(0xFF003366),
+        color: context.accentBlue,
         onRefresh: () => vm.fetchRoles(),
         child: Column(
           children: [
             // Top Summary Card
             Container(
-              color: Colors.white,
+              color: context.appBarBg,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Column(
                 children: [
@@ -90,13 +93,14 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                   TextField(
                     controller: _searchController,
                     onChanged: (_) => setState(() {}),
+                    style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                     decoration: InputDecoration(
                       hintText: "Search role name, code or reporting parent...",
-                      hintStyle: GoogleFonts.poppins(fontSize: 13, color: const Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF003366)),
+                      hintStyle: GoogleFonts.poppins(fontSize: 13, color: context.textMuted),
+                      prefixIcon: Icon(Icons.search, size: 20, color: context.accentBlue),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.clear, size: 18),
+                              icon: Icon(Icons.clear, size: 18, color: context.textMuted),
                               onPressed: () {
                                 _searchController.clear();
                                 setState(() {});
@@ -104,19 +108,19 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                             )
                           : null,
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: context.inputBg,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: context.borderColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(color: context.borderColor),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
+                        borderSide: BorderSide(color: context.accentBlue, width: 1.5),
                       ),
                     ),
                   ),
@@ -144,27 +148,27 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                 ],
               ),
             ),
-            const Divider(height: 1),
+            Divider(height: 1, color: context.borderColor),
 
             // Body List
             Expanded(
               child: vm.isLoadingRoles
-                  ? const Center(
-                      child: CircularProgressIndicator(color: Color(0xFF003366)),
+                  ? Center(
+                      child: CircularProgressIndicator(color: context.accentBlue),
                     )
                   : filteredRoles.isEmpty
                       ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.account_tree_outlined, size: 48, color: Colors.grey.shade400),
+                              Icon(Icons.account_tree_outlined, size: 48, color: context.textMuted),
                               const SizedBox(height: 12),
                               Text(
                                 "No CRM roles found",
                                 style: GoogleFonts.poppins(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF64748B),
+                                  color: context.textMuted,
                                 ),
                               ),
                             ],
@@ -203,15 +207,20 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF003366) : const Color(0xFFF1F5F9),
+          color: isSelected
+              ? const Color(0xFF003366)
+              : (context.isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9)),
           borderRadius: BorderRadius.circular(8),
+          border: context.isDark && !isSelected
+              ? Border.all(color: context.borderColor)
+              : null,
         ),
         child: Text(
           label,
           style: GoogleFonts.poppins(
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Colors.white : const Color(0xFF475569),
+            color: isSelected ? Colors.white : context.textSecondary,
           ),
         ),
       ),
@@ -222,9 +231,9 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,7 +246,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                    color: context.textPrimary,
                   ),
                 ),
               ),
@@ -245,7 +254,9 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF003366).withValues(alpha: 0.08),
+                    color: context.isDark
+                        ? const Color(0xFF3B82F6).withValues(alpha: 0.18)
+                        : const Color(0xFF003366).withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -253,7 +264,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                     style: GoogleFonts.poppins(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF003366),
+                      color: context.accentBlue,
                     ),
                   ),
                 ),
@@ -282,14 +293,14 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
           // Reporting Parent
           Row(
             children: [
-              const Icon(Icons.subdirectory_arrow_right, size: 16, color: Color(0xFF64748B)),
+              Icon(Icons.subdirectory_arrow_right, size: 16, color: context.textMuted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   role.parentName != null ? "Reports to: ${role.parentName}" : "Top Level / Root Role",
                   style: GoogleFonts.poppins(
                     fontSize: 11,
-                    color: role.parentName != null ? const Color(0xFF64748B) : const Color(0xFF059669),
+                    color: role.parentName != null ? context.textMuted : const Color(0xFF10B981),
                     fontWeight: role.parentName == null ? FontWeight.w600 : FontWeight.normal,
                   ),
                 ),
@@ -298,7 +309,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
           ),
 
           const SizedBox(height: 8),
-          const Divider(height: 1),
+          Divider(height: 1, color: context.borderColor),
           const SizedBox(height: 8),
 
           // Bottom Stats & Flags
@@ -307,14 +318,14 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.people_outline, size: 15, color: Color(0xFF003366)),
+                  Icon(Icons.people_outline, size: 15, color: context.accentBlue),
                   const SizedBox(width: 4),
                   Text(
                     "${role.activeUsersCount} Active Staff",
                     style: GoogleFonts.poppins(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: role.activeUsersCount > 0 ? const Color(0xFF003366) : const Color(0xFF94A3B8),
+                      color: role.activeUsersCount > 0 ? context.accentBlue : context.textMuted,
                     ),
                   ),
                 ],
@@ -326,7 +337,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                       margin: const EdgeInsets.only(left: 6),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withOpacity(0.12),
+                        color: const Color(0xFF10B981).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -334,7 +345,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF059669),
+                          color: const Color(0xFF10B981),
                         ),
                       ),
                     ),
@@ -343,7 +354,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                       margin: const EdgeInsets.only(left: 6),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.amber.withOpacity(0.15),
+                        color: Colors.amber.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -351,7 +362,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: Colors.amber.shade900,
+                          color: context.isDark ? Colors.amber.shade300 : Colors.amber.shade900,
                         ),
                       ),
                     ),
@@ -377,9 +388,9 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
       builder: (bctx) {
         return Container(
           height: MediaQuery.of(context).size.height * 0.65,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: bctx.cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(
             children: [
@@ -387,22 +398,22 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                 margin: const EdgeInsets.only(top: 10, bottom: 6),
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(color: bctx.borderColor, borderRadius: BorderRadius.circular(2)),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Row(
                   children: [
-                    const Icon(Icons.account_tree_outlined, color: Color(0xFF003366), size: 20),
+                    Icon(Icons.account_tree_outlined, color: bctx.accentBlue, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       "Select Controller / Parent Role",
-                      style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A)),
+                      style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w700, color: bctx.textPrimary),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1),
+              Divider(height: 1, color: bctx.borderColor),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -415,8 +426,8 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                             ? Icons.check_circle_rounded
                             : Icons.circle_outlined,
                         color: currentParentId == null || currentParentId == 0
-                            ? const Color(0xFF003366)
-                            : const Color(0xFFCBD5E1),
+                            ? bctx.accentBlue
+                            : bctx.borderColor,
                         size: 20,
                       ),
                       title: Text(
@@ -424,23 +435,23 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 13,
                           fontWeight: (currentParentId == null || currentParentId == 0) ? FontWeight.w700 : FontWeight.w500,
-                          color: (currentParentId == null || currentParentId == 0) ? const Color(0xFF003366) : const Color(0xFF0F172A),
+                          color: (currentParentId == null || currentParentId == 0) ? bctx.accentBlue : bctx.textPrimary,
                         ),
                       ),
-                      subtitle: Text("Top-level / Root controller", style: GoogleFonts.poppins(fontSize: 11, color: const Color(0xFF64748B))),
+                      subtitle: Text("Top-level / Root controller", style: GoogleFonts.poppins(fontSize: 11, color: bctx.textMuted)),
                       onTap: () {
                         onSelected(null, "Controller");
                         Navigator.pop(bctx);
                       },
                     ),
-                    const Divider(height: 1),
+                    Divider(height: 1, color: bctx.borderColor),
                     ...allRoles.map((r) {
                       final isSelected = currentParentId == r.id;
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                         leading: Icon(
                           isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                          color: isSelected ? const Color(0xFF003366) : const Color(0xFFCBD5E1),
+                          color: isSelected ? bctx.accentBlue : bctx.borderColor,
                           size: 20,
                         ),
                         title: Text(
@@ -448,11 +459,11 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                           style: GoogleFonts.poppins(
                             fontSize: 13,
                             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected ? const Color(0xFF003366) : const Color(0xFF0F172A),
+                            color: isSelected ? bctx.accentBlue : bctx.textPrimary,
                           ),
                         ),
                         subtitle: r.code.isNotEmpty
-                            ? Text(r.code, style: GoogleFonts.poppins(fontSize: 11, color: const Color(0xFF64748B)))
+                            ? Text(r.code, style: GoogleFonts.poppins(fontSize: 11, color: bctx.textMuted))
                             : null,
                         onTap: () {
                           onSelected(r.id, r.name);
@@ -484,6 +495,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
         return StatefulBuilder(
           builder: (context, setDlgState) {
             return AlertDialog(
+              backgroundColor: context.cardBg,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [
@@ -496,7 +508,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                     child: const Icon(Icons.add_circle_outline, color: Color(0xFF10B981), size: 20),
                   ),
                   const SizedBox(width: 10),
-                  Text("Add New Role", style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text("Add New Role", style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700, color: context.textPrimary)),
                 ],
               ),
               content: SingleChildScrollView(
@@ -522,7 +534,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: context.inputBg,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: const Color(0xFF10B981), width: 1.5),
                         ),
@@ -534,10 +546,10 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF0F172A),
+                                color: context.textPrimary,
                               ),
                             ),
-                            const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B)),
+                            Icon(Icons.keyboard_arrow_down_rounded, color: context.textMuted),
                           ],
                         ),
                       ),
@@ -547,15 +559,16 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                     // 2. Role Name
                     TextField(
                       controller: nameCtrl,
+                      style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                       decoration: InputDecoration(
                         hintText: "Role Name",
-                        hintStyle: GoogleFonts.poppins(color: const Color(0xFF94A3B8), fontSize: 13),
+                        hintStyle: GoogleFonts.poppins(color: context.textMuted, fontSize: 13),
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: context.inputBg,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: context.borderColor)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: context.borderColor)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: context.accentBlue, width: 1.5)),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -566,7 +579,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF475569),
+                        color: context.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -579,10 +592,10 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                               Icon(
                                 allowedInLeads ? Icons.radio_button_checked : Icons.radio_button_off,
                                 size: 18,
-                                color: allowedInLeads ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                                color: allowedInLeads ? const Color(0xFF10B981) : context.textMuted,
                               ),
                               const SizedBox(width: 6),
-                              Text("Yes", style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500)),
+                              Text("Yes", style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500, color: context.textPrimary)),
                             ],
                           ),
                         ),
@@ -594,10 +607,10 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                               Icon(
                                 !allowedInLeads ? Icons.radio_button_checked : Icons.radio_button_off,
                                 size: 18,
-                                color: !allowedInLeads ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                                color: !allowedInLeads ? const Color(0xFF10B981) : context.textMuted,
                               ),
                               const SizedBox(width: 6),
-                              Text("No", style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500)),
+                              Text("No", style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500, color: context.textPrimary)),
                             ],
                           ),
                         ),
@@ -676,8 +689,9 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
         return StatefulBuilder(
           builder: (context, setDlgState) {
             return AlertDialog(
+              backgroundColor: context.cardBg,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              title: Text("Edit Role", style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700)),
+              title: Text("Edit Role", style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700, color: context.textPrimary)),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -701,7 +715,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: context.inputBg,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: const Color(0xFF10B981), width: 1.5),
                         ),
@@ -713,10 +727,10 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF0F172A),
+                                color: context.textPrimary,
                               ),
                             ),
-                            const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B)),
+                            Icon(Icons.keyboard_arrow_down_rounded, color: context.textMuted),
                           ],
                         ),
                       ),
@@ -726,15 +740,16 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                     // 2. Role Name
                     TextField(
                       controller: nameCtrl,
+                      style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                       decoration: InputDecoration(
                         hintText: "Role Name",
-                        hintStyle: GoogleFonts.poppins(color: const Color(0xFF94A3B8), fontSize: 13),
+                        hintStyle: GoogleFonts.poppins(color: context.textMuted, fontSize: 13),
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: context.inputBg,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: context.borderColor)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: context.borderColor)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: context.accentBlue, width: 1.5)),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -745,7 +760,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF475569),
+                        color: context.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -758,10 +773,10 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                               Icon(
                                 allowedInLeads ? Icons.radio_button_checked : Icons.radio_button_off,
                                 size: 18,
-                                color: allowedInLeads ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                                color: allowedInLeads ? const Color(0xFF10B981) : context.textMuted,
                               ),
                               const SizedBox(width: 6),
-                              Text("Yes", style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500)),
+                              Text("Yes", style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500, color: context.textPrimary)),
                             ],
                           ),
                         ),
@@ -773,10 +788,10 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                               Icon(
                                 !allowedInLeads ? Icons.radio_button_checked : Icons.radio_button_off,
                                 size: 18,
-                                color: !allowedInLeads ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                                color: !allowedInLeads ? const Color(0xFF10B981) : context.textMuted,
                               ),
                               const SizedBox(width: 6),
-                              Text("No", style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500)),
+                              Text("No", style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500, color: context.textPrimary)),
                             ],
                           ),
                         ),

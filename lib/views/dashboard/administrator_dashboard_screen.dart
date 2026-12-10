@@ -12,6 +12,7 @@ import '../../viewmodels/leads_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/admin_profile_avatar.dart';
+import '../widgets/app_date_picker_theme.dart';
 import '../leads/leads_list_screen.dart';
 import '../leads/edit_loan_lead_screen.dart';
 import '../leads/insurance_leads_screen.dart';
@@ -46,6 +47,53 @@ class _AdministratorDashboardScreenState
   bool _isInitialDashboardLoad = true;
   bool _isLoadingDashboardLeads = false;
   bool _leadsInitialized = false;
+  bool _isApplyingFilter = false;
+
+  // Pending dashboard filter inputs
+  String? _selectedLeadStatus;
+  String? _selectedPddDays;
+  DateTime? _fromDate;
+  DateTime? _toDate;
+
+  // Applied dashboard filter values
+  String? _appliedLeadStatus;
+  String? _appliedPddDays;
+  DateTime? _appliedFromDate;
+  DateTime? _appliedToDate;
+
+  static const List<Map<String, String>> _leadStatusOptions = [
+    {'value': '', 'label': 'All Statuses'},
+    {'value': 'NEW_LEAD', 'label': 'New Lead'},
+    {'value': 'CONTACT_ESTABLISHED', 'label': 'Contact Established'},
+    {'value': 'FOLLOW_UP', 'label': 'Follow Up'},
+    {'value': 'PICK_UP', 'label': 'Pick Up'},
+    {'value': 'DOC_PENDING', 'label': 'Doc Pending'},
+    {'value': 'DOC_RECEIVED', 'label': 'Doc Received'},
+    {'value': 'SENT_TO_BANK', 'label': 'Sent To Bank'},
+    {'value': 'UNDER_PROCESS', 'label': 'Under Process'},
+    {'value': 'APPROVED', 'label': 'Approved'},
+    {'value': 'DISBURSED', 'label': 'Disbursed'},
+    {'value': 'RTO_PROCESS', 'label': 'RTO Process'},
+    {'value': 'RTO_DONE', 'label': 'RTO Done'},
+    {'value': 'PAYMENT_CONFIRMATION', 'label': 'Payment Confirmation'},
+    {'value': 'PAYMENT_IN_PROCESS', 'label': 'Payment In Process'},
+    {'value': 'PAYMENT_DONE', 'label': 'Payment Done'},
+    {'value': 'ACCOUNTS', 'label': 'Accounts'},
+    {'value': 'VEHICLE_HANDOVER', 'label': 'Vehicle Handover'},
+    {'value': 'PDD_PENDING', 'label': 'PDD Pending'},
+    {'value': 'PDD_SUBMITTED', 'label': 'PDD Submitted'},
+    {'value': 'COMPLETED', 'label': 'Completed'},
+    {'value': 'CANCEL', 'label': 'Cancel'},
+    {'value': 'REJECTED', 'label': 'Rejected'},
+  ];
+
+  static const List<Map<String, String>> _pddDayOptions = [
+    {'value': '', 'label': 'All PDD Days'},
+    {'value': '0-15', 'label': '0 - 15 Days'},
+    {'value': '16-30', 'label': '16 - 30 Days'},
+    {'value': '31-60', 'label': '31 - 60 Days'},
+    {'value': '60+', 'label': '60+ Days'},
+  ];
 
   @override
   void initState() {
@@ -115,6 +163,504 @@ class _AdministratorDashboardScreenState
       context,
       MaterialPageRoute(
         builder: (_) => LeadsListScreen(initialType: initialType),
+      ),
+    );
+  }
+
+  bool get _hasActiveFilters =>
+      (_appliedLeadStatus != null && _appliedLeadStatus!.isNotEmpty) ||
+      (_appliedPddDays != null && _appliedPddDays!.isNotEmpty) ||
+      _appliedFromDate != null ||
+      _appliedToDate != null;
+
+  Future<void> _pickDashboardFilterDate({required bool isFrom}) async {
+    final initial = isFrom
+        ? (_fromDate ?? _toDate ?? DateTime.now())
+        : (_toDate ?? _fromDate ?? DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+      builder: buildAppDatePickerTheme,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isFrom) {
+        _fromDate = picked;
+      } else {
+        _toDate = picked;
+      }
+    });
+  }
+
+  Future<void> _applyDashboardFilter() async {
+    if (_isApplyingFilter) return;
+    final dashVM = context.read<AdminDashboardViewModel>();
+    final leadsVM = context.read<LeadsViewModel>();
+    final dateFmt = DateFormat('yyyy-MM-dd');
+
+    setState(() {
+      _appliedLeadStatus =
+          (_selectedLeadStatus == null || _selectedLeadStatus!.isEmpty)
+              ? null
+              : _selectedLeadStatus;
+      _appliedPddDays =
+          (_selectedPddDays == null || _selectedPddDays!.isEmpty)
+              ? null
+              : _selectedPddDays;
+      _appliedFromDate = _fromDate;
+      _appliedToDate = _toDate;
+      _isApplyingFilter = true;
+    });
+
+    await dashVM.applyFilters(
+      leadStatus: _appliedLeadStatus,
+      pddDays: _appliedPddDays,
+      fromDate:
+          _appliedFromDate != null ? dateFmt.format(_appliedFromDate!) : null,
+      toDate: _appliedToDate != null ? dateFmt.format(_appliedToDate!) : null,
+    );
+    if (!mounted) return;
+
+    if (dashVM.data.recentLeads.isEmpty && !_leadsInitialized) {
+      await leadsVM.fetchLeads();
+      if (!mounted) return;
+      _leadsInitialized = true;
+    }
+
+    setState(() {
+      _isApplyingFilter = false;
+    });
+  }
+
+  Future<void> _resetDashboardFilter() async {
+    if (_isApplyingFilter) return;
+    final dashVM = context.read<AdminDashboardViewModel>();
+    setState(() {
+      _selectedLeadStatus = null;
+      _selectedPddDays = null;
+      _fromDate = null;
+      _toDate = null;
+      _appliedLeadStatus = null;
+      _appliedPddDays = null;
+      _appliedFromDate = null;
+      _appliedToDate = null;
+      _isApplyingFilter = true;
+    });
+    await dashVM.resetFilters();
+    if (!mounted) return;
+    setState(() {
+      _isApplyingFilter = false;
+    });
+  }
+
+  DateTime? _parseLeadDate(String? raw) {
+    if (raw == null) return null;
+    final cleaned = raw.trim();
+    if (cleaned.isEmpty || cleaned.toLowerCase() == 'null') return null;
+
+    final iso = DateTime.tryParse(cleaned);
+    if (iso != null) return iso.toLocal();
+
+    const formats = [
+      'dd MMM yyyy, hh:mm a',
+      'dd MMM yyyy',
+      'dd-MM-yyyy',
+      'yyyy-MM-dd HH:mm:ss',
+      'yyyy-MM-dd',
+    ];
+    for (final pattern in formats) {
+      try {
+        return DateFormat(pattern).parse(cleaned);
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  bool _matchesAppliedFilters(CrmLeadModel lead) {
+    if (!_hasActiveFilters) return true;
+
+    if (_appliedLeadStatus != null && _appliedLeadStatus!.isNotEmpty) {
+      final target = _appliedLeadStatus!.toUpperCase();
+      final rs = lead.rawStatus.trim().toUpperCase();
+      final normStatus =
+          lead.status.trim().toUpperCase().replaceAll(' ', '_');
+      if (rs != target && normStatus != target) {
+        return false;
+      }
+    }
+
+    if (_appliedFromDate != null || _appliedToDate != null) {
+      final leadDate = _parseLeadDate(lead.createdAt);
+      if (leadDate == null) return false;
+      if (_appliedFromDate != null) {
+        final start = DateTime(
+          _appliedFromDate!.year,
+          _appliedFromDate!.month,
+          _appliedFromDate!.day,
+        );
+        if (leadDate.isBefore(start)) return false;
+      }
+      if (_appliedToDate != null) {
+        final end = DateTime(
+          _appliedToDate!.year,
+          _appliedToDate!.month,
+          _appliedToDate!.day,
+          23,
+          59,
+          59,
+        );
+        if (leadDate.isAfter(end)) return false;
+      }
+    }
+
+    if (_appliedPddDays != null && _appliedPddDays!.isNotEmpty) {
+      final rs = lead.rawStatus.trim().toUpperCase();
+      final s = lead.status.trim().toLowerCase();
+      if (rs != 'PDD_PENDING' && !s.contains('pdd pending')) {
+        return false;
+      }
+      final refDate = _parseLeadDate(lead.disbursedDate) ??
+          _parseLeadDate(lead.updatedAt) ??
+          _parseLeadDate(lead.createdAt);
+      if (refDate != null) {
+        final days = DateTime.now().difference(refDate).inDays;
+        switch (_appliedPddDays) {
+          case '0-15':
+            if (days < 0 || days > 15) return false;
+            break;
+          case '16-30':
+            if (days < 16 || days > 30) return false;
+            break;
+          case '31-60':
+            if (days < 31 || days > 60) return false;
+            break;
+          case '60+':
+            if (days <= 60) return false;
+            break;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  Widget _buildFilterFieldLabel({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, size: 13, color: iconColor),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _isDarkMode ? Colors.white70 : const Color(0xFF475569),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDashboardFilterCard() {
+    final borderColor =
+        _isDarkMode ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
+    final fieldBg =
+        _isDarkMode ? const Color(0xFF0F172A) : const Color(0xFFFFFFFF);
+    final textColor = _isDarkMode ? Colors.white : const Color(0xFF0F172A);
+    final hintColor =
+        _isDarkMode ? Colors.white54 : const Color(0xFF64748B);
+
+    Widget buildDropdown({
+      required String value,
+      required List<Map<String, String>> items,
+      required ValueChanged<String?> onChanged,
+    }) {
+      return Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: fieldBg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: borderColor),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: value,
+            isExpanded: true,
+            isDense: true,
+            dropdownColor:
+                _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+            icon: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: hintColor,
+            ),
+            style: GoogleFonts.poppins(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: textColor,
+            ),
+            items: items.map((opt) {
+              return DropdownMenuItem<String>(
+                value: opt['value'] ?? '',
+                child: Text(
+                  opt['label'] ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: textColor,
+                  ),
+                ),
+              );
+            }).toList(),
+            onChanged: onChanged,
+          ),
+        ),
+      );
+    }
+
+    Widget buildDateBox({
+      required DateTime? date,
+      required VoidCallback onTap,
+    }) {
+      final formatted =
+          date != null ? DateFormat('dd-MM-yyyy').format(date) : 'dd-mm-yyyy';
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: fieldBg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  formatted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: date != null ? textColor : hintColor,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 14,
+                color: hintColor,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color:
+              _isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFilterFieldLabel(
+                      icon: Icons.sell_outlined,
+                      iconColor: const Color(0xFF10B981),
+                      label: 'Lead Status',
+                    ),
+                    const SizedBox(height: 5),
+                    buildDropdown(
+                      value: _selectedLeadStatus ?? '',
+                      items: _leadStatusOptions,
+                      onChanged: (val) {
+                        setState(() {
+                          _selectedLeadStatus =
+                              (val == null || val.isEmpty) ? null : val;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFilterFieldLabel(
+                      icon: Icons.hourglass_empty_rounded,
+                      iconColor: const Color(0xFFF59E0B),
+                      label: 'PDD Pending',
+                    ),
+                    const SizedBox(height: 5),
+                    buildDropdown(
+                      value: _selectedPddDays ?? '',
+                      items: _pddDayOptions,
+                      onChanged: (val) {
+                        setState(() {
+                          _selectedPddDays =
+                              (val == null || val.isEmpty) ? null : val;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFilterFieldLabel(
+                      icon: Icons.date_range_outlined,
+                      iconColor: const Color(0xFF10B981),
+                      label: 'From Date',
+                    ),
+                    const SizedBox(height: 5),
+                    buildDateBox(
+                      date: _fromDate,
+                      onTap: () => _pickDashboardFilterDate(isFrom: true),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFilterFieldLabel(
+                      icon: Icons.date_range_outlined,
+                      iconColor: const Color(0xFF10B981),
+                      label: 'To Date',
+                    ),
+                    const SizedBox(height: 5),
+                    buildDateBox(
+                      date: _toDate,
+                      onTap: () => _pickDashboardFilterDate(isFrom: false),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 36,
+                  child: ElevatedButton.icon(
+                    onPressed: _isApplyingFilter ? null : _applyDashboardFilter,
+                    icon: _isApplyingFilter
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.filter_alt_outlined,
+                            size: 15,
+                            color: Colors.white,
+                          ),
+                    label: Text(
+                      'Filter',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0EA5E9),
+                      disabledBackgroundColor:
+                          const Color(0xFF0EA5E9).withValues(alpha: 0.6),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 36,
+                  child: OutlinedButton.icon(
+                    onPressed: _isApplyingFilter ? null : _resetDashboardFilter,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 15,
+                      color: hintColor,
+                    ),
+                    label: Text(
+                      'Reset',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: hintColor,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: fieldBg,
+                      side: BorderSide(color: borderColor),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -977,9 +1523,12 @@ class _AdministratorDashboardScreenState
     final leadsVM = context.watch<LeadsViewModel>();
     final stats = dashVM.data;
     final currentDate = DateFormat('EEEE, d MMM y').format(DateTime.now());
-    final List<CrmLeadModel> dashboardLeads = stats.recentLeads.isNotEmpty
+    final List<CrmLeadModel> rawDashboardLeads = stats.recentLeads.isNotEmpty
         ? stats.recentLeads
         : (_leadsInitialized ? leadsVM.leads : const <CrmLeadModel>[]);
+    final List<CrmLeadModel> dashboardLeads = _hasActiveFilters
+        ? rawDashboardLeads.where(_matchesAppliedFilters).toList()
+        : rawDashboardLeads;
     final List<CrmLeadModel> visibleDashboardLeads =
         dashboardLeads.take(25).toList();
 
@@ -1495,6 +2044,10 @@ class _AdministratorDashboardScreenState
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+
+              // Dashboard Filters Card
+              _buildDashboardFilterCard(),
               const SizedBox(height: 16),
 
               // 3. Operational Performance Overview (Only allowed metrics)
@@ -1567,6 +2120,8 @@ class _AdministratorDashboardScreenState
 
               // 4. Leads List Section (from /admin/dashboard leads or /admin/leads)
               if (_isLoadingDashboardLeads ||
+                  _isApplyingFilter ||
+                  _hasActiveFilters ||
                   visibleDashboardLeads.isNotEmpty) ...[
                 Text(
                   "Leads List (${dashboardLeads.length})",
@@ -1581,7 +2136,8 @@ class _AdministratorDashboardScreenState
                   ),
                 ),
                 const SizedBox(height: 10),
-                if (_isLoadingDashboardLeads && visibleDashboardLeads.isEmpty)
+                if ((_isLoadingDashboardLeads || _isApplyingFilter) &&
+                    visibleDashboardLeads.isEmpty)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 28),
@@ -1600,6 +2156,34 @@ class _AdministratorDashboardScreenState
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
                         color: Color(0xFF0284C7),
+                      ),
+                    ),
+                  )
+                else if (visibleDashboardLeads.isEmpty && _hasActiveFilters)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 20, horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: _isDarkMode
+                          ? const Color(0xFF1E293B)
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: _isDarkMode
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Center(
+                      child: Text(
+                        "No leads match the selected filters.",
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: _isDarkMode
+                              ? Colors.white60
+                              : const Color(0xFF64748B),
+                        ),
                       ),
                     ),
                   )

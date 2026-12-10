@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -454,7 +455,93 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     );
   }
 
+  static String? _loanTypeCodeForCategory(String category) {
+    switch (category) {
+      case "Used Car - Sale Purchase":
+        return "USED_CAR_LOAN";
+      case "New Car Loan":
+        return "NEW_CAR_LOAN";
+      case "Bt Topup Loan":
+        return "BT_TOPUP_LOAN";
+      case "Car Loan Refinance":
+        return "CAR_LOAN_REFINANCE";
+      case "Business Loan":
+        return "BUSINESS_LOAN";
+      case "Home Loan":
+        return "HOME_LOAN";
+      case "Loan Against Property":
+        return "LOAN_AGAINST_PROPERTIES";
+      case "Personal Loan":
+        return "PERSONAL_LOAN";
+      default:
+        return null;
+    }
+  }
+
+  static String _cardKeyForStage(String title) {
+    switch (title) {
+      case "Contact Est.":
+        return "CONTACT_ESTABLISHED";
+      case "Follow Up":
+        return "FOLLOW_UP";
+      case "Pick Up":
+        return "PICK_UP";
+      case "Doc Pending":
+        return "DOC_PENDING";
+      case "Doc Received":
+        return "DOC_RECEIVED";
+      case "Sent to Bank":
+        return "SENT_TO_BANK";
+      case "Login":
+        return "UNDER_PROCESS";
+      case "Rejected":
+        return "REJECTED";
+      case "Approved":
+        return "APPROVED";
+      case "Disbursed":
+        return "DISBURSED";
+      case "RTO Process (RTO Person)":
+        return "RTO_PROCESS";
+      case "RTO Done":
+        return "RTO_DONE";
+      case "Payment Requested":
+        return "PAYMENT_REQUESTED";
+      case "Payment In Process":
+        return "PAYMENT_IN_PROCESS";
+      case "Payment Done (Accounts)":
+        return "PAYMENT_DONE";
+      case "Vehicle Handover":
+        return "VEHICLE_HANDOVER";
+      case "PDD Pending":
+        return "PDD_PENDING";
+      case "PDD Submitted":
+        return "PDD_SUBMITTED";
+      case "Case Completed":
+        return "COMPLETED";
+      case "Case Cancellation":
+        return "CASE_CANCELLATION";
+      case "Case Cancelled":
+        return "CANCEL";
+      case "Total New Leads":
+        return "NEW_LEAD";
+      case "Web Enquiry":
+        return "enquiry";
+      case "Callback":
+        return "callback";
+      case "Manual":
+        return "manual";
+      default:
+        return title.toUpperCase().replaceAll(' ', '_');
+    }
+  }
+
   void _onStageTap(PipelineStage stage) {
+    unawaited(
+      context.read<LeadsViewModel>().markCardSeen(
+            card: _cardKeyForStage(stage.title),
+            type: _loanTypeCodeForCategory(_activeCategory),
+          ),
+    );
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -467,6 +554,12 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
   }
 
   void _onIncomingTap(String incomingLabel) {
+    unawaited(
+      context.read<LeadsViewModel>().markCardSeen(
+            card: _cardKeyForStage(incomingLabel),
+            type: _loanTypeCodeForCategory(_activeCategory),
+          ),
+    );
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -731,16 +824,21 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                                 ),
                                               ),
                                               const SizedBox(width: 2),
-                                              Icon(
-                                                _isFiltersExpanded
-                                                    ? Icons
-                                                        .keyboard_arrow_up_rounded
-                                                    : Icons
-                                                        .keyboard_arrow_down_rounded,
-                                                size: 17,
-                                                color: _isDarkMode
-                                                    ? Colors.grey.shade400
-                                                    : const Color(0xFF64748B),
+                                              AnimatedRotation(
+                                                turns: _isFiltersExpanded
+                                                    ? 0.5
+                                                    : 0.0,
+                                                duration: const Duration(
+                                                    milliseconds: 350),
+                                                curve: Curves.easeInOut,
+                                                child: Icon(
+                                                  Icons
+                                                      .keyboard_arrow_down_rounded,
+                                                  size: 17,
+                                                  color: _isDarkMode
+                                                      ? Colors.grey.shade400
+                                                      : const Color(0xFF64748B),
+                                                ),
                                               ),
                                             ],
                                           ),
@@ -777,28 +875,55 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                   ),
                                   const SizedBox(height: 10),
 
-                                  // 2. Category Chips (Scrollable or Expanded Wrap)
-                                  if (!_isFiltersExpanded)
-                                    SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      child: Row(
-                                        children: categories.map((cat) {
-                                          return Padding(
-                                            padding:
-                                                const EdgeInsets.only(right: 8),
-                                            child: _buildCategoryChip(cat),
-                                          );
-                                        }).toList(),
-                                      ),
-                                    )
-                                  else
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: categories.map((cat) {
-                                        return _buildCategoryChip(cat);
-                                      }).toList(),
+                                  // 2. Category Chips (Animated Scrollable or Expanded Wrap)
+                                  AnimatedSize(
+                                    duration: const Duration(milliseconds: 420),
+                                    curve: Curves.easeInOutCubic,
+                                    alignment: Alignment.topLeft,
+                                    child: AnimatedSwitcher(
+                                      duration:
+                                          const Duration(milliseconds: 350),
+                                      switchInCurve: Curves.easeOutCubic,
+                                      switchOutCurve: Curves.easeInCubic,
+                                      layoutBuilder:
+                                          (currentChild, previousChildren) {
+                                        return Stack(
+                                          alignment: Alignment.topLeft,
+                                          children: <Widget>[
+                                            ...previousChildren,
+                                            if (currentChild != null)
+                                              currentChild,
+                                          ],
+                                        );
+                                      },
+                                      child: !_isFiltersExpanded
+                                          ? SingleChildScrollView(
+                                              key: const ValueKey(
+                                                  'collapsed_filters'),
+                                              scrollDirection: Axis.horizontal,
+                                              child: Row(
+                                                children: categories.map((cat) {
+                                                  return Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                            right: 8),
+                                                    child:
+                                                        _buildCategoryChip(cat),
+                                                  );
+                                                }).toList(),
+                                              ),
+                                            )
+                                          : Wrap(
+                                              key: const ValueKey(
+                                                  'expanded_filters'),
+                                              spacing: 8,
+                                              runSpacing: 8,
+                                              children: categories.map((cat) {
+                                                return _buildCategoryChip(cat);
+                                              }).toList(),
+                                            ),
                                     ),
+                                  ),
                                   const SizedBox(height: 14),
 
                                   // 3. INCOMING LEADS Section Title

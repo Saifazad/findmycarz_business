@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import '../dashboard/admin_dashboard_screen.dart';
 import '../dashboard/administrator_dashboard_screen.dart';
 import '../administrators/administrators_screen.dart';
@@ -25,8 +26,49 @@ import '../auth/login_screen.dart';
 class CrmDrawer extends StatelessWidget {
   const CrmDrawer({super.key});
 
+  Widget _buildSectionTitle(String title, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, top: 16, bottom: 6),
+      child: Text(
+        title,
+        style: GoogleFonts.poppins(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: isDark ? const Color(0xFF64748B) : Colors.blueGrey.shade400,
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerTile({
+    required IconData icon,
+    required String title,
+    required bool isDark,
+    required VoidCallback onTap,
+    Widget? trailing,
+  }) {
+    return ListTile(
+      leading: Icon(
+        icon,
+        color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF003366),
+      ),
+      title: Text(
+        title,
+        style: GoogleFonts.poppins(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF1E293B),
+        ),
+      ),
+      trailing: trailing,
+      onTap: onTap,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDark = context.watch<ThemeViewModel>().isDarkMode;
     final authVM = context.watch<AuthViewModel>();
     final adminVM = context.watch<AdministratorsViewModel>();
 
@@ -66,8 +108,9 @@ class CrmDrawer extends StatelessWidget {
             ? adminVM.impersonatedProfileRole!
             : (staffItem?.role?.name ?? ''))
         : (authVM.roleName ?? '');
-    final bool canAccessPayout = hasAccess("Outward Payout") ||
-        roleLabel.toLowerCase().contains('dealer');
+    final bool canAccessPayout = (isImpersonating || !authVM.isSuperAdmin) &&
+        (hasAccess("Outward Payout") ||
+            roleLabel.toLowerCase().contains('dealer'));
     final displaySubtitle = isImpersonating
         ? (roleLabel.isNotEmpty
             ? "Administrator • $roleLabel"
@@ -85,21 +128,25 @@ class CrmDrawer extends StatelessWidget {
         avatarUrl.trim().toLowerCase() != 'null';
 
     return Drawer(
+      backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       child: Container(
-        color: Colors.white,
+        color: isDark ? const Color(0xFF0F172A) : Colors.white,
         child: Column(
           children: [
             // Header
             UserAccountsDrawerHeader(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color(0xFF003366), Color(0xFF0055AA)],
+                  colors: isDark
+                      ? const [Color(0xFF0F2744), Color(0xFF1E3A5F)]
+                      : const [Color(0xFF003366), Color(0xFF0055AA)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
               ),
               currentAccountPicture: CircleAvatar(
-                backgroundColor: Colors.white,
+                backgroundColor:
+                    isDark ? const Color(0xFF1E293B) : Colors.white,
                 child: hasAvatar
                     ? ClipOval(
                         child: Image.network(
@@ -114,7 +161,9 @@ class CrmDrawer extends StatelessWidget {
                             style: GoogleFonts.poppins(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF003366),
+                              color: isDark
+                                  ? const Color(0xFF60A5FA)
+                                  : const Color(0xFF003366),
                             ),
                           ),
                         ),
@@ -126,7 +175,9 @@ class CrmDrawer extends StatelessWidget {
                         style: GoogleFonts.poppins(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF003366),
+                          color: isDark
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF003366),
                         ),
                       ),
               ),
@@ -135,6 +186,7 @@ class CrmDrawer extends StatelessWidget {
                 style: GoogleFonts.poppins(
                   fontWeight: FontWeight.w600,
                   fontSize: 16,
+                  color: Colors.white,
                 ),
               ),
               accountEmail: Text(
@@ -158,25 +210,11 @@ class CrmDrawer extends StatelessWidget {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
-                  Padding(
-                    padding:
-                        const EdgeInsets.only(left: 16, top: 16, bottom: 6),
-                    child: Text(
-                      "-- DASHBOARD OVERVIEW",
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.blueGrey.shade400,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.dashboard_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("Dashboard",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                  _buildSectionTitle("-- DASHBOARD OVERVIEW", isDark),
+                  _buildDrawerTile(
+                    icon: Icons.dashboard_outlined,
+                    title: "Dashboard",
+                    isDark: isDark,
                     onTap: () {
                       Navigator.pop(context);
                       if (!isImpersonating && authVM.isSuperAdmin) {
@@ -198,12 +236,10 @@ class CrmDrawer extends StatelessWidget {
                     },
                   ),
                   if (canAccessAdmin)
-                    ListTile(
-                      leading: const Icon(Icons.admin_panel_settings,
-                          color: Color(0xFF003366)),
-                      title: Text("Administrators",
-                          style:
-                              GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                    _buildDrawerTile(
+                      icon: Icons.admin_panel_settings,
+                      title: "Administrators",
+                      isDark: isDark,
                       onTap: () {
                         Navigator.pop(context);
                         Navigator.push(
@@ -217,26 +253,12 @@ class CrmDrawer extends StatelessWidget {
                   if (canAccessCars ||
                       canAccessInventory ||
                       canAccessOwnerCars) ...[
-                    Padding(
-                      padding:
-                          const EdgeInsets.only(left: 16, top: 16, bottom: 6),
-                      child: Text(
-                        "-- CAR MANAGEMENT",
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.blueGrey.shade400,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
+                    _buildSectionTitle("-- CAR MANAGEMENT", isDark),
                     if (canAccessCars)
-                      ListTile(
-                        leading: const Icon(Icons.directions_car_outlined,
-                            color: Color(0xFF003366)),
-                        title: Text("Cars",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500)),
+                      _buildDrawerTile(
+                        icon: Icons.directions_car_outlined,
+                        title: "Cars",
+                        isDark: isDark,
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.push(
@@ -247,12 +269,10 @@ class CrmDrawer extends StatelessWidget {
                         },
                       ),
                     if (canAccessInventory)
-                      ListTile(
-                        leading: const Icon(Icons.warehouse_outlined,
-                            color: Color(0xFF003366)),
-                        title: Text("My Inventory",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500)),
+                      _buildDrawerTile(
+                        icon: Icons.warehouse_outlined,
+                        title: "My Inventory",
+                        isDark: isDark,
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.push(
@@ -263,13 +283,10 @@ class CrmDrawer extends StatelessWidget {
                         },
                       ),
                     if (canAccessOwnerCars)
-                      ListTile(
-                        leading: const Icon(
-                            Icons.directions_car_filled_outlined,
-                            color: Color(0xFF003366)),
-                        title: Text("Owner Listed Cars",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500)),
+                      _buildDrawerTile(
+                        icon: Icons.directions_car_filled_outlined,
+                        title: "Owner Listed Cars",
+                        isDark: isDark,
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.push(
@@ -285,26 +302,12 @@ class CrmDrawer extends StatelessWidget {
                   if (canAccessLoans ||
                       canAccessInsurance ||
                       canAccessContact) ...[
-                    Padding(
-                      padding:
-                          const EdgeInsets.only(left: 16, top: 16, bottom: 6),
-                      child: Text(
-                        "-- LEADS MANAGEMENT",
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.blueGrey.shade400,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
+                    _buildSectionTitle("-- LEADS MANAGEMENT", isDark),
                     if (canAccessLoans)
-                      ListTile(
-                        leading: const Icon(Icons.people_outline,
-                            color: Color(0xFF003366)),
-                        title: Text("Loan Leads",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500)),
+                      _buildDrawerTile(
+                        icon: Icons.people_outline,
+                        title: "Loan Leads",
+                        isDark: isDark,
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.push(
@@ -315,12 +318,10 @@ class CrmDrawer extends StatelessWidget {
                         },
                       ),
                     if (canAccessInsurance)
-                      ListTile(
-                        leading: const Icon(Icons.badge_outlined,
-                            color: Color(0xFF003366)),
-                        title: Text("Insurance Leads",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500)),
+                      _buildDrawerTile(
+                        icon: Icons.badge_outlined,
+                        title: "Insurance Leads",
+                        isDark: isDark,
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.push(
@@ -331,12 +332,10 @@ class CrmDrawer extends StatelessWidget {
                         },
                       ),
                     if (canAccessContact)
-                      ListTile(
-                        leading: const Icon(Icons.support_agent_outlined,
-                            color: Color(0xFF003366)),
-                        title: Text("Contact",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500)),
+                      _buildDrawerTile(
+                        icon: Icons.support_agent_outlined,
+                        title: "Contact",
+                        isDark: isDark,
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.push(
@@ -353,26 +352,12 @@ class CrmDrawer extends StatelessWidget {
                       canAccessCarLoansContent ||
                       canAccessTestimonials ||
                       (!isImpersonating && authVM.isSuperAdmin)) ...[
-                    Padding(
-                      padding:
-                          const EdgeInsets.only(left: 16, top: 16, bottom: 6),
-                      child: Text(
-                        "-- CONTENT MANAGEMENT",
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.blueGrey.shade400,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
+                    _buildSectionTitle("-- CONTENT MANAGEMENT", isDark),
                     if (canAccessBlogs)
-                      ListTile(
-                        leading: const Icon(Icons.rss_feed,
-                            color: Color(0xFF003366)),
-                        title: Text("Blogs",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500)),
+                      _buildDrawerTile(
+                        icon: Icons.rss_feed,
+                        title: "Blogs",
+                        isDark: isDark,
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.push(
@@ -383,12 +368,10 @@ class CrmDrawer extends StatelessWidget {
                         },
                       ),
                     if (canAccessCarLoansContent)
-                      ListTile(
-                        leading: const Icon(Icons.request_quote_outlined,
-                            color: Color(0xFF003366)),
-                        title: Text("Car Loans",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500)),
+                      _buildDrawerTile(
+                        icon: Icons.request_quote_outlined,
+                        title: "Car Loans",
+                        isDark: isDark,
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.push(
@@ -399,12 +382,10 @@ class CrmDrawer extends StatelessWidget {
                         },
                       ),
                     if (canAccessTestimonials)
-                      ListTile(
-                        leading: const Icon(Icons.chat_bubble_outline,
-                            color: Color(0xFF003366)),
-                        title: Text("Testimonials",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500)),
+                      _buildDrawerTile(
+                        icon: Icons.chat_bubble_outline,
+                        title: "Testimonials",
+                        isDark: isDark,
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.push(
@@ -415,12 +396,10 @@ class CrmDrawer extends StatelessWidget {
                         },
                       ),
                     if (!isImpersonating && authVM.isSuperAdmin)
-                      ListTile(
-                        leading: const Icon(Icons.campaign_outlined,
-                            color: Color(0xFF003366)),
-                        title: Text("Flash News & Marquee",
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w500)),
+                      _buildDrawerTile(
+                        icon: Icons.campaign_outlined,
+                        title: "Flash News & Marquee",
+                        isDark: isDark,
                         onTap: () {
                           Navigator.pop(context);
                           Navigator.push(
@@ -433,26 +412,12 @@ class CrmDrawer extends StatelessWidget {
                   ],
 
                   // USER MANAGEMENT
-                  Padding(
-                    padding:
-                        const EdgeInsets.only(left: 16, top: 16, bottom: 6),
-                    child: Text(
-                      "-- USER MANAGEMENT",
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.blueGrey.shade400,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ),
+                  _buildSectionTitle("-- USER MANAGEMENT", isDark),
                   if (canAccessUsers)
-                    ListTile(
-                      leading: const Icon(Icons.groups_outlined,
-                          color: Color(0xFF003366)),
-                      title: Text("Users",
-                          style:
-                              GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                    _buildDrawerTile(
+                      icon: Icons.groups_outlined,
+                      title: "Users",
+                      isDark: isDark,
                       onTap: () {
                         Navigator.pop(context);
                         Navigator.push(
@@ -462,12 +427,10 @@ class CrmDrawer extends StatelessWidget {
                         );
                       },
                     ),
-                  ListTile(
-                    leading: const Icon(Icons.account_tree_outlined,
-                        color: Color(0xFF003366)),
-                    title: Text("CRM Role Hierarchy",
-                        style:
-                            GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                  _buildDrawerTile(
+                    icon: Icons.account_tree_outlined,
+                    title: "CRM Role Hierarchy",
+                    isDark: isDark,
                     onTap: () {
                       Navigator.pop(context);
                       Navigator.push(
@@ -478,25 +441,11 @@ class CrmDrawer extends StatelessWidget {
                     },
                   ),
                   if (canAccessPayout) ...[
-                    Padding(
-                      padding:
-                          const EdgeInsets.only(left: 16, top: 16, bottom: 6),
-                      child: Text(
-                        "-- PAYOUT",
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.blueGrey.shade400,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.payments_outlined,
-                          color: Color(0xFF003366)),
-                      title: Text("Outward Payout",
-                          style:
-                              GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                    _buildSectionTitle("-- PAYOUT", isDark),
+                    _buildDrawerTile(
+                      icon: Icons.payments_outlined,
+                      title: "Outward Payout",
+                      isDark: isDark,
                       onTap: () {
                         Navigator.pop(context);
                         Navigator.push(
@@ -507,45 +456,15 @@ class CrmDrawer extends StatelessWidget {
                       },
                     ),
                   ],
-                  if (!isImpersonating && authVM.isSuperAdmin)
-                    ListTile(
-                      leading: const Icon(Icons.manage_accounts_outlined,
-                          color: Color(0xFF003366)),
-                      title: Text("Profile & Security",
-                          style:
-                              GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-                      trailing: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color:
-                              const Color(0xFF003366).withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          "Live",
-                          style: GoogleFonts.poppins(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF003366),
-                          ),
-                        ),
-                      ),
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const AdminProfileScreen()),
-                        );
-                      },
-                    ),
                 ],
               ),
             ),
 
             // Logout
-            const Divider(),
+            Divider(
+              height: 1,
+              color: isDark ? const Color(0xFF1E293B) : null,
+            ),
             ListTile(
               leading: const Icon(Icons.logout, color: Colors.redAccent),
               title: Text("Logout",
