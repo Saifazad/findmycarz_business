@@ -306,6 +306,55 @@ class CmsViewModel extends ChangeNotifier {
     return false;
   }
 
+  /// Toggle testimonial status via POST /cms/testimonials/{id}/toggle-status
+  Future<bool?> toggleTestimonialStatus(TestimonialItem item) async {
+    final cleanId = item.id.trim();
+    if (cleanId.isEmpty) return null;
+
+    final targetActive = !item.isActive;
+    final response = await _dioClient.post(
+      ApiConfig.cmsTestimonialToggleStatus(cleanId),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      bool updatedActive = targetActive;
+      final body = response.data;
+      if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        final nested = map['data'] is Map
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : (map['testimonial'] is Map
+                ? Map<String, dynamic>.from(map['testimonial'] as Map)
+                : map);
+        final raw = nested['is_active'] ??
+            nested['status'] ??
+            map['is_active'] ??
+            map['status'];
+        if (raw is bool) {
+          updatedActive = raw;
+        } else if (raw != null) {
+          final s = raw.toString().trim().toLowerCase();
+          if (s == '1' || s == 'true' || s == 'active' || s == 'published') {
+            updatedActive = true;
+          } else if (s == '0' || s == 'false' || s == 'inactive') {
+            updatedActive = false;
+          }
+        }
+      }
+
+      for (final t in _testimonials) {
+        if (t.id == cleanId) {
+          t.isActive = updatedActive;
+        }
+      }
+      notifyListeners();
+      return updatedActive;
+    }
+
+    throw Exception(
+        "Failed to update testimonial status (${response.statusCode})");
+  }
+
   /// Delete a blog via DELETE /cms/blogs/{id}
   Future<bool> deleteBlog(String id) async {
     final cleanId = id.trim();
