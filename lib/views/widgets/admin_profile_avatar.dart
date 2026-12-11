@@ -14,7 +14,7 @@ class AdminProfileAvatar extends StatelessWidget {
     String? imageUrl;
 
     try {
-      final authVM = Provider.of<AuthViewModel>(context, listen: false);
+      final authVM = Provider.of<AuthViewModel>(context, listen: true);
       if (authVM.userName != null && authVM.userName!.trim().isNotEmpty) {
         initial = authVM.userName!.trim()[0].toUpperCase();
       }

@@ -29,6 +29,8 @@ class ApiConfig {
       "$siteUrl/fmc@1357admin/leads/ajax/cities";
   static const String leadUpdateCardSeen =
       "$siteUrl/fmc@1357admin/leads/loan/update-card-seen";
+  static String leadDocuments(String leadId) =>
+      "$siteUrl/administrators/leads/loan/$leadId/documents";
 
   // Legacy / Master Fallbacks
   static const String cars = "/cars";

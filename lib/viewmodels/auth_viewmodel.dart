@@ -259,6 +259,7 @@ class AuthViewModel extends ChangeNotifier {
     required String password,
     String? selectedRole,
   }) async {
+    DioClient.setImpersonatedToken(null);
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -319,6 +320,7 @@ class AuthViewModel extends ChangeNotifier {
 
   Future<bool> fetchMe() async {
     bool success = false;
+    final previousAvatar = _avatarUrl;
 
     // 0. Ensure dynamic module lookup (id -> module_name) is populated from meta/options
     if (_moduleLookup.isEmpty) {
@@ -381,6 +383,10 @@ class AuthViewModel extends ChangeNotifier {
     } catch (_) {}
 
     if (success) {
+      _evictAvatarCache(previousAvatar);
+      if (_avatarUrl != previousAvatar) {
+        _evictAvatarCache(_avatarUrl);
+      }
       await _saveSession();
       notifyListeners();
       return true;
@@ -397,7 +403,13 @@ class AuthViewModel extends ChangeNotifier {
     _userPhone = source['phone'] ?? _userPhone;
     _userEmail = source['email'] ?? _userEmail;
     _adminCode = source['administrator_id'] ?? _adminCode;
-    _avatarUrl = source['image_url'] ?? source['image'] ?? _avatarUrl;
+    final rawImg = source['image_url'] ??
+        source['image'] ??
+        source['profile_image_url'] ??
+        source['profile_image'];
+    if (rawImg != null && rawImg.toString().trim().isNotEmpty) {
+      _avatarUrl = rawImg.toString().trim();
+    }
 
     if (source['role_name'] != null) {
       _roleName = source['role_name'];
@@ -486,16 +498,28 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  void _evictAvatarCache(String? url) {
+    final trimmed = url?.trim();
+    if (trimmed != null && trimmed.isNotEmpty && trimmed.startsWith('http')) {
+      NetworkImage(trimmed).evict();
+    }
+  }
+
   Future<void> updateLocalProfile(
       {String? name, String? phone, String? avatarUrl}) async {
     if (name != null) _userName = name;
     if (phone != null) _userPhone = phone;
-    if (avatarUrl != null) _avatarUrl = avatarUrl;
+    if (avatarUrl != null && avatarUrl.trim().isNotEmpty) {
+      _evictAvatarCache(_avatarUrl);
+      _avatarUrl = avatarUrl.trim();
+      _evictAvatarCache(_avatarUrl);
+    }
     await _saveSession();
     notifyListeners();
   }
 
   Future<void> logout() async {
+    DioClient.setImpersonatedToken(null);
     try {
       await _dioClient.post(ApiConfig.authLogout);
     } catch (_) {}
@@ -510,12 +534,16 @@ class AuthViewModel extends ChangeNotifier {
     await prefs.remove(_kCode);
     await prefs.remove(_kModularAccess);
 
+    _evictAvatarCache(_avatarUrl);
     _isLoggedIn = false;
     _token = null;
     _userName = null;
     _userEmail = null;
     _userPhone = null;
     _adminCode = null;
+    _avatarUrl = null;
+    _roleName = null;
+    _managerName = null;
     _capabilities = {};
     _modularAccess = {};
     _role = UserRole.unknown;

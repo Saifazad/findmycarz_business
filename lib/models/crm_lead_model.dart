@@ -40,6 +40,7 @@ class CrmLeadModel {
   final bool? isPhoneVerified;
   final String? remarks;
   final String createdAt;
+  final Map<String, dynamic>? rawJson;
 
   CrmLeadModel({
     required this.id,
@@ -83,6 +84,7 @@ class CrmLeadModel {
     this.isPhoneVerified,
     this.remarks,
     required this.createdAt,
+    this.rawJson,
   });
 
   static String? _extractStaffName(dynamic raw) {
@@ -610,6 +612,7 @@ class CrmLeadModel {
       isPhoneVerified: isPhoneVerified,
       remarks: remarks?.toString(),
       createdAt: json['created_at']?.toString() ?? 'Recent',
+      rawJson: Map<String, dynamic>.from(json),
     );
   }
 
@@ -717,6 +720,7 @@ class CrmLeadModel {
       isPhoneVerified: isPhoneVerified,
       remarks: remarks ?? this.remarks,
       createdAt: createdAt,
+      rawJson: rawJson,
     );
   }
 
@@ -786,6 +790,9 @@ class CrmLeadModel {
           createdAt.trim().isNotEmpty && createdAt != 'Recent'
               ? createdAt
               : other.createdAt,
+      rawJson: (rawJson != null || other.rawJson != null)
+          ? <String, dynamic>{...?other.rawJson, ...?rawJson}
+          : null,
     );
   }
 }

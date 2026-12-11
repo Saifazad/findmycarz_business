@@ -386,8 +386,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                 decoration: BoxDecoration(
                                   color: context.cardBg,
                                   borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                      color: context.borderColor),
+                                  border:
+                                      Border.all(color: context.borderColor),
                                 ),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
@@ -431,15 +431,15 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _buildStatText("Total: ", "$totalCount",
-                                context.textPrimary),
+                            _buildStatText(
+                                "Total: ", "$totalCount", context.textPrimary),
                             Container(
                               width: 1,
                               height: 14,
                               color: context.borderColor,
                             ),
-                            _buildStatText("New: ", "$newCount",
-                                const Color(0xFF10B981)),
+                            _buildStatText(
+                                "New: ", "$newCount", const Color(0xFF10B981)),
                             Container(
                               width: 1,
                               height: 14,
@@ -467,8 +467,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                               decoration: BoxDecoration(
                                 color: context.cardBg,
                                 borderRadius: BorderRadius.circular(20),
-                                border:
-                                    Border.all(color: context.borderColor),
+                                border: Border.all(color: context.borderColor),
                               ),
                               child: TextField(
                                 controller: _searchController,
@@ -505,8 +504,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                               decoration: BoxDecoration(
                                 color: context.cardBg,
                                 borderRadius: BorderRadius.circular(20),
-                                border:
-                                    Border.all(color: context.borderColor),
+                                border: Border.all(color: context.borderColor),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -693,8 +691,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                           14, 4, 14, 90),
                                       itemCount: leads.length,
                                       itemBuilder: (context, i) =>
-                                          _buildLeadCard(
-                                              leads[i], i + 1, vm),
+                                          _buildLeadCard(leads[i], i + 1, vm),
                                     ),
                             ),
                 ),
@@ -765,14 +762,16 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
   Widget _buildLeadCard(CrmLeadModel lead, int index, LeadsViewModel vm) {
     final isSelected = _selectedIds.contains(lead.id);
     final code = (lead.leadCode != null && lead.leadCode!.trim().isNotEmpty)
-        ? (lead.leadCode!.startsWith('#') ? lead.leadCode! : '#${lead.leadCode}')
+        ? (lead.leadCode!.startsWith('#')
+            ? lead.leadCode!
+            : '#${lead.leadCode}')
         : '#${lead.id}';
-    final officerName =
-        (lead.sourcingManager != null && lead.sourcingManager!.trim().isNotEmpty)
-            ? lead.sourcingManager!.trim()
-            : ((lead.assignedTo != null && lead.assignedTo!.trim().isNotEmpty)
-                ? lead.assignedTo!.trim()
-                : "Unassigned");
+    final officerName = (lead.sourcingManager != null &&
+            lead.sourcingManager!.trim().isNotEmpty)
+        ? lead.sourcingManager!.trim()
+        : ((lead.assignedTo != null && lead.assignedTo!.trim().isNotEmpty)
+            ? lead.assignedTo!.trim()
+            : "Unassigned");
     final isUnassigned = officerName == "Unassigned";
     final assignedLabel = isUnassigned ? officerName : "SM: $officerName";
     final sourceLabel = lead.leadSource.trim().isNotEmpty
@@ -922,8 +921,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   ),
                 ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(6),
@@ -939,8 +937,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: isUnassigned
                       ? const Color(0xFFFEF2F2)
@@ -1061,8 +1058,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
           // 4. Email Row
           Row(
             children: [
-              Icon(Icons.mail_outline,
-                  size: 14, color: context.textMuted),
+              Icon(Icons.mail_outline, size: 14, color: context.textMuted),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1081,8 +1077,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
           // 5. Dealer Row + Vehicle / Reg No
           Row(
             children: [
-              Icon(Icons.business_outlined,
-                  size: 14, color: context.textMuted),
+              Icon(Icons.business_outlined, size: 14, color: context.textMuted),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

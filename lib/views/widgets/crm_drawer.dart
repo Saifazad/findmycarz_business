@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../viewmodels/admin_dashboard_viewmodel.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -471,6 +472,9 @@ class CrmDrawer extends StatelessWidget {
                   style: GoogleFonts.poppins(
                       color: Colors.redAccent, fontWeight: FontWeight.w600)),
               onTap: () async {
+                final dashVM = context.read<AdminDashboardViewModel>();
+                adminVM.exitAutoLogin();
+                dashVM.resetForNewSession();
                 await authVM.logout();
                 if (context.mounted) {
                   Navigator.pushAndRemoveUntil(

@@ -102,26 +102,41 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
 
   Map<String, dynamic> _leadMap() {
     final root = _rootMap();
+    final merged = <String, dynamic>{};
+    if (widget.lead.rawJson != null) {
+      merged.addAll(widget.lead.rawJson!);
+    }
+    merged.addAll(root);
     final leadNode = root['lead'] ?? _rawPayload['lead'];
     if (leadNode is Map) {
-      return Map<String, dynamic>.from(leadNode);
+      merged.addAll(Map<String, dynamic>.from(leadNode));
     }
-    return root;
+    return merged;
   }
 
   Map<String, dynamic> _paymentMap() {
     final root = _rootMap();
-    final node = root['payment_breakdown'] ??
-        root['payment'] ??
-        root['payments'] ??
-        root['financials'] ??
-        root['summary'] ??
-        _rawPayload['payment_breakdown'] ??
-        _rawPayload['payments'];
-    if (node is Map) {
-      return Map<String, dynamic>.from(node);
+    final leadMap = _leadMap();
+    final merged = <String, dynamic>{};
+
+    void mergeNode(dynamic node) {
+      if (node is Map) {
+        merged.addAll(Map<String, dynamic>.from(node));
+      }
     }
-    return root;
+
+    // Lowest to highest priority so explicit /timeline fields win over rawJson fallbacks
+    mergeNode(leadMap);
+    mergeNode(leadMap['financials']);
+    mergeNode(root['financials']);
+    mergeNode(leadMap['payment']);
+    mergeNode(root['summary']);
+    mergeNode(root['payment']);
+    mergeNode(root['payments']);
+    mergeNode(_rawPayload['payments']);
+    mergeNode(root['payment_breakdown']);
+    mergeNode(_rawPayload['payment_breakdown']);
+    return merged;
   }
 
   String _pickStr(Map<String, dynamic> map, List<String> keys) {
@@ -135,17 +150,23 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
     return '';
   }
 
-  double _pickNum(Map<String, dynamic> map, List<String> keys) {
+  double? _pickOptionalNum(Map<String, dynamic> map, List<String> keys) {
     for (final k in keys) {
       final v = map[k];
       if (v is num) return v.toDouble();
-      if (v != null) {
-        final cleaned = v.toString().replaceAll(RegExp(r'[^0-9.-]'), '');
+      if (v != null && v is! Map && v is! List) {
+        final raw = v.toString().trim();
+        if (raw.isEmpty || raw.toLowerCase() == 'null') continue;
+        final cleaned = raw.replaceAll(RegExp(r'[^0-9.-]'), '');
         final parsed = double.tryParse(cleaned);
         if (parsed != null) return parsed;
       }
     }
-    return 0;
+    return null;
+  }
+
+  double _pickNum(Map<String, dynamic> map, List<String> keys) {
+    return _pickOptionalNum(map, keys) ?? 0;
   }
 
   String _formatCurrency(double amount, {bool decimals = true}) {
@@ -310,6 +331,9 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
     if (s.contains('reject') || s.contains('cancel')) {
       return const Color(0xFFDC2626);
     }
+    if (s.contains('sent to bank') || s.contains('sent_to_bank')) {
+      return const Color(0xFF06B6D4);
+    }
     if (s.contains('new')) {
       return const Color(0xFF8E9BB0);
     }
@@ -370,12 +394,25 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
             ? lead.rawLoanType.replaceAll('_', ' ')
             : lead.type.toUpperCase());
 
-    final staff = _pickStr(leadMap, ['assigned_officer_name', 'staff_name']);
+    final staff = _pickStr(leadMap, [
+      'assigned_officer_name',
+      'staff_name',
+      'sm_name',
+    ]);
+    final staffNode = leadMap['assigned_to'] ?? leadMap['sourcing_manager'];
+    final nestedStaff = staffNode is Map
+        ? _pickStr(
+            Map<String, dynamic>.from(staffNode),
+            const ['full_name', 'name', 'username', 'email'],
+          )
+        : '';
     final displayStaff = staff.isNotEmpty
         ? staff
-        : ((lead.assignedTo != null && lead.assignedTo!.trim().isNotEmpty)
-            ? lead.assignedTo!.trim()
-            : 'Unassigned');
+        : (nestedStaff.isNotEmpty
+            ? nestedStaff
+            : ((lead.assignedTo != null && lead.assignedTo!.trim().isNotEmpty)
+                ? lead.assignedTo!.trim()
+                : 'Unassigned'));
 
     final dealer = _pickStr(leadMap, ['dealer_name']);
     final displayDealer = dealer.isNotEmpty
@@ -408,27 +445,57 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
       'total_paid_amount',
       'total_paid',
       'paid_amount',
+      'total_distributed',
       'distributed_amount',
     ]);
     final totalOnHold = _pickNum(payMap, [
       'total_on_hold',
+      'total_hold',
       'on_hold_amount',
       'on_hold',
     ]);
-    final chargesFees = _pickNum(payMap, [
+    final serviceFee = _pickNum(payMap, [
+      'service_charge',
+      'service_charges',
+      'service_fee',
+      'service',
+    ]);
+    final rtoFee = _pickNum(payMap, [
+      'rto_charge',
+      'rto_charges',
+      'rto_fee',
+      'rto',
+    ]);
+    final rawCharges = _pickOptionalNum(payMap, [
       'charges_fees',
       'total_charges',
       'total_fees',
       'charges',
     ]);
-    final serviceFee =
-        _pickNum(payMap, ['service_charge', 'service_fee', 'service']);
-    final rtoFee = _pickNum(payMap, ['rto_charge', 'rto_fee', 'rto']);
-    final remainingBalance = _pickNum(payMap, [
+    final chargesFees = rawCharges ?? (serviceFee + rtoFee);
+
+    final rawRemaining = _pickOptionalNum(payMap, [
       'remaining_balance',
       'available_balance',
+      'available_for_release',
+      'remaining_amount',
       'balance',
     ]);
+    final double remainingBalance;
+    if (rawRemaining != null &&
+        (rawRemaining > 0 ||
+            totalPaid > 0 ||
+            totalOnHold > 0 ||
+            chargesFees > 0 ||
+            effectiveDisbursed <= 0)) {
+      remainingBalance = rawRemaining;
+    } else if (effectiveDisbursed > 0) {
+      final computed =
+          effectiveDisbursed - totalPaid - totalOnHold - chargesFees;
+      remainingBalance = computed > 0 ? computed : 0;
+    } else {
+      remainingBalance = 0;
+    }
 
     return Scaffold(
       backgroundColor:
@@ -1116,6 +1183,10 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
       item,
       isCreationEvent: isLast || statusText == 'NEW LEAD',
     );
+    final rtoDetails = _extractRtoDetailsForEvent(item, statusText);
+    final bankDetails = _extractBankDetailsForEvent(item, statusText);
+    final disbursalDetails =
+        _extractDisbursalDetailsForEvent(item, statusText, docs);
 
     return IntrinsicHeight(
       child: Row(
@@ -1286,6 +1357,18 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
                       ],
                     ),
                   ],
+                  if (rtoDetails != null) ...[
+                    const SizedBox(height: 10),
+                    _buildRtoProcessingBox(context, rtoDetails),
+                  ],
+                  if (bankDetails != null) ...[
+                    const SizedBox(height: 10),
+                    _buildBankSubmissionBox(context, bankDetails),
+                  ],
+                  if (disbursalDetails != null) ...[
+                    const SizedBox(height: 10),
+                    _buildLoanDisbursalBox(context, disbursalDetails),
+                  ],
                   if (remark.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     ClipRRect(
@@ -1433,6 +1516,871 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Map<String, String>? _extractRtoDetailsForEvent(
+    Map<String, dynamic> item,
+    String statusText,
+  ) {
+    final eventMaps = <Map<String, dynamic>>[item];
+    for (final nestedKey in const ['rto', 'meta', 'details', 'data']) {
+      final node = item[nestedKey];
+      if (node is Map) {
+        eventMaps.add(Map<String, dynamic>.from(node));
+      }
+    }
+
+    String pickFrom(List<Map<String, dynamic>> sources, List<String> keys) {
+      for (final src in sources) {
+        final v = _pickStr(src, keys);
+        if (v.isNotEmpty) return v;
+      }
+      return '';
+    }
+
+    bool hasExplicitCharge(List<Map<String, dynamic>> sources) {
+      for (final src in sources) {
+        for (final k in const ['rto_charges', 'rto_charge', 'rto_fee']) {
+          final v = src[k];
+          if (v != null &&
+              v is! Map &&
+              v is! List &&
+              v.toString().trim().isNotEmpty &&
+              v.toString().trim().toLowerCase() != 'null') {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    double pickCharge(List<Map<String, dynamic>> sources) {
+      for (final src in sources) {
+        for (final k in const ['rto_charges', 'rto_charge', 'rto_fee']) {
+          final v = src[k];
+          if (v != null && v is! Map && v is! List) {
+            return _pickNum(src, [k]);
+          }
+        }
+      }
+      return 0;
+    }
+
+    final eventHasCharge = hasExplicitCharge(eventMaps);
+    var docStatus = pickFrom(eventMaps, const [
+      'rto_doc_status',
+      'rto_document_status',
+      'document_status',
+      'doc_status',
+    ]);
+    var approvalRemarks = pickFrom(eventMaps, const [
+      'approval_remarks',
+      'doc_override_remarks',
+      'rto_remarks',
+      'override_remarks',
+    ]);
+    var chargeVal = eventHasCharge ? pickCharge(eventMaps) : 0.0;
+
+    final isRtoDone = statusText == 'RTO DONE';
+    if (isRtoDone) {
+      final leadMap = _leadMap();
+      final root = _rootMap();
+      final payMap = _paymentMap();
+      final fallbackSources = <Map<String, dynamic>>[
+        if (leadMap['rto'] is Map) Map<String, dynamic>.from(leadMap['rto']),
+        if (root['rto'] is Map) Map<String, dynamic>.from(root['rto']),
+        leadMap,
+        root,
+        payMap,
+      ];
+
+      if (docStatus.isEmpty) {
+        docStatus = pickFrom(fallbackSources, const [
+          'rto_doc_status',
+          'rto_document_status',
+          'document_status',
+          'doc_status',
+        ]);
+        if (docStatus.isEmpty &&
+            widget.lead.rtoDocsStatus != null &&
+            widget.lead.rtoDocsStatus!.trim().isNotEmpty) {
+          docStatus = widget.lead.rtoDocsStatus!.trim();
+        }
+      }
+      if (approvalRemarks.isEmpty) {
+        approvalRemarks = pickFrom(fallbackSources, const [
+          'approval_remarks',
+          'doc_override_remarks',
+          'rto_remarks',
+          'override_remarks',
+        ]);
+      }
+      if (!eventHasCharge && hasExplicitCharge(fallbackSources)) {
+        chargeVal = pickCharge(fallbackSources);
+      }
+    }
+
+    if (!eventHasCharge && docStatus.isEmpty && approvalRemarks.isEmpty) {
+      return null;
+    }
+
+    return {
+      'rto_charges': _formatCurrency(chargeVal),
+      'rto_doc_status': docStatus.isNotEmpty ? docStatus : 'N/A',
+      'approval_remarks': approvalRemarks.isNotEmpty ? approvalRemarks : 'N/A',
+    };
+  }
+
+  Widget _buildRtoProcessingBox(
+    BuildContext context,
+    Map<String, String> details,
+  ) {
+    final docStatus = details['rto_doc_status'] ?? 'N/A';
+    final statusLower = docStatus.toLowerCase();
+    final Color statusColor;
+    if (statusLower.contains('receiv') ||
+        statusLower.contains('verif') ||
+        statusLower.contains('approv') ||
+        statusLower.contains('complete')) {
+      statusColor = const Color(0xFF10B981);
+    } else if (statusLower.contains('pending')) {
+      statusColor = const Color(0xFFD97706);
+    } else {
+      statusColor = context.textPrimary;
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: context.isDark
+            ? const Color(0xFF083344).withValues(alpha: 0.35)
+            : const Color(0xFFF0FDFA),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: const Color(0xFF06B6D4),
+          width: 1.2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.assignment_outlined,
+                size: 13.5,
+                color: Color(0xFF0891B2),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                "RTO Processing Details",
+                style: GoogleFonts.poppins(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  color: context.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 2,
+                child: _rtoMetricColumn(
+                  context,
+                  label: "RTO CHARGES",
+                  value: details['rto_charges'] ?? '₹0.00',
+                  valueColor: context.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: _rtoMetricColumn(
+                  context,
+                  label: "RTO DOCUMENT STATUS",
+                  value: docStatus,
+                  valueColor: statusColor,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: _rtoMetricColumn(
+                  context,
+                  label: "APPROVAL REMARKS",
+                  value: details['approval_remarks'] ?? 'N/A',
+                  valueColor: context.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _rtoMetricColumn(
+    BuildContext context, {
+    required String label,
+    required String value,
+    required Color valueColor,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.poppins(
+            fontSize: 8.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.3,
+            color: context.textMuted,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: GoogleFonts.poppins(
+            fontSize: 10.5,
+            fontWeight: FontWeight.bold,
+            color: valueColor,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Map<String, String>? _extractDisbursalDetailsForEvent(
+    Map<String, dynamic> item,
+    String statusText,
+    List<Map<String, String>> docs,
+  ) {
+    final eventMaps = <Map<String, dynamic>>[item];
+    for (final nestedKey in const [
+      'disbursal',
+      'disbursed',
+      'loan_disbursal',
+      'financials',
+      'meta',
+      'details',
+      'data',
+    ]) {
+      final node = item[nestedKey];
+      if (node is Map) {
+        eventMaps.add(Map<String, dynamic>.from(node));
+      }
+    }
+
+    String pickStrFrom(List<Map<String, dynamic>> sources, List<String> keys) {
+      for (final src in sources) {
+        final v = _pickStr(src, keys);
+        if (v.isNotEmpty) return v;
+      }
+      return '';
+    }
+
+    double? pickNumFrom(
+        List<Map<String, dynamic>> sources, List<String> keys) {
+      for (final src in sources) {
+        final v = _pickOptionalNum(src, keys);
+        if (v != null) return v;
+      }
+      return null;
+    }
+
+    final isDisbursedEvent = statusText == 'DISBURSED';
+    final hasInlineDisbursal =
+        pickNumFrom(eventMaps, const [
+              'net_disbursed_amount',
+              'disbursal_loan_amount',
+            ]) !=
+            null ||
+        pickStrFrom(eventMaps, const [
+          'disbursal_date',
+          'disbursed_date',
+        ]).isNotEmpty;
+
+    if (!isDisbursedEvent && !hasInlineDisbursal) {
+      return null;
+    }
+
+    final leadMap = _leadMap();
+    final root = _rootMap();
+    final payMap = _paymentMap();
+    final sources = <Map<String, dynamic>>[
+      ...eventMaps,
+      if (isDisbursedEvent) ...[
+        if (leadMap['financials'] is Map)
+          Map<String, dynamic>.from(leadMap['financials']),
+        if (root['financials'] is Map)
+          Map<String, dynamic>.from(root['financials']),
+        leadMap,
+        root,
+        payMap,
+      ],
+    ];
+
+    var totalLoanAmt = pickNumFrom(sources, const [
+      'total_loan_amount',
+      'disbursal_loan_amount',
+      'required_loan_amount',
+      'loan_amount',
+      'sanctioned_amount',
+    ]);
+    if (isDisbursedEvent &&
+        (totalLoanAmt == null || totalLoanAmt <= 0) &&
+        widget.lead.amount != null &&
+        widget.lead.amount! > 0) {
+      totalLoanAmt = widget.lead.amount;
+    }
+
+    var netDisbursedAmt = pickNumFrom(sources, const [
+      'net_disbursed_amount',
+      'display_disbursed_amount',
+      'disbursed_amount',
+      'disbursal_amount',
+      'total_disbursed',
+    ]);
+    if (isDisbursedEvent &&
+        (netDisbursedAmt == null || netDisbursedAmt <= 0) &&
+        widget.lead.disbursedAmount != null &&
+        widget.lead.disbursedAmount! > 0) {
+      netDisbursedAmt = widget.lead.disbursedAmount;
+    }
+
+    final rawTenure = pickStrFrom(sources, const [
+      'final_tenure',
+      'tenure_months',
+      'preferred_tenure_months',
+      'tenure',
+    ]);
+    String tenureText = '';
+    if (rawTenure.isNotEmpty) {
+      final lower = rawTenure.toLowerCase();
+      tenureText = (lower.contains('month') || lower.contains('year') || lower.contains('yr'))
+          ? rawTenure
+          : '$rawTenure Months';
+    }
+
+    var rawDisbDate = pickStrFrom(sources, const [
+      'disbursal_date',
+      'disbursed_date',
+      'disbursed_at',
+    ]);
+    if (isDisbursedEvent &&
+        rawDisbDate.isEmpty &&
+        widget.lead.disbursedDate != null &&
+        widget.lead.disbursedDate!.trim().isNotEmpty) {
+      rawDisbDate = widget.lead.disbursedDate!.trim();
+    }
+    final disbursalDate =
+        rawDisbDate.isNotEmpty ? _formatEventDateOnly(rawDisbDate) : '';
+
+    final processCode = pickStrFrom(sources, const [
+      'process_code',
+      'login_code',
+    ]);
+
+    var doLetterUrl = pickStrFrom(sources, const [
+      'do_letter_url',
+      'do_letter',
+    ]);
+    if (doLetterUrl.isEmpty) {
+      for (final d in docs) {
+        final name = (d['name'] ?? '').toLowerCase();
+        final url = d['url'] ?? '';
+        if (url.isNotEmpty && (name.contains('do letter') || name == 'do')) {
+          doLetterUrl = url;
+          break;
+        }
+      }
+    }
+
+    if ((totalLoanAmt == null || totalLoanAmt <= 0) &&
+        (netDisbursedAmt == null || netDisbursedAmt <= 0) &&
+        tenureText.isEmpty &&
+        disbursalDate.isEmpty &&
+        processCode.isEmpty &&
+        doLetterUrl.isEmpty) {
+      return null;
+    }
+
+    return {
+      'total_loan_amount':
+          totalLoanAmt != null ? _formatCurrency(totalLoanAmt) : 'N/A',
+      'net_disbursed_amount':
+          netDisbursedAmt != null ? _formatCurrency(netDisbursedAmt) : 'N/A',
+      'final_tenure': tenureText.isNotEmpty ? tenureText : 'N/A',
+      'disbursal_date': disbursalDate.isNotEmpty ? disbursalDate : 'N/A',
+      'process_code': processCode.isNotEmpty ? processCode : 'N/A',
+      'do_letter_url': doLetterUrl,
+    };
+  }
+
+  Widget _buildLoanDisbursalBox(
+    BuildContext context,
+    Map<String, String> details,
+  ) {
+    final doLetterUrl = details['do_letter_url'] ?? '';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: context.isDark
+            ? const Color(0xFF064E3B).withValues(alpha: 0.22)
+            : Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: const Color(0xFF10B981),
+          width: 1.2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.payments_outlined,
+                size: 14,
+                color: Color(0xFF10B981),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  "Loan Disbursal Details",
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: context.textPrimary,
+                  ),
+                ),
+              ),
+              if (doLetterUrl.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: () => DocumentViewerModal.viewDocument(
+                    context: context,
+                    remoteUrl: doLetterUrl,
+                    label: 'DO Letter',
+                  ),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: context.isDark
+                          ? const Color(0xFF065F46).withValues(alpha: 0.35)
+                          : const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFF10B981)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.description_outlined,
+                          size: 11.5,
+                          color: Color(0xFF059669),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          "View DO Letter",
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF059669),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _disbursalMiniCard(
+                  context,
+                  label: "TOTAL LOAN AMOUNT",
+                  value: details['total_loan_amount'] ?? 'N/A',
+                  valueColor: context.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _disbursalMiniCard(
+                  context,
+                  label: "NET DISBURSED AMOUNT",
+                  value: details['net_disbursed_amount'] ?? 'N/A',
+                  valueColor: const Color(0xFF10B981),
+                  isHighlighted: true,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _disbursalMiniCard(
+                  context,
+                  label: "FINAL TENURE",
+                  value: details['final_tenure'] ?? 'N/A',
+                  valueColor: context.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _disbursalMiniCard(
+                  context,
+                  label: "DISBURSAL DATE",
+                  value: details['disbursal_date'] ?? 'N/A',
+                  valueColor: context.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _disbursalMiniCard(
+            context,
+            label: "PROCESS CODE",
+            value: details['process_code'] ?? 'N/A',
+            valueColor: const Color(0xFF059669),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _disbursalMiniCard(
+    BuildContext context, {
+    required String label,
+    required String value,
+    required Color valueColor,
+    bool isHighlighted = false,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      decoration: BoxDecoration(
+        color: isHighlighted
+            ? (context.isDark
+                ? const Color(0xFF065F46).withValues(alpha: 0.35)
+                : const Color(0xFFECFDF5))
+            : context.surfaceBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: isHighlighted
+              ? const Color(0xFFA7F3D0)
+              : context.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.poppins(
+              fontSize: 8.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.3,
+              color: isHighlighted
+                  ? const Color(0xFF059669)
+                  : context.textMuted,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: valueColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Map<String, String>? _extractBankDetailsForEvent(
+    Map<String, dynamic> item,
+    String statusText,
+  ) {
+    final eventMaps = <Map<String, dynamic>>[item];
+    for (final nestedKey in const [
+      'sent_to_bank',
+      'bank_details',
+      'bank',
+      'meta',
+      'details',
+      'data',
+    ]) {
+      final node = item[nestedKey];
+      if (node is Map) {
+        final mapped = Map<String, dynamic>.from(node);
+        eventMaps.add(mapped);
+        if (mapped['bank'] is Map) {
+          eventMaps.add(Map<String, dynamic>.from(mapped['bank']));
+        }
+      }
+    }
+
+    String pickStrFrom(List<Map<String, dynamic>> sources, List<String> keys) {
+      for (final src in sources) {
+        final v = _pickStr(src, keys);
+        if (v.isNotEmpty) return v;
+      }
+      return '';
+    }
+
+    final isBankEvent = statusText == 'SENT TO BANK';
+    final hasInlineBank = pickStrFrom(eventMaps, const [
+      'bank_name',
+      'branch_name',
+      'contact_person_name',
+      'contact_person_number',
+    ]).isNotEmpty;
+
+    if (!isBankEvent && !hasInlineBank) {
+      return null;
+    }
+
+    final leadMap = _leadMap();
+    final root = _rootMap();
+    final fallbackSources = <Map<String, dynamic>>[];
+    if (isBankEvent) {
+      for (final src in [leadMap, root]) {
+        for (final k in const ['sent_to_bank', 'bank_details', 'bank']) {
+          final node = src[k];
+          if (node is Map) {
+            final mapped = Map<String, dynamic>.from(node);
+            fallbackSources.add(mapped);
+            if (mapped['bank'] is Map) {
+              fallbackSources.add(Map<String, dynamic>.from(mapped['bank']));
+            }
+          }
+        }
+        fallbackSources.add(src);
+      }
+    }
+    final sources = <Map<String, dynamic>>[...eventMaps, ...fallbackSources];
+
+    var bankName = pickStrFrom(sources, const [
+      'bank_name',
+      'lender_name',
+      'bank',
+    ]);
+    if (bankName.isEmpty) {
+      for (final src in [item, if (isBankEvent) leadMap, if (isBankEvent) root]) {
+        final bankNode = src['bank'];
+        if (bankNode is Map) {
+          bankName = _pickStr(
+            Map<String, dynamic>.from(bankNode),
+            const ['bank_name', 'name'],
+          );
+          if (bankName.isNotEmpty) break;
+        }
+      }
+    }
+    if (isBankEvent &&
+        bankName.isEmpty &&
+        widget.lead.bankName != null &&
+        widget.lead.bankName!.trim().isNotEmpty) {
+      bankName = widget.lead.bankName!.trim();
+    }
+
+    var branchName = pickStrFrom(sources, const [
+      'branch_name',
+      'bank_branch',
+      'branch',
+    ]);
+    if (isBankEvent &&
+        branchName.isEmpty &&
+        widget.lead.bankBranch != null &&
+        widget.lead.bankBranch!.trim().isNotEmpty) {
+      branchName = widget.lead.bankBranch!.trim();
+    }
+
+    final contactPerson = pickStrFrom(sources, const [
+      'contact_person_name',
+      'executive_name',
+      'bank_executive',
+      'contact_person',
+      'contact_name',
+    ]);
+
+    final contactNumber = pickStrFrom(sources, const [
+      'contact_person_number',
+      'contact_number',
+      'executive_phone',
+      'phone_number',
+      'phone',
+      'mobile',
+    ]);
+
+    if (bankName.isEmpty &&
+        branchName.isEmpty &&
+        contactPerson.isEmpty &&
+        contactNumber.isEmpty) {
+      return null;
+    }
+
+    return {
+      'bank_name': bankName.isNotEmpty ? bankName : 'N/A',
+      'branch_name': branchName.isNotEmpty ? branchName : 'N/A',
+      'contact_person': contactPerson.isNotEmpty ? contactPerson : 'N/A',
+      'contact_number': contactNumber.isNotEmpty ? contactNumber : 'N/A',
+    };
+  }
+
+  Widget _buildBankSubmissionBox(
+    BuildContext context,
+    Map<String, String> details,
+  ) {
+    final contactNumber = details['contact_number'] ?? 'N/A';
+    final hasPhone = contactNumber != 'N/A' && contactNumber.trim().isNotEmpty;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: context.isDark
+            ? const Color(0xFF083344).withValues(alpha: 0.35)
+            : const Color(0xFFF0FDFA),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: const Color(0xFF06B6D4),
+          width: 1.2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.account_balance_outlined,
+                size: 13.5,
+                color: Color(0xFF0891B2),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  "Bank Submission & Processing Details",
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: context.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: _rtoMetricColumn(
+                  context,
+                  label: "BANK NAME",
+                  value: details['bank_name'] ?? 'N/A',
+                  valueColor: const Color(0xFF10B981),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: _rtoMetricColumn(
+                  context,
+                  label: "BRANCH NAME",
+                  value: details['branch_name'] ?? 'N/A',
+                  valueColor: context.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: _rtoMetricColumn(
+                  context,
+                  label: "BANK EXECUTIVE / CONTACT",
+                  value: details['contact_person'] ?? 'N/A',
+                  valueColor: context.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "CONTACT NUMBER",
+                      style: GoogleFonts.poppins(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.3,
+                        color: context.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    InkWell(
+                      onTap: hasPhone
+                          ? () => context
+                              .read<LeadsViewModel>()
+                              .makePhoneCall(contactNumber)
+                          : null,
+                      borderRadius: BorderRadius.circular(4),
+                      child: Row(
+                        children: [
+                          if (hasPhone) ...[
+                            const Icon(
+                              Icons.call_outlined,
+                              size: 11.5,
+                              color: Color(0xFF10B981),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              contactNumber,
+                              style: GoogleFonts.poppins(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: hasPhone
+                                    ? const Color(0xFF10B981)
+                                    : context.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
