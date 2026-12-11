@@ -140,15 +140,16 @@ class LeadsViewModel extends ChangeNotifier {
                   0;
               final summaryRto =
                   summary['rto'] is Map ? summary['rto'] as Map : const {};
-              _summaryRunningCases = int.tryParse((rtoAgentStats?['total_running'] ??
-                              summary['running_cases'] ??
-                              summary['all_running_cases'] ??
-                              summary['rto_running'] ??
-                              summary['running_rto'] ??
-                              summary['running'] ??
-                              summaryRto['running'])
-                          ?.toString() ??
-                      '0') ??
+              _summaryRunningCases = int.tryParse(
+                      (rtoAgentStats?['total_running'] ??
+                                  summary['running_cases'] ??
+                                  summary['all_running_cases'] ??
+                                  summary['rto_running'] ??
+                                  summary['running_rto'] ??
+                                  summary['running'] ??
+                                  summaryRto['running'])
+                              ?.toString() ??
+                          '0') ??
                   0;
               _summaryUnassignedRunning = int.tryParse(
                       (rtoAgentStats?['unassigned'] ??
@@ -225,9 +226,8 @@ class LeadsViewModel extends ChangeNotifier {
     final results = <CrmLeadModel>[];
     int currentPage = 1;
     int lastPage = 1;
-    final resolvedTypes = (type != null && type.trim().isNotEmpty)
-        ? type.trim()
-        : 'all';
+    final resolvedTypes =
+        (type != null && type.trim().isNotEmpty) ? type.trim() : 'all';
 
     int totalLeads = 0;
     int newLeads = 0;
@@ -270,9 +270,12 @@ class LeadsViewModel extends ChangeNotifier {
               disbursedAmount = parseDouble(summary['total_disbursed_amount'] ??
                   summary['disbursed_amount'] ??
                   summary['disbursed']);
-              final fmt =
-                  summary['total_disbursed_amount_formatted']?.toString().trim();
-              if (fmt != null && fmt.isNotEmpty && fmt.toLowerCase() != 'null') {
+              final fmt = summary['total_disbursed_amount_formatted']
+                  ?.toString()
+                  .trim();
+              if (fmt != null &&
+                  fmt.isNotEmpty &&
+                  fmt.toLowerCase() != 'null') {
                 disbursedFormatted = fmt;
               }
             }
@@ -286,8 +289,8 @@ class LeadsViewModel extends ChangeNotifier {
               runningCases = parseInt(rtoStats['total_running'] ??
                   rtoStats['running_cases'] ??
                   rtoStats['running']);
-              unassignedCases = parseInt(rtoStats['unassigned'] ??
-                  rtoStats['unassigned_cases']);
+              unassignedCases = parseInt(
+                  rtoStats['unassigned'] ?? rtoStats['unassigned_cases']);
             }
           }
           final pagination = body['pagination'];
@@ -781,9 +784,8 @@ class LeadsViewModel extends ChangeNotifier {
 
       // 3. Fallback to cached meta cities filtered by state_id if available
       if (_ajaxCities.isEmpty && _metaCities.isNotEmpty) {
-        _ajaxCities = _metaCities
-            .where((c) => (c['state_id'] ?? '') == cleanId)
-            .toList();
+        _ajaxCities =
+            _metaCities.where((c) => (c['state_id'] ?? '') == cleanId).toList();
       }
     } finally {
       _isLoadingCities = false;
@@ -876,7 +878,10 @@ class LeadsViewModel extends ChangeNotifier {
   Future<Map<String, dynamic>> fetchLeadTimelineRaw(String leadId) async {
     final cleanId = leadId.trim();
     if (cleanId.isEmpty) {
-      return const {'raw': <String, dynamic>{}, 'events': <Map<String, dynamic>>[]};
+      return const {
+        'raw': <String, dynamic>{},
+        'events': <Map<String, dynamic>>[]
+      };
     }
     final response =
         await _dioClient.get('${ApiConfig.crmLeads}/$cleanId/timeline');
@@ -916,7 +921,10 @@ class LeadsViewModel extends ChangeNotifier {
           : <Map<String, dynamic>>[];
       return {'raw': rawMap, 'events': events};
     }
-    return const {'raw': <String, dynamic>{}, 'events': <Map<String, dynamic>>[]};
+    return const {
+      'raw': <String, dynamic>{},
+      'events': <Map<String, dynamic>>[]
+    };
   }
 
   /// Fetch lead timeline from GET /leads/{id}/timeline
