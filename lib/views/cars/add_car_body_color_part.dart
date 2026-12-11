@@ -2797,84 +2797,15 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
   }
 
   void _showLocationPicker() {
-    final locations = [
-      "Dehradun (UK-07)",
-      "Delhi NCR",
-      "Haridwar (UK-08)",
-      "Rishikesh (UK-14)",
-      "Noida (UP-16)",
-      "Gurgaon (HR-26)",
-      "Chandigarh",
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.cardBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    if (_locationOptions.isNotEmpty) {
+      _openSearchableLocationSheet();
+      return;
+    }
+    _loadPublishingOptions();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Loading locations from server..."),
       ),
-      builder: (ctx) {
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.45,
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Select Location",
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: ctx.textPrimary,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: locations.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (ctx, i) {
-                    final loc = locations[i];
-                    final isSelected = _location == loc;
-                    return ListTile(
-                      title: Text(
-                        loc,
-                        style: GoogleFonts.poppins(
-                          fontSize: 13.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.normal,
-                          color: isSelected
-                              ? ctx.accentBlue
-                              : ctx.textPrimary,
-                        ),
-                      ),
-                      trailing: isSelected
-                          ? Icon(Icons.check_circle,
-                              color: ctx.accentBlue)
-                          : null,
-                      onTap: () {
-                        setState(() => _location = loc);
-                        Navigator.pop(ctx);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 

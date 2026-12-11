@@ -14,6 +14,7 @@ class InventoryViewModel extends ChangeNotifier {
 
   final List<InventoryVehicle> _vehicles = [];
   final List<OwnerListedCar> _ownerListedCars = [];
+  final Map<String, String> _auditActorCache = {};
   int _ownerListedTotal = 0;
 
   CarsStatsModel get stats => _stats;
@@ -69,8 +70,8 @@ class InventoryViewModel extends ChangeNotifier {
 
       final parsed = rawList
           .whereType<Map>()
-          .map((json) => InventoryVehicle.fromJson(
-              Map<String, dynamic>.from(json)))
+          .map((json) =>
+              InventoryVehicle.fromJson(Map<String, dynamic>.from(json)))
           .toList();
 
       final items = parsed.where((v) {
@@ -140,7 +141,8 @@ class InventoryViewModel extends ChangeNotifier {
       return items;
     }
 
-    throw Exception("Failed to load owner listed cars (${response.statusCode})");
+    throw Exception(
+        "Failed to load owner listed cars (${response.statusCode})");
   }
 
   List<dynamic> _extractList(dynamic body) {
@@ -156,6 +158,150 @@ class InventoryViewModel extends ChangeNotifier {
     return [];
   }
 
+  void _collectActorEntries(dynamic source, Map<String, String> target) {
+    if (source is Map) {
+      final directId = source['id'] ?? source['user_id'] ?? source['admin_id'];
+      final directName = (source['full_name'] ??
+              source['name'] ??
+              source['company_name'] ??
+              source['business_name'] ??
+              source['dealership_name'] ??
+              source['display_name'] ??
+              source['username'] ??
+              '')
+          .toString()
+          .trim();
+      if (directId != null &&
+          directName.isNotEmpty &&
+          directName.toLowerCase() != 'null' &&
+          !RegExp(r'^\d+$').hasMatch(directName)) {
+        target[directId.toString().trim()] = directName;
+      }
+      source.forEach((k, v) {
+        final keyStr = k.toString().trim();
+        if (RegExp(r'^\d+$').hasMatch(keyStr)) {
+          if (v is Map) {
+            final name = (v['full_name'] ??
+                    v['name'] ??
+                    v['company_name'] ??
+                    v['business_name'] ??
+                    v['display_name'] ??
+                    v['username'] ??
+                    '')
+                .toString()
+                .trim();
+            if (name.isNotEmpty &&
+                name.toLowerCase() != 'null' &&
+                !RegExp(r'^\d+$').hasMatch(name)) {
+              target[keyStr] = name;
+            }
+          } else if (v != null) {
+            final s = v.toString().trim();
+            if (s.isNotEmpty &&
+                s.toLowerCase() != 'null' &&
+                !RegExp(r'^\d+$').hasMatch(s)) {
+              target[keyStr] = s;
+            }
+          }
+        }
+      });
+    } else if (source is List) {
+      for (final item in source) {
+        if (item is Map) {
+          _collectActorEntries(item, target);
+        }
+      }
+    }
+  }
+
+  String? _extractAuditActorId(Map<String, dynamic> log) {
+    for (final k in const [
+      'created_by',
+      'updated_by',
+      'user_id',
+      'admin_id',
+      'administrator_id',
+      'causer_id',
+      'actor_id',
+      'performed_by',
+      'changed_by',
+    ]) {
+      final v = log[k];
+      if (v != null && v is! Map && v is! List) {
+        final s = v.toString().trim();
+        if (RegExp(r'^\d+$').hasMatch(s)) return s;
+      }
+    }
+    return null;
+  }
+
+  bool _hasNonNumericActorName(Map<String, dynamic> log) {
+    for (final nestedKey in const [
+      'user',
+      'admin',
+      'administrator',
+      'causer',
+      'actor',
+      'performed_by',
+      'created_by_user',
+      'updated_by_user',
+      'created_by',
+      'updated_by',
+      'staff',
+    ]) {
+      final nested = log[nestedKey];
+      if (nested is Map) {
+        final name = (nested['full_name'] ??
+                nested['name'] ??
+                nested['company_name'] ??
+                nested['business_name'] ??
+                nested['display_name'] ??
+                nested['username'] ??
+                '')
+            .toString()
+            .trim();
+        if (name.isNotEmpty &&
+            name.toLowerCase() != 'null' &&
+            !RegExp(r'^\d+$').hasMatch(name)) {
+          return true;
+        }
+      }
+    }
+    for (final key in const [
+      'by',
+      'by_name',
+      'performed_by_name',
+      'changed_by_name',
+      'created_by_name',
+      'updated_by_name',
+      'user_name',
+      'user_full_name',
+      'actor_name',
+      'admin_name',
+      'administrator_name',
+      'causer_name',
+      'staff_name',
+      'author',
+      'author_name',
+      'performed_by',
+      'changed_by',
+      'actor',
+      'created_by',
+      'updated_by',
+    ]) {
+      final v = log[key];
+      if (v != null && v is! Map && v is! List) {
+        final s = v.toString().trim();
+        if (s.isNotEmpty &&
+            s.toLowerCase() != 'null' &&
+            !RegExp(r'^\d+$').hasMatch(s)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /// Fetch car audit logs from GET /cars/{id}/audit
   Future<List<Map<String, dynamic>>> fetchCarAuditLogs(String carId) async {
     final cleanId = carId.trim();
@@ -164,11 +310,26 @@ class InventoryViewModel extends ChangeNotifier {
     if (response.statusCode == 200 && response.data != null) {
       final body = response.data;
       dynamic rawList;
+      final actorLookup = <String, String>{..._auditActorCache};
+
       if (body is List) {
         rawList = body;
       } else if (body is Map) {
         final map = Map<String, dynamic>.from(body);
         final nested = map['data'];
+        for (final k in const [
+          'users',
+          'actors',
+          'admins',
+          'administrators',
+          'user_map',
+          'staff',
+        ]) {
+          _collectActorEntries(map[k], actorLookup);
+          if (nested is Map) {
+            _collectActorEntries(nested[k], actorLookup);
+          }
+        }
         if (nested is List) {
           rawList = nested;
         } else if (nested is Map) {
@@ -186,10 +347,55 @@ class InventoryViewModel extends ChangeNotifier {
         }
       }
       if (rawList is List) {
-        return rawList
+        final logs = rawList
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
+
+        // If any log has only a numeric actor ID (e.g. created_by: 1),
+        // lazily resolve names from /administrators or /users if not cached.
+        final needsResolution = logs.any((l) {
+          if (_hasNonNumericActorName(l)) return false;
+          final id = _extractAuditActorId(l);
+          return id != null && !actorLookup.containsKey(id);
+        });
+        if (needsResolution) {
+          for (final endpoint in const [
+            ApiConfig.administrators,
+            ApiConfig.users,
+          ]) {
+            try {
+              final res = await _dioClient.get(
+                endpoint,
+                queryParameters: {'per_page': 200},
+              );
+              if (res.statusCode == 200 && res.data != null) {
+                final d = res.data;
+                final list = d is List
+                    ? d
+                    : (d is Map
+                        ? (d['data'] is List
+                            ? d['data']
+                            : (d['data'] is Map && d['data']['data'] is List
+                                ? d['data']['data']
+                                : (d['administrators'] ?? d['users'])))
+                        : null);
+                _collectActorEntries(list, actorLookup);
+              }
+            } catch (_) {}
+          }
+          _auditActorCache.addAll(actorLookup);
+        }
+
+        for (final log in logs) {
+          if (!_hasNonNumericActorName(log)) {
+            final actorId = _extractAuditActorId(log);
+            if (actorId != null && actorLookup.containsKey(actorId)) {
+              log['_resolved_actor'] = actorLookup[actorId];
+            }
+          }
+        }
+        return logs;
       }
     }
     return const [];
@@ -204,13 +410,35 @@ class InventoryViewModel extends ChangeNotifier {
       final body = response.data;
       if (body is Map) {
         final map = Map<String, dynamic>.from(body);
-        if (map['data'] is Map) {
-          return Map<String, dynamic>.from(map['data'] as Map);
+        final resolved = map['data'] is Map
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : (map['car'] is Map
+                ? Map<String, dynamic>.from(map['car'] as Map)
+                : map);
+        debugPrint(
+            '[CAR_LOG] DETAIL id=$cleanId keys=${resolved.keys.toList()}');
+        final scalarSummary = resolved.entries
+            .where((e) => e.value is! List && e.value is! Map)
+            .map((e) => '${e.key}: ${e.value}')
+            .join(', ');
+        debugPrint('[CAR_LOG] DETAIL scalars={$scalarSummary}');
+        for (final nestedKey in const [
+          'pricing',
+          'specifications',
+          'technical_specifications',
+          'owner',
+          'brand',
+          'model',
+          'body_type',
+          'color',
+          'assigned_dealer',
+          'gallery_images',
+        ]) {
+          if (resolved[nestedKey] != null) {
+            debugPrint('[CAR_LOG] DETAIL $nestedKey=${resolved[nestedKey]}');
+          }
         }
-        if (map['car'] is Map) {
-          return Map<String, dynamic>.from(map['car'] as Map);
-        }
-        return map;
+        return resolved;
       }
     }
     return null;
@@ -223,10 +451,11 @@ class InventoryViewModel extends ChangeNotifier {
       final body = response.data;
       if (body is Map) {
         final map = Map<String, dynamic>.from(body);
-        if (map['data'] is Map) {
-          return Map<String, dynamic>.from(map['data'] as Map);
-        }
-        return map;
+        final resolved = map['data'] is Map
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : map;
+        debugPrint('[CAR_LOG] PUB_OPTIONS keys=${resolved.keys.toList()}');
+        return resolved;
       }
     }
     return null;
@@ -634,7 +863,10 @@ class InventoryViewModel extends ChangeNotifier {
   /// Fetch master brands/manufacturers from GET /master/brands
   Future<List<String>> fetchMasterBrands() async {
     final items = await fetchMasterBrandsWithIds();
-    return items.map((e) => e['name'] ?? '').where((e) => e.isNotEmpty).toList();
+    return items
+        .map((e) => e['name'] ?? '')
+        .where((e) => e.isNotEmpty)
+        .toList();
   }
 
   /// Fetch master models with IDs from GET /master/models?brand_id={id}
@@ -664,14 +896,26 @@ class InventoryViewModel extends ChangeNotifier {
         ApiConfig.masterBodyTypes,
         wrapperKeys: const ['data', 'body_types', 'bodyTypes'],
         idKeys: const ['id', 'body_type_id'],
-        nameKeys: const ['name', 'body_type_name', 'body_type', 'title', 'label'],
+        nameKeys: const [
+          'name',
+          'body_type_name',
+          'body_type',
+          'title',
+          'label'
+        ],
       );
 
   /// Fetch master body types from GET /master/body-types
   Future<List<String>> fetchMasterBodyTypes() => _fetchMasterNameList(
         ApiConfig.masterBodyTypes,
         wrapperKeys: const ['data', 'body_types', 'bodyTypes'],
-        nameKeys: const ['name', 'body_type_name', 'body_type', 'title', 'label'],
+        nameKeys: const [
+          'name',
+          'body_type_name',
+          'body_type',
+          'title',
+          'label'
+        ],
       );
 
   /// Fetch master vehicle features with IDs from GET /master/features
@@ -894,10 +1138,7 @@ class InventoryViewModel extends ChangeNotifier {
       final rawList = body is List
           ? body
           : (body is Map
-              ? (body['data'] ??
-                  body['tcs_rules'] ??
-                  body['rules'] ??
-                  const [])
+              ? (body['data'] ?? body['tcs_rules'] ?? body['rules'] ?? const [])
               : const []);
       if (rawList is List) {
         final rules = <Map<String, dynamic>>[];
@@ -965,14 +1206,16 @@ class InventoryViewModel extends ChangeNotifier {
                     '')
                 .toString()
                 .trim();
-            final rawTabs =
-                map['has_price_tabs'] ?? map['hasPriceTabs'] ?? map['price_tabs'];
+            final rawTabs = map['has_price_tabs'] ??
+                map['hasPriceTabs'] ??
+                map['price_tabs'];
             hasPriceTabs = rawTabs == true ||
                 rawTabs == 1 ||
                 rawTabs?.toString().toLowerCase() == 'true';
           }
           if (name.isNotEmpty && seen.add(name.toLowerCase())) {
-            sections.add({'id': id, 'name': name, 'hasPriceTabs': hasPriceTabs});
+            sections
+                .add({'id': id, 'name': name, 'hasPriceTabs': hasPriceTabs});
           }
         }
         return sections;
@@ -1001,7 +1244,10 @@ class InventoryViewModel extends ChangeNotifier {
     final response = await _dioClient.delete('${ApiConfig.cars}/$cleanId');
     if (response.statusCode == 200 || response.statusCode == 204) {
       _vehicles.removeWhere(
-        (v) => v.apiId == cleanId || v.id == cleanId || (localId != null && v.id == localId),
+        (v) =>
+            v.apiId == cleanId ||
+            v.id == cleanId ||
+            (localId != null && v.id == localId),
       );
       notifyListeners();
       return true;
@@ -1166,78 +1412,266 @@ class InventoryViewModel extends ChangeNotifier {
     return null;
   }
 
-  /// Create a new vehicle via POST /api/admin/cars
-  Future<bool> createVehicle({
-    required Map<String, dynamic> fields,
-    List<String> imagePaths = const [],
-  }) =>
-      _submitVehicle(
-        endpoint: ApiConfig.cars,
-        fields: fields,
-        imagePaths: imagePaths,
-      );
+  /// Extract newly created car ID from POST /api/admin/cars response body.
+  String? _extractCarIdFromResponse(dynamic body) {
+    if (body is! Map) return null;
+    final dataMap = body['data'] is Map ? body['data'] as Map : null;
+    final candidates = <Map>[
+      body,
+      if (dataMap != null) dataMap,
+      if (dataMap?['car'] is Map) dataMap!['car'] as Map,
+      if (dataMap?['vehicle'] is Map) dataMap!['vehicle'] as Map,
+      if (body['car'] is Map) body['car'] as Map,
+      if (body['vehicle'] is Map) body['vehicle'] as Map,
+      if (body['item'] is Map) body['item'] as Map,
+    ];
+    for (final m in candidates) {
+      for (final key in const ['id', 'car_id', 'vehicle_id']) {
+        final val = m[key]?.toString().trim() ?? '';
+        if (val.isNotEmpty && val.toLowerCase() != 'null' && val != '0') {
+          return val;
+        }
+      }
+    }
+    return null;
+  }
 
-  /// Update an existing vehicle via POST /api/admin/cars/{id}
-  Future<bool> updateVehicle({
-    required String carId,
-    required Map<String, dynamic> fields,
-    List<String> imagePaths = const [],
-  }) async {
-    final cleanId = carId.trim();
+  Future<void> _attachThumbnailFromPaths(
+    Map<String, dynamic> fields,
+    List<String> imagePaths,
+  ) async {
+    if (fields.containsKey('thumb_image')) return;
+    for (final path in imagePaths) {
+      final cleanPath = path.trim();
+      if (cleanPath.isEmpty ||
+          cleanPath.startsWith('http') ||
+          cleanPath.startsWith('assets/')) {
+        continue;
+      }
+      final fileName = cleanPath.split(RegExp(r'[/\\]')).last;
+      fields['thumb_image'] =
+          await MultipartFile.fromFile(cleanPath, filename: fileName);
+      break;
+    }
+  }
+
+  Future<List<MultipartFile>> _buildLocalImageFiles(
+    List<String> imagePaths,
+  ) async {
+    final files = <MultipartFile>[];
+    for (final path in imagePaths) {
+      final cleanPath = path.trim();
+      if (cleanPath.isEmpty ||
+          cleanPath.startsWith('http') ||
+          cleanPath.startsWith('assets/')) {
+        continue;
+      }
+      final fileName = cleanPath.split(RegExp(r'[/\\]')).last;
+      files.add(await MultipartFile.fromFile(cleanPath, filename: fileName));
+    }
+    return files;
+  }
+
+  /// Delete a single car gallery photo via DELETE /api/admin/cars/gallery/{id}
+  Future<bool> deleteCarGalleryImage(String imageId) async {
+    final cleanId = imageId.trim();
     if (cleanId.isEmpty) return false;
-    final endpoint = '${ApiConfig.cars}/$cleanId';
     try {
-      return await _submitVehicle(
-        endpoint: endpoint,
-        fields: fields,
-        imagePaths: imagePaths,
+      final response = await _dioClient.delete(
+        ApiConfig.carGalleryImageDelete(cleanId),
       );
+      debugPrint(
+          '[CAR_LOG] GALLERY_DELETE id=$cleanId status=${response.statusCode} data=${response.data}');
+      return response.statusCode == 200 ||
+          response.statusCode == 201 ||
+          response.statusCode == 204;
     } catch (e) {
+      debugPrint('[CAR_LOG] GALLERY_DELETE_ERR id=$cleanId error=$e');
       final msg = e.toString().toLowerCase();
-      if (msg.contains('405') || msg.contains('method not allowed')) {
-        return _submitVehicle(
-          endpoint: endpoint,
-          fields: {...fields, '_method': 'PUT'},
-          imagePaths: imagePaths,
-        );
+      if (msg.contains('404') || msg.contains('not found')) {
+        return true;
       }
       rethrow;
     }
   }
 
-  Future<bool> _submitVehicle({
-    required String endpoint,
+  /// Upload gallery photos via POST /api/admin/cars/{id}/gallery
+  Future<bool> uploadCarGallery({
+    required String carId,
+    required List<String> imagePaths,
+  }) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return false;
+
+    final files = await _buildLocalImageFiles(imagePaths);
+    debugPrint('[CAR_LOG] GALLERY id=$cleanId localFiles=${files.length}');
+    if (files.isEmpty) return true;
+
+    for (final file in files) {
+      try {
+        final response = await _dioClient.post(
+          ApiConfig.carGallery(cleanId),
+          data: FormData.fromMap({'image': file}),
+        );
+        debugPrint(
+            '[CAR_LOG] GALLERY status=${response.statusCode} data=${response.data}');
+        if (response.statusCode != 200 &&
+            response.statusCode != 201 &&
+            response.statusCode != 302) {
+          return false;
+        }
+      } catch (e) {
+        debugPrint('[CAR_LOG] GALLERY_ERR id=$cleanId error=$e');
+        rethrow;
+      }
+    }
+
+    return true;
+  }
+
+  /// Create a new vehicle via POST /api/admin/cars, then upload gallery photos
+  /// via POST /api/admin/cars/{id}/gallery when an ID is returned.
+  Future<bool> createVehicle({
     required Map<String, dynamic> fields,
     List<String> imagePaths = const [],
   }) async {
+    final payloadFields = Map<String, dynamic>.from(fields);
+    await _attachThumbnailFromPaths(payloadFields, imagePaths);
+
+    final res = await _submitVehicle(
+      endpoint: ApiConfig.cars,
+      fields: payloadFields,
+    );
+    if (!res.ok) return false;
+
+    final createdId = res.carId;
+    if (createdId != null && imagePaths.isNotEmpty) {
+      return await uploadCarGallery(
+        carId: createdId,
+        imagePaths: imagePaths,
+      );
+    }
+    return true;
+  }
+
+  /// Update an existing vehicle via POST /fmc@1357admin/cars/{id} (with safe
+  /// fallback to /api/admin/cars/{id}), then upload newly picked gallery photos
+  /// via POST /api/admin/cars/{id}/gallery.
+  Future<bool> updateVehicle({
+    required String carId,
+    required Map<String, dynamic> fields,
+    List<String> imagePaths = const [],
+    List<String> deletedGalleryImageIds = const [],
+    bool replaceThumbnail = true,
+  }) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return false;
+
+    for (final imgId in deletedGalleryImageIds) {
+      final ok = await deleteCarGalleryImage(imgId);
+      if (!ok) return false;
+    }
+
+    Future<bool> submitEndpoint(
+      String endpoint, {
+      bool putOverride = false,
+    }) async {
+      final payloadFields = Map<String, dynamic>.from(fields);
+      if (putOverride) payloadFields['_method'] = 'PUT';
+      if (replaceThumbnail) {
+        await _attachThumbnailFromPaths(payloadFields, imagePaths);
+      }
+      return (await _submitVehicle(
+        endpoint: endpoint,
+        fields: payloadFields,
+      ))
+          .ok;
+    }
+
+    Future<bool> submitWithPutFallback(String endpoint) async {
+      try {
+        return await submitEndpoint(endpoint);
+      } catch (e) {
+        final msg = e.toString().toLowerCase();
+        if (msg.contains('405') || msg.contains('method not allowed')) {
+          return await submitEndpoint(endpoint, putOverride: true);
+        }
+        rethrow;
+      }
+    }
+
+    bool updated = false;
+    try {
+      updated = await submitWithPutFallback(ApiConfig.carWebUpdate(cleanId));
+    } catch (e) {
+      debugPrint(
+          '[CAR_LOG] WEB_UPDATE_FALLBACK id=$cleanId reason=$e');
+      updated = false;
+    }
+
+    if (!updated) {
+      updated = await submitWithPutFallback('${ApiConfig.cars}/$cleanId');
+    }
+
+    if (!updated) return false;
+    return await uploadCarGallery(carId: cleanId, imagePaths: imagePaths);
+  }
+
+  Future<({bool ok, String? carId})> _submitVehicle({
+    required String endpoint,
+    required Map<String, dynamic> fields,
+  }) async {
     final formMap = <String, dynamic>{};
     fields.forEach((key, value) {
-      if (value != null && value.toString().trim().isNotEmpty) {
+      if (value is MultipartFile) {
+        formMap[key] = value;
+      } else if (value is List) {
+        if (value.every((e) => e is MultipartFile)) {
+          if (value.isNotEmpty) formMap[key] = value;
+        } else {
+          final cleaned = value
+              .map((e) => e?.toString().trim() ?? '')
+              .where((e) => e.isNotEmpty)
+              .toList();
+          if (cleaned.isNotEmpty) {
+            formMap[key] = cleaned;
+          }
+        }
+      } else if (value != null && value.toString().trim().isNotEmpty) {
         formMap[key] = value.toString().trim();
       }
     });
 
-    if (imagePaths.isNotEmpty) {
-      final files = <MultipartFile>[];
-      for (final path in imagePaths) {
-        final cleanPath = path.trim();
-        if (cleanPath.isEmpty || cleanPath.startsWith('http')) continue;
-        final fileName = cleanPath.split(RegExp(r'[/\\]')).last;
-        files.add(await MultipartFile.fromFile(cleanPath, filename: fileName));
-      }
-      if (files.isNotEmpty) {
-        formMap['images[]'] = files;
-      }
+    debugPrint(
+        '[CAR_LOG] SUBMIT endpoint=$endpoint keys=${formMap.keys.toList()} location=${formMap['location']} location_id=${formMap['location_id']} assigned_dealer_id=${formMap['assigned_dealer_id']}');
+    try {
+      final response = await _dioClient.post(
+        endpoint,
+        data: FormData.fromMap(formMap),
+      );
+      debugPrint(
+          '[CAR_LOG] SUBMIT endpoint=$endpoint status=${response.statusCode} data=${response.data}');
+
+      final dataStr = response.data is String ? response.data as String : '';
+      final lowerBody = dataStr.toLowerCase();
+      final realUriStr = response.realUri.toString().toLowerCase();
+      final isHtmlResponse =
+          lowerBody.contains('<!doctype') || lowerBody.contains('<html');
+      final isLoginRedirect = realUriStr.contains('/login');
+
+      final ok = !isHtmlResponse &&
+          !isLoginRedirect &&
+          (response.statusCode == 200 ||
+              response.statusCode == 201 ||
+              response.statusCode == 302);
+      return (
+        ok: ok,
+        carId: ok ? _extractCarIdFromResponse(response.data) : null,
+      );
+    } catch (e) {
+      debugPrint('[CAR_LOG] SUBMIT_ERR endpoint=$endpoint error=$e');
+      rethrow;
     }
-
-    final response = await _dioClient.post(
-      endpoint,
-      data: FormData.fromMap(formMap),
-    );
-
-    return response.statusCode == 200 ||
-        response.statusCode == 201 ||
-        response.statusCode == 302;
   }
 
   /// Delete an owner-listed car via DELETE /api/admin/cars/{id}
