@@ -76,96 +76,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  void _showEnquiriesSupportSheet() {
-    final stats = context.read<AdminDashboardViewModel>().data;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Enquiries & Support",
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: _isDarkMode ? Colors.white : Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF06B6D4).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.shield_outlined,
-                        color: Color(0xFF06B6D4), size: 20),
-                  ),
-                  title: Text(
-                    "Insurance Leads (${stats.insuranceLeads})",
-                    style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.w600,
-                      color: _isDarkMode ? Colors.white : Colors.black87,
-                    ),
-                  ),
-                  subtitle: Text(
-                    "View all active insurance applications",
-                    style:
-                        GoogleFonts.poppins(fontSize: 12, color: Colors.grey),
-                  ),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _navigateToInsurance();
-                  },
-                ),
-                const Divider(),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.mail_outline_rounded,
-                        color: Color(0xFF8B5CF6), size: 20),
-                  ),
-                  title: Text(
-                    "Contact Enquiries (${stats.contactEnquiries})",
-                    style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.w600,
-                      color: _isDarkMode ? Colors.white : Colors.black87,
-                    ),
-                  ),
-                  subtitle: Text(
-                    "View general customer contact requests",
-                    style:
-                        GoogleFonts.poppins(fontSize: 12, color: Colors.grey),
-                  ),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _navigateToContacts();
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildOverviewCard({
     required String title,
     required Color titleColor,
@@ -1059,7 +969,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
                         : const Color(0xFFEFF6FF),
                     accentBarColor: const Color(0xFF2563EB),
-                    onTap: () => _navigateToLeads("All"),
                   ),
                   _buildOverviewCard(
                     title: "TOTAL FILES LOGGED IN",
@@ -1073,7 +982,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ? const Color(0xFF083344)
                         : const Color(0xFFECFEFF),
                     accentBarColor: const Color(0xFF06B6D4),
-                    onTap: () => _navigateToLeads("All"),
                   ),
                   _buildOverviewCard(
                     title: "DISBURSED LEADS",
@@ -1087,7 +995,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ? const Color(0xFF064E3B).withValues(alpha: 0.3)
                         : const Color(0xFFF0FDF4),
                     accentBarColor: const Color(0xFF10B981),
-                    onTap: () => _navigateToLeads("Disbursed"),
                   ),
                   _buildOverviewCard(
                     title: "ENQUIRIES & SUPPORT",
@@ -1103,7 +1010,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ? const Color(0xFF064E3B).withValues(alpha: 0.3)
                         : const Color(0xFFF0FDFA),
                     accentBarColor: const Color(0xFF6366F1),
-                    onTap: _showEnquiriesSupportSheet,
                   ),
                 ],
               ),

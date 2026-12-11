@@ -199,15 +199,14 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
 
   Future<void> _refreshFormData() async {
     final vm = context.read<AdministratorsViewModel>();
-    final futures = <Future<void>>[
+    await Future.wait(<Future<void>>[
       vm.fetchMetaOptions(),
       vm.fetchAdministrators(),
       vm.fetchRoles(),
-    ];
-    if (widget.initialAdmin != null) {
-      futures.add(_loadExistingAdministratorDetails(widget.initialAdmin!.id));
+    ]);
+    if (mounted && widget.initialAdmin != null) {
+      await _loadExistingAdministratorDetails(widget.initialAdmin!.id);
     }
-    await Future.wait(futures);
   }
 
   void _parseAndSetModularAccess(dynamic modularAccessData) {

@@ -643,29 +643,9 @@ class _BlogsScreenState extends State<BlogsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Badges: #S.N. + Active/Inactive
+                    // Badges: Active/Inactive (Left) + S.N. (Right)
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: _isDarkMode
-                                ? const Color(0xFF334155)
-                                : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            "#${index + 1}",
-                            style: GoogleFonts.poppins(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              color:
-                                  _isDarkMode ? Colors.white70 : AppColors.text,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
                         Builder(
                           builder: (_) {
                             final isToggling =
@@ -692,13 +672,13 @@ class _BlogsScreenState extends State<BlogsScreen> {
                               onTap: isToggling
                                   ? null
                                   : () => _toggleBlogStatus(blog),
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(6),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
+                                    horizontal: 8, vertical: 2.5),
                                 decoration: BoxDecoration(
                                   color: chipBg,
-                                  borderRadius: BorderRadius.circular(4),
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: isToggling
                                     ? SizedBox(
@@ -713,13 +693,40 @@ class _BlogsScreenState extends State<BlogsScreen> {
                                         blog.status,
                                         style: GoogleFonts.poppins(
                                           fontSize: 10.5,
-                                          fontWeight: FontWeight.bold,
+                                          fontWeight: FontWeight.w700,
                                           color: chipColor,
                                         ),
                                       ),
                               ),
                             );
                           },
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _isDarkMode
+                                ? const Color(0xFF0284C7).withValues(alpha: 0.2)
+                                : const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: _isDarkMode
+                                  ? const Color(0xFF0284C7)
+                                      .withValues(alpha: 0.4)
+                                  : const Color(0xFFBFDBFE),
+                            ),
+                          ),
+                          child: Text(
+                            "${index + 1}",
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: _isDarkMode
+                                  ? const Color(0xFF38BDF8)
+                                  : const Color(0xFF0284C7),
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -730,7 +737,7 @@ class _BlogsScreenState extends State<BlogsScreen> {
                       blog.title,
                       style: GoogleFonts.poppins(
                         fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
                         color: _isDarkMode
                             ? Colors.white
                             : const Color(0xFF0F172A),
@@ -755,43 +762,70 @@ class _BlogsScreenState extends State<BlogsScreen> {
 
           // Card Footer: Author · Date (Left) + Edit & Delete Icons (Right)
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                "${blog.author} · ${blog.date}",
-                style: GoogleFonts.poppins(
-                  fontSize: 11,
-                  color: _isDarkMode
-                      ? Colors.grey.shade400
-                      : const Color(0xFF64748B),
+              Expanded(
+                child: Text(
+                  "${blog.author} · ${blog.date}",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: _isDarkMode
+                        ? Colors.white70
+                        : const Color(0xFF475569),
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   InkWell(
                     onTap: () => _showEditBlogDialog(blog),
-                    borderRadius: BorderRadius.circular(4),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: _isDarkMode
+                            ? const Color(0xFF0284C7).withValues(alpha: 0.18)
+                            : const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _isDarkMode
+                              ? const Color(0xFF0284C7).withValues(alpha: 0.45)
+                              : const Color(0xFFBFDBFE),
+                        ),
+                      ),
                       child: Icon(
                         Icons.edit_outlined,
-                        size: 18,
+                        size: 17,
                         color: _isDarkMode
-                            ? Colors.grey.shade400
-                            : const Color(0xFF64748B),
+                            ? const Color(0xFF38BDF8)
+                            : const Color(0xFF0284C7),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   InkWell(
                     onTap: () => _deleteBlog(blog),
-                    borderRadius: BorderRadius.circular(4),
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: _isDarkMode
+                            ? const Color(0xFFDC2626).withValues(alpha: 0.18)
+                            : const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _isDarkMode
+                              ? const Color(0xFFDC2626).withValues(alpha: 0.45)
+                              : const Color(0xFFFECACA),
+                        ),
+                      ),
+                      child: const Icon(
                         Icons.delete_outline,
-                        size: 18,
+                        size: 17,
                         color: Color(0xFFDC2626),
                       ),
                     ),

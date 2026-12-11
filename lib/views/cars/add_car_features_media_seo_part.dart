@@ -420,8 +420,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               width: 18,
               height: 18,
               decoration: BoxDecoration(
-                color:
-                    isSelected ? const Color(0xFF10B981) : context.cardBg,
+                color: isSelected ? const Color(0xFF10B981) : context.cardBg,
                 borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   color: isSelected
@@ -449,9 +448,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
-                  color: isHidden
-                      ? context.textMuted
-                      : context.textPrimary,
+                  color: isHidden ? context.textMuted : context.textPrimary,
                   decoration: isHidden ? TextDecoration.lineThrough : null,
                   decorationColor: context.textMuted,
                 ),
@@ -689,8 +686,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                                 onUpdated?.call();
                                 messenger.showSnackBar(
                                   SnackBar(
-                                    content:
-                                        Text("Feature updated to '$val'!"),
+                                    content: Text("Feature updated to '$val'!"),
                                     backgroundColor: const Color(0xFF008844),
                                   ),
                                 );
@@ -1347,8 +1343,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
         color: context.cardBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color:
-              hasPhotoError ? const Color(0xFFDC2626) : context.borderColor,
+          color: hasPhotoError ? const Color(0xFFDC2626) : context.borderColor,
           width: hasPhotoError ? 1.5 : 1.0,
         ),
         boxShadow: [
@@ -1475,36 +1470,34 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 final path = _uploadedImages[idx];
                 const fallbackIcon =
                     Icon(Icons.image, color: Color(0xFF64748B), size: 28);
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    GestureDetector(
-                      onTap: () => showCarImagePreviewDialog(
-                        context,
-                        _uploadedImages,
-                        initialIndex: idx,
-                      ),
-                      child: Container(
-                        width: 70,
-                        height: 70,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE2E8F0),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
-                        ),
-                        alignment: Alignment.center,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(7),
-                          child: path.startsWith('http')
-                              ? Image.network(
-                                  path,
-                                  width: 70,
-                                  height: 70,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => fallbackIcon,
-                                )
-                              : path.startsWith('assets/')
-                                  ? Image.asset(
+                return SizedBox(
+                  width: 78,
+                  height: 78,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        bottom: 0,
+                        child: GestureDetector(
+                          onTap: () => showCarImagePreviewDialog(
+                            context,
+                            _uploadedImages,
+                            initialIndex: idx,
+                          ),
+                          child: Container(
+                            width: 70,
+                            height: 70,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE2E8F0),
+                              borderRadius: BorderRadius.circular(8),
+                              border:
+                                  Border.all(color: const Color(0xFFCBD5E1)),
+                            ),
+                            alignment: Alignment.center,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(7),
+                              child: path.startsWith('http')
+                                  ? Image.network(
                                       path,
                                       width: 70,
                                       height: 70,
@@ -1512,38 +1505,52 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                                       errorBuilder: (_, __, ___) =>
                                           fallbackIcon,
                                     )
-                                  : Image.file(
-                                      File(path),
-                                      width: 70,
-                                      height: 70,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) =>
-                                          fallbackIcon,
-                                    ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: -4,
-                      right: -4,
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _uploadedImages.removeAt(idx);
-                          });
-                        },
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
+                                  : path.startsWith('assets/')
+                                      ? Image.asset(
+                                          path,
+                                          width: 70,
+                                          height: 70,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              fallbackIcon,
+                                        )
+                                      : Image.file(
+                                          File(path),
+                                          width: 70,
+                                          height: 70,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              fallbackIcon,
+                                        ),
+                            ),
                           ),
-                          padding: const EdgeInsets.all(2),
-                          child: const Icon(Icons.close,
-                              color: Colors.white, size: 12),
                         ),
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            setState(() {
+                              _removeUploadedImageAt(idx);
+                            });
+                          },
+                          child: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: const BoxDecoration(
+                              color: Colors.red,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(Icons.close,
+                                color: Colors.white, size: 13),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               }),
             ),
@@ -1887,8 +1894,8 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
           borderRadius: BorderRadius.circular(12),
           elevation: 6,
           dropdownColor: context.cardBg,
-          icon: Icon(Icons.keyboard_arrow_down_rounded,
-              color: context.textMuted),
+          icon:
+              Icon(Icons.keyboard_arrow_down_rounded, color: context.textMuted),
           style: GoogleFonts.poppins(
             fontSize: 12.5,
             color: context.textPrimary,
@@ -1937,9 +1944,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                   Icon(
                     iconData,
                     size: 17,
-                    color: isSelected
-                        ? context.accentBlue
-                        : context.textMuted,
+                    color: isSelected ? context.accentBlue : context.textMuted,
                   ),
                   const SizedBox(width: 10),
                   Expanded(

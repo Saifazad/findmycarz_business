@@ -2984,27 +2984,10 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
   void _showModelPicker() {
     final hasMfg =
         _selectedManufacturer.isNotEmpty && _selectedManufacturer != "Select";
-    List<String> defaultModels = [
-      "ALCAZAR",
-      "ALCAZAR 1.5 AT PLATINUM(O) 6S",
-      "ALCAZAR 1.5 MT PLATINUM 7S",
-      "Aura",
-      "AURA 1.2MT CNG S",
-      "AURA 1.2MT KAPPA S",
-      "Swift",
-      "Creta",
-      "Nexon",
-      "Thar",
-      "City",
-      "Fortuner",
-      "Seltos",
-      "Brezza",
-      "Baleno",
-      "Innova"
-    ];
     List<String> baseModels = hasMfg
-        ? (_modelsByManufacturer[_selectedManufacturer] ?? defaultModels)
-        : defaultModels;
+        ? List<String>.from(
+            _modelsByManufacturer[_selectedManufacturer] ?? const <String>[])
+        : <String>[];
 
     showModalBottomSheet(
       context: context,
@@ -3256,16 +3239,18 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                             ? _selectedManufacturer
                                             : (_manufacturers.isNotEmpty
                                                 ? _manufacturers.first
-                                                : "Maruti Suzuki");
+                                                : "");
                                     setState(() {
-                                      if (!_modelsByManufacturer
-                                          .containsKey(targetMfg)) {
-                                        _modelsByManufacturer[targetMfg] = [];
-                                      }
-                                      if (!_modelsByManufacturer[targetMfg]!
-                                          .contains(val)) {
-                                        _modelsByManufacturer[targetMfg]!
-                                            .insert(0, val);
+                                      if (targetMfg.isNotEmpty) {
+                                        if (!_modelsByManufacturer
+                                            .containsKey(targetMfg)) {
+                                          _modelsByManufacturer[targetMfg] = [];
+                                        }
+                                        if (!_modelsByManufacturer[targetMfg]!
+                                            .contains(val)) {
+                                          _modelsByManufacturer[targetMfg]!
+                                              .insert(0, val);
+                                        }
                                       }
                                       _selectedModel = val;
                                       if (_carNameCtrl.text.isEmpty) {

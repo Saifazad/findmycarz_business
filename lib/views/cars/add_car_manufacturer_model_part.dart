@@ -1453,11 +1453,8 @@ extension _AddCarManufacturerModelPart on _AddCarScreenState {
     final hasMfg =
         _selectedManufacturer.isNotEmpty && _selectedManufacturer != "Select";
     final models = hasMfg
-        ? (_modelsByManufacturer[_selectedManufacturer] ??
-            (_loadedModelBrands.contains(_selectedManufacturer.toLowerCase())
-                ? const <String>[]
-                : (_modelsByManufacturer["Hyundai"] ?? const <String>[])))
-        : (_isEditMode ? (_modelsByManufacturer["Hyundai"] ?? []) : <String>[]);
+        ? (_modelsByManufacturer[_selectedManufacturer] ?? const <String>[])
+        : const <String>[];
     final search = _modelSearchCtrl.text.trim().toLowerCase();
     final filtered =
         models.where((m) => m.toLowerCase().contains(search)).toList();

@@ -25,6 +25,8 @@ class AdministratorsViewModel extends ChangeNotifier {
   bool _isLoadingMeta = false;
   bool _isLoadingRoles = false;
   bool _isCreating = false;
+  Future<bool>? _inFlightMetaFuture;
+  Future<bool>? _inFlightRolesFuture;
   String? _errorMessage;
 
   String _searchQuery = "";
@@ -212,48 +214,70 @@ class AdministratorsViewModel extends ChangeNotifier {
   }
 
   /// 2. GET /api/admin/administrators/meta/options
-  Future<bool> fetchMetaOptions() async {
-    _isLoadingMeta = true;
-    notifyListeners();
+  Future<bool> fetchMetaOptions({bool forceRefresh = false}) {
+    if (!forceRefresh && _inFlightMetaFuture != null) {
+      return _inFlightMetaFuture!;
+    }
+    final future = () async {
+      _isLoadingMeta = true;
+      notifyListeners();
 
-    try {
-      final response = await _dioClient.get(ApiConfig.administratorsMeta);
+      try {
+        final response = await _dioClient.get(ApiConfig.administratorsMeta);
 
-      if (response.statusCode == 200 && response.data != null) {
-        final data = response.data['data'] ?? response.data;
-        _metaOptions = AdministratorMetaModel.fromJson(data);
-        _isLoadingMeta = false;
-        notifyListeners();
-        return true;
+        if (response.statusCode == 200 && response.data != null) {
+          final data = response.data['data'] ?? response.data;
+          _metaOptions = AdministratorMetaModel.fromJson(data);
+          _isLoadingMeta = false;
+          notifyListeners();
+          return true;
+        }
+      } catch (_) {}
+
+      _isLoadingMeta = false;
+      notifyListeners();
+      return false;
+    }();
+    _inFlightMetaFuture = future;
+    return future.whenComplete(() {
+      if (identical(_inFlightMetaFuture, future)) {
+        _inFlightMetaFuture = null;
       }
-    } catch (_) {}
-
-    _isLoadingMeta = false;
-    notifyListeners();
-    return false;
+    });
   }
 
   /// 3. GET /api/admin/roles
-  Future<bool> fetchRoles() async {
-    _isLoadingRoles = true;
-    notifyListeners();
+  Future<bool> fetchRoles({bool forceRefresh = false}) {
+    if (!forceRefresh && _inFlightRolesFuture != null) {
+      return _inFlightRolesFuture!;
+    }
+    final future = () async {
+      _isLoadingRoles = true;
+      notifyListeners();
 
-    try {
-      final response = await _dioClient.get(ApiConfig.roles);
+      try {
+        final response = await _dioClient.get(ApiConfig.roles);
 
-      if (response.statusCode == 200 && response.data != null) {
-        final parsed = CrmRoleResponse.fromJson(response.data);
-        _roles = parsed.data;
-        _totalRoles = parsed.totalRoles;
-        _isLoadingRoles = false;
-        notifyListeners();
-        return true;
+        if (response.statusCode == 200 && response.data != null) {
+          final parsed = CrmRoleResponse.fromJson(response.data);
+          _roles = parsed.data;
+          _totalRoles = parsed.totalRoles;
+          _isLoadingRoles = false;
+          notifyListeners();
+          return true;
+        }
+      } catch (_) {}
+
+      _isLoadingRoles = false;
+      notifyListeners();
+      return false;
+    }();
+    _inFlightRolesFuture = future;
+    return future.whenComplete(() {
+      if (identical(_inFlightRolesFuture, future)) {
+        _inFlightRolesFuture = null;
       }
-    } catch (_) {}
-
-    _isLoadingRoles = false;
-    notifyListeners();
-    return false;
+    });
   }
 
   /// 3.1. GET /api/admin/administrators/:id (Fetch Administrator Profile & Permissions)
@@ -420,7 +444,7 @@ class AdministratorsViewModel extends ChangeNotifier {
         );
       }
 
-      await fetchRoles();
+      await fetchRoles(forceRefresh: true);
       _isLoadingRoles = false;
       notifyListeners();
       return newRole;
@@ -497,7 +521,7 @@ class AdministratorsViewModel extends ChangeNotifier {
         payoutCategories: _metaOptions!.payoutCategories,
       );
     }
-    await fetchRoles();
+    await fetchRoles(forceRefresh: true);
     notifyListeners();
     return true;
   }
@@ -767,12 +791,17 @@ class AdministratorsViewModel extends ChangeNotifier {
 
   /// 11. Auto Login / Impersonate Staff Member
   Future<bool> autoLogin(AdministratorItem admin) async {
-    _impersonatedAdmin = admin;
+    // Reset any previously active impersonated session/token before switching
+    DioClient.setImpersonatedToken(null);
+    _impersonatedAdmin = null;
+    _impersonatedAdminModularAccess = null;
     _impersonatedProfileName = null;
     _impersonatedProfileRole = null;
     _impersonatedProfileAvatar = null;
     _isImpersonatingLoading = true;
     notifyListeners();
+
+    try {
 
     debugPrint(
         "[AUTO_LOGIN] Initiating Auto Login for #${admin.id} (${admin.fullName})");
@@ -995,14 +1024,17 @@ class AdministratorsViewModel extends ChangeNotifier {
       }
     }
 
-    // 7. Normalize and set
-    _impersonatedAdminModularAccess = _normalizeModularAccess(rawAccess);
-    debugPrint(
-        "[AUTO_LOGIN] Final normalized access keys: ${_impersonatedAdminModularAccess is Map ? (_impersonatedAdminModularAccess as Map).keys.toList() : _impersonatedAdminModularAccess}");
+      // 7. Normalize and set
+      _impersonatedAdminModularAccess = _normalizeModularAccess(rawAccess);
+      debugPrint(
+          "[AUTO_LOGIN] Final normalized access keys: ${_impersonatedAdminModularAccess is Map ? (_impersonatedAdminModularAccess as Map).keys.toList() : _impersonatedAdminModularAccess}");
 
-    _isImpersonatingLoading = false;
-    notifyListeners();
-    return true;
+      _impersonatedAdmin = admin;
+      return true;
+    } finally {
+      _isImpersonatingLoading = false;
+      notifyListeners();
+    }
   }
 
   void exitAutoLogin() {

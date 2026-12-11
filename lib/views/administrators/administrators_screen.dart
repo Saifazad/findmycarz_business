@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/administrator_model.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
@@ -51,26 +49,6 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
-  }
-
-  void _callPhone(String? phone) async {
-    if (phone == null || phone.trim().isEmpty) return;
-    final uri = Uri.parse("tel:${phone.replaceAll(' ', '')}");
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
-
-  String _formatDate(String? raw) {
-    if (raw == null || raw.isEmpty) return "N/A";
-    try {
-      final parsed = DateTime.tryParse(raw);
-      if (parsed != null) {
-        return DateFormat("dd MMM yyyy").format(parsed.toLocal());
-      }
-    } catch (_) {}
-    if (raw.contains('T')) return raw.split('T').first;
-    return raw;
   }
 
   @override
@@ -431,7 +409,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                               );
                             }
                             final admin = admins[index];
-                            return _buildAdminCard(admin);
+                            return _buildAdminCard(admin, index + 1);
                           },
                         ),
             ),
@@ -464,7 +442,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
     );
   }
 
-  Widget _buildAdminCard(AdministratorItem admin) {
+  Widget _buildAdminCard(AdministratorItem admin, int serialNumber) {
     final initial = admin.fullName.isNotEmpty ? admin.fullName[0].toUpperCase() : "A";
     final isUnapproved = admin.status == 2;
     final isActive = admin.status == 1;
@@ -561,30 +539,64 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                             ),
                           ),
                         ),
-                        if (isUnapproved)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: badgeBg,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              badgeLabel,
-                              style: GoogleFonts.poppins(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: badgeText,
+                        const SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: context.isDark
+                                    ? const Color(0xFF3B82F6)
+                                        .withValues(alpha: 0.16)
+                                    : const Color(0xFF003366)
+                                        .withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: context.accentBlue
+                                      .withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: Text(
+                                "$serialNumber",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.accentBlue,
+                                ),
                               ),
                             ),
-                          ),
+                            if (isUnapproved) ...[
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: badgeBg,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  badgeLabel,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: badgeText,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      "${admin.administratorId} • @${admin.username}",
+                      admin.administratorId,
                       style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        color: context.textMuted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: context.textSecondary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -607,32 +619,13 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                 child: Text(
                   admin.role?.name ?? "Staff Associate",
                   style: GoogleFonts.poppins(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: context.textPrimary,
                   ),
                 ),
               ),
-              if (admin.role?.code != null && admin.role!.code.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: context.isDark
-                        ? const Color(0xFF3B82F6).withValues(alpha: 0.18)
-                        : const Color(0xFF003366).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    admin.role!.code,
-                    style: GoogleFonts.poppins(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: context.accentBlue,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
+              const SizedBox(width: 8),
               // ✏️ Edit Action Button (inline with Role)
               InkWell(
                 onTap: () async {
@@ -662,14 +655,14 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.edit_outlined,
-                          size: 13, color: context.textSecondary),
+                          size: 13.5, color: context.textPrimary),
                       const SizedBox(width: 4),
                       Text(
                         "Edit",
                         style: GoogleFonts.poppins(
-                          fontSize: 11,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: context.textSecondary,
+                          color: context.textPrimary,
                         ),
                       ),
                     ],
@@ -679,91 +672,46 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
             ],
           ),
 
-          if (admin.parent != null) ...[
-            const SizedBox(height: 6),
+          if (admin.username.isNotEmpty) ...[
+            const SizedBox(height: 8),
             Row(
               children: [
-                Icon(Icons.account_tree_outlined, size: 16, color: context.textMuted),
-                const SizedBox(width: 8),
+                Icon(Icons.person_outline,
+                    size: 15.5, color: context.accentBlue),
+                const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    "Reports to: ${admin.parent!.fullName}",
+                    admin.username,
                     style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      color: context.textMuted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: context.textPrimary,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
             ),
           ],
 
-          const SizedBox(height: 6),
-
-          // Contact Details
-          Row(
-            children: [
-              if (admin.phone != null && admin.phone!.isNotEmpty) ...[
-                InkWell(
-                  onTap: () => _callPhone(admin.phone),
-                  borderRadius: BorderRadius.circular(4),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.phone_outlined, size: 15, color: Color(0xFF10B981)),
-                      const SizedBox(width: 4),
-                      Text(
-                        admin.phone!,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF10B981),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 14),
-              ],
-              if (admin.city != null && admin.city!.isNotEmpty) ...[
-                Icon(Icons.location_on_outlined, size: 15, color: context.textMuted),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    "${admin.city}${admin.state != null ? ', ${admin.state}' : ''}",
-                    style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      color: context.textMuted,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ],
-          ),
-
           if (admin.email != null && admin.email!.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            SizedBox(height: admin.username.isNotEmpty ? 5 : 8),
             Row(
               children: [
-                Icon(Icons.email_outlined, size: 15, color: context.textMuted),
-                const SizedBox(width: 6),
+                Icon(Icons.email_outlined,
+                    size: 15.5, color: context.textSecondary),
+                const SizedBox(width: 7),
                 Expanded(
                   child: Text(
                     admin.email!,
                     style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      color: context.textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: context.textPrimary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Text(
-                  _formatDate(admin.createdAt),
-                  style: GoogleFonts.poppins(
-                    fontSize: 10,
-                    color: context.textMuted,
                   ),
                 ),
               ],
@@ -1175,73 +1123,91 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
+              final rootNavigator = Navigator.of(context, rootNavigator: true);
+              final pageNavigator = Navigator.of(context);
+              final messenger = ScaffoldMessenger.of(context);
+
               Navigator.pop(ctx);
 
               // Show smooth loading dialog while permissions and details load
               showDialog(
                 context: context,
                 barrierDismissible: false,
-                builder: (lctx) => Center(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                    decoration: BoxDecoration(
-                      color: lctx.cardBg,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: lctx.isDark ? 0.35 : 0.12),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(
-                          color: Color(0xFF0284C7),
-                          strokeWidth: 3,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          "Switching to ${admin.fullName}...",
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: lctx.textPrimary,
+                builder: (lctx) => Material(
+                  type: MaterialType.transparency,
+                  child: Center(
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 40),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 20),
+                      decoration: BoxDecoration(
+                        color: lctx.cardBg,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black
+                                .withValues(alpha: lctx.isDark ? 0.35 : 0.12),
+                            blurRadius: 16,
+                            offset: const Offset(0, 4),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          "Loading assigned modules & permissions",
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            color: lctx.textMuted,
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(
+                            color: Color(0xFF0284C7),
+                            strokeWidth: 3,
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 16),
+                          Text(
+                            "Switching to ${admin.fullName}...",
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: lctx.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "Loading assigned modules & permissions",
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              color: lctx.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               );
 
-              await vm.autoLogin(admin);
+              var loadingDismissed = false;
+              var switched = false;
+              try {
+                switched = await vm.autoLogin(admin);
+              } finally {
+                if (!loadingDismissed && rootNavigator.mounted) {
+                  rootNavigator.pop();
+                  loadingDismissed = true;
+                }
+              }
 
-              if (context.mounted) {
-                Navigator.of(context, rootNavigator: true).pop(); // dismiss loading dialog
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AdministratorDashboardScreen(
-                      isImpersonating: true,
-                      impersonatedAdmin: admin,
-                    ),
+              if (switched && pageNavigator.mounted) {
+                final targetRoute = MaterialPageRoute(
+                  builder: (_) => AdministratorDashboardScreen(
+                    isImpersonating: true,
+                    impersonatedAdmin: admin,
                   ),
                 );
-                ScaffoldMessenger.of(context).showSnackBar(
+                pageNavigator.pushAndRemoveUntil(
+                  targetRoute,
+                  (route) => route.isFirst,
+                );
+                messenger.showSnackBar(
                   SnackBar(
                     content: Text(
                       "Switched session to ${admin.fullName} (@${admin.username}) 🔑",
