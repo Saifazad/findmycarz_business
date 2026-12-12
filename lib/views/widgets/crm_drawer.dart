@@ -130,7 +130,7 @@ class CrmDrawer extends StatelessWidget {
 
     return Drawer(
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-      child: Container(
+      child: Material(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         child: Column(
           children: [

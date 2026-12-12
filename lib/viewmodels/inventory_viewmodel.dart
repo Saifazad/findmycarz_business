@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../core/constants/api_config.dart';
@@ -1527,6 +1529,97 @@ class InventoryViewModel extends ChangeNotifier {
     }
 
     return true;
+  }
+
+  /// Export selected (single/multiple) or all vehicles via POST /api/admin/cars/export.
+  /// Returns a downloadable URL (or `file://` path if raw bytes are returned).
+  Future<String?> exportCars({
+    List<String>? ids,
+    String? vehicleType,
+    String? search,
+  }) async {
+    final selected = ids ??
+        vehicles
+            .where((v) => v.isSelected)
+            .map((v) => v.id.trim())
+            .where((id) => id.isNotEmpty)
+            .toList();
+
+    final payload = <String, dynamic>{
+      if (selected.isNotEmpty) ...{
+        'ids': selected,
+        'car_ids': selected,
+      },
+      if (vehicleType != null && vehicleType.trim().isNotEmpty)
+        'vehicle_type': vehicleType.trim(),
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+    };
+
+    final response = await _dioClient.post(
+      ApiConfig.carsExport,
+      data: payload.isNotEmpty ? payload : null,
+      options: Options(responseType: ResponseType.bytes),
+    );
+
+    if (response.statusCode != 200 || response.data == null) {
+      throw Exception('Export failed (${response.statusCode})');
+    }
+
+    final bytes = response.data is List<int>
+        ? response.data as List<int>
+        : <int>[];
+    final contentType =
+        (response.headers.value('content-type') ?? '').toLowerCase();
+
+    if (contentType.contains('json') ||
+        (bytes.isNotEmpty && (bytes.first == 123 || bytes.first == 91))) {
+      final text = utf8.decode(bytes, allowMalformed: true);
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        final map = Map<String, dynamic>.from(decoded);
+        final dataMap = map['data'] is Map
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : null;
+        final rawUrl = (map['download_url'] ??
+                map['export_url'] ??
+                map['file_url'] ??
+                map['url'] ??
+                dataMap?['download_url'] ??
+                dataMap?['export_url'] ??
+                dataMap?['file_url'] ??
+                dataMap?['url'] ??
+                '')
+            .toString()
+            .trim();
+        if (rawUrl.isNotEmpty) {
+          if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+            return rawUrl;
+          }
+          if (rawUrl.startsWith('/')) {
+            return 'https://awsdemo.co.in$rawUrl';
+          }
+          return '${ApiConfig.siteUrl}/$rawUrl';
+        }
+        final msg = (map['message'] ?? 'Export failed').toString();
+        throw Exception(msg);
+      }
+    }
+
+    final ext = contentType.contains('csv') ? 'csv' : 'xlsx';
+    final fileName =
+        'cars_export_${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final downloadsDir = Directory('/storage/emulated/0/Download');
+    File outFile;
+    try {
+      if (await downloadsDir.exists()) {
+        outFile = File('${downloadsDir.path}/$fileName');
+        await outFile.writeAsBytes(bytes, flush: true);
+        return 'file://${outFile.path}';
+      }
+    } catch (_) {}
+    outFile = File('${Directory.systemTemp.path}/$fileName');
+    await outFile.writeAsBytes(bytes, flush: true);
+    return 'file://${outFile.path}';
   }
 
   /// Create a new vehicle via POST /api/admin/cars, then upload gallery photos

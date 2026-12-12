@@ -347,7 +347,8 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
     final payMap = _paymentMap();
     final lead = widget.lead;
 
-    final leadCode = _pickStr(leadMap, ['lead_id', 'lead_code', 'code']);
+    final leadCode =
+        _pickStr(leadMap, ['lead_uid', 'lead_code', 'lead_id', 'code']);
     final formattedCode = leadCode.isNotEmpty
         ? (leadCode.startsWith('#') ? leadCode : '#$leadCode')
         : ((lead.leadCode != null && lead.leadCode!.isNotEmpty)
@@ -894,7 +895,8 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
                                         "Complete step-by-step chronological record of all status changes, documents uploaded, remarks, and user actions.",
                                         style: GoogleFonts.poppins(
                                           fontSize: 10.5,
-                                          color: context.textMuted,
+                                          fontWeight: FontWeight.w500,
+                                          color: context.textSecondary,
                                         ),
                                       ),
                                     ],
@@ -1260,13 +1262,14 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.access_time,
-                                size: 11, color: context.textMuted),
+                                size: 11, color: context.textSecondary),
                             const SizedBox(width: 3),
                             Text(
                               timestamp,
                               style: GoogleFonts.poppins(
                                 fontSize: 10,
-                                color: context.textMuted,
+                                fontWeight: FontWeight.w600,
+                                color: context.textSecondary,
                               ),
                             ),
                           ],
@@ -1290,7 +1293,8 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
                                 "Action Taken By: ",
                                 style: GoogleFonts.poppins(
                                   fontSize: 10,
-                                  color: context.textMuted,
+                                  fontWeight: FontWeight.w600,
+                                  color: context.textSecondary,
                                 ),
                               ),
                               const Icon(Icons.account_circle_outlined,
@@ -1404,7 +1408,8 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
                                 text: remark,
                                 style: GoogleFonts.poppins(
                                   fontSize: 11,
-                                  color: context.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                  color: context.textPrimary,
                                 ),
                               ),
                             ],
@@ -1428,7 +1433,8 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
                                   text: "Next Call Followup Scheduled: ",
                                   style: GoogleFonts.poppins(
                                     fontSize: 10.5,
-                                    color: context.textMuted,
+                                    fontWeight: FontWeight.w600,
+                                    color: context.textSecondary,
                                   ),
                                 ),
                                 TextSpan(

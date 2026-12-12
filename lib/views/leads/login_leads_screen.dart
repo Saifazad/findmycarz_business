@@ -1,12 +1,17 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
+import '../administrators/modals/document_viewer_modal.dart';
 import '../../models/crm_lead_model.dart';
 import '../../viewmodels/leads_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import 'create_loan_lead_screen.dart';
 import 'edit_loan_lead_screen.dart';
+import 'lead_timeline_screen.dart';
 
 class LoginLeadsScreen extends StatefulWidget {
   final String loanType;
@@ -25,6 +30,7 @@ class LoginLeadsScreen extends StatefulWidget {
 class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
   final TextEditingController _searchController = TextEditingController();
   final Set<String> _selectedIds = {};
+  final Set<String> _expandedLeadKeys = {};
   String _searchQuery = "";
   String _activeChip = "all"; // "all", "running", "unassigned"
 
@@ -170,6 +176,67 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
     return decimals ? "₹$formatted.00" : "₹$formatted";
   }
 
+  Future<void> _exportRtoCsv(LeadsViewModel vm) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          "Exporting leads CSV...",
+          style: GoogleFonts.poppins(fontSize: 12.5),
+        ),
+        backgroundColor: const Color(0xFF003366),
+        duration: const Duration(seconds: 15),
+      ),
+    );
+
+    try {
+      final result = await vm.exportRtoLeads();
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+
+      if (result != null && result.startsWith('http')) {
+        await DocumentViewerModal.openUrl(
+          context,
+          result,
+          mode: LaunchMode.externalApplication,
+        );
+      } else if (result != null && result.startsWith('file://')) {
+        final path = result.replaceFirst('file://', '');
+        final file = File(path);
+        if (await file.exists()) {
+          final bytes = await file.readAsBytes();
+          final fileName = path.split(Platform.pathSeparator).last;
+          final savedPath = await FilePicker.saveFile(
+            dialogTitle: 'Save Leads Export',
+            fileName: fileName,
+            bytes: bytes,
+          );
+          if (savedPath != null && mounted) {
+            _showActionMessage('File saved successfully');
+          }
+        } else if (mounted) {
+          _showActionMessage('Exported file not found');
+        }
+      } else if (mounted) {
+        _showActionMessage('Export failed: no file returned');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+            style: GoogleFonts.poppins(fontSize: 12.5),
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   void _showActionMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -313,8 +380,17 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFDCFCE7),
+                                color: context.isDark
+                                    ? const Color(0xFF1E3A8A)
+                                        .withValues(alpha: 0.35)
+                                    : const Color(0xFFEFF6FF),
                                 borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: context.isDark
+                                      ? const Color(0xFF3B82F6)
+                                          .withValues(alpha: 0.5)
+                                      : const Color(0xFFBFDBFE),
+                                ),
                               ),
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
@@ -323,7 +399,9 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                   style: GoogleFonts.poppins(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF15803D),
+                                    color: context.isDark
+                                        ? const Color(0xFF93C5FD)
+                                        : const Color(0xFF1D4ED8),
                                   ),
                                 ),
                               ),
@@ -333,8 +411,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                           Expanded(
                             flex: 4,
                             child: InkWell(
-                              onTap: () => _showActionMessage(
-                                  "Exporting ${leads.length} RTO cases..."),
+                              onTap: () => _exportRtoCsv(vm),
                               borderRadius: BorderRadius.circular(20),
                               child: Container(
                                 height: 34,
@@ -342,10 +419,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 10),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF0FDF4),
+                                  color: const Color(0xFF10B981),
                                   borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                      color: const Color(0xFFBBF7D0)),
                                 ),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
@@ -355,7 +430,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                       const Icon(
                                         Icons.description_outlined,
                                         size: 13,
-                                        color: Color(0xFF15803D),
+                                        color: Colors.white,
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
@@ -363,7 +438,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                         style: GoogleFonts.poppins(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF15803D),
+                                          color: Colors.white,
                                         ),
                                       ),
                                     ],
@@ -384,20 +459,18 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 8),
                                 decoration: BoxDecoration(
-                                  color: context.cardBg,
+                                  color: const Color(0xFF003366),
                                   borderRadius: BorderRadius.circular(20),
-                                  border:
-                                      Border.all(color: context.borderColor),
                                 ),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(
+                                      const Icon(
                                         Icons.grid_view_rounded,
                                         size: 13,
-                                        color: context.textSecondary,
+                                        color: Colors.white,
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
@@ -405,7 +478,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                         style: GoogleFonts.poppins(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
-                                          color: context.textSecondary,
+                                          color: Colors.white,
                                         ),
                                       ),
                                     ],
@@ -494,8 +567,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                           ),
                           const SizedBox(width: 8),
                           InkWell(
-                            onTap: () => _showActionMessage(
-                                "Exporting ${leads.length} leads to CSV..."),
+                            onTap: () => _exportRtoCsv(vm),
                             borderRadius: BorderRadius.circular(20),
                             child: Container(
                               height: 40,
@@ -881,121 +953,97 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-
-          // 2. Tags Row
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              if (lead.name.trim().isNotEmpty)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFFA7F3D0)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF10B981),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        lead.name,
-                        style: GoogleFonts.poppins(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF059669),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
-                ),
-                child: Text(
-                  lead.type,
-                  style: GoogleFonts.poppins(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF2563EB),
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isUnassigned
-                      ? const Color(0xFFFEF2F2)
-                      : const Color(0xFFF0FDF4),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: isUnassigned
-                        ? const Color(0xFFFECACA)
-                        : const Color(0xFFBBF7D0),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.person_outline,
-                      size: 12,
-                      color: isUnassigned
-                          ? const Color(0xFFDC2626)
-                          : const Color(0xFF059669),
+          if (lead.name.trim().isNotEmpty ||
+              lead.type.trim().isNotEmpty ||
+              (lead.caseType != null && lead.caseType!.isNotEmpty)) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (lead.name.trim().isNotEmpty)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      assignedLabel,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF10B981),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            lead.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF059669),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (lead.caseType != null && lead.caseType!.isNotEmpty)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                    ),
+                    child: Text(
+                      lead.caseType!,
                       style: GoogleFonts.poppins(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
-                        color: isUnassigned
-                            ? const Color(0xFFDC2626)
-                            : const Color(0xFF059669),
+                        color: const Color(0xFF059669),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              if (lead.caseType != null && lead.caseType!.isNotEmpty)
+                  ),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
+                    color: context.isDark
+                        ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                        : const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                    border: Border.all(
+                      color: context.isDark
+                          ? const Color(0xFF3B82F6).withValues(alpha: 0.4)
+                          : const Color(0xFFBFDBFE),
+                    ),
                   ),
                   child: Text(
-                    lead.caseType!,
+                    lead.type,
                     style: GoogleFonts.poppins(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF059669),
+                      color: const Color(0xFF2563EB),
                     ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
           Divider(height: 1, thickness: 1, color: context.borderColor),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           // 3. Phone Row + Source
           Row(
@@ -1054,27 +1102,6 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
             ],
           ),
           const SizedBox(height: 6),
-
-          // 4. Email Row
-          Row(
-            children: [
-              Icon(Icons.mail_outline, size: 14, color: context.textMuted),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  emailText,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: context.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-
-          // 5. Dealer Row + Vehicle / Reg No
           Row(
             children: [
               Icon(Icons.business_outlined, size: 14, color: context.textMuted),
@@ -1085,75 +1112,151 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
                     fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: context.textSecondary,
+                    fontWeight: FontWeight.w600,
+                    color: context.textPrimary,
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              _buildSmallChip(regNoText),
             ],
           ),
-          if (carNameText.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: context.surfaceBg,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: context.borderColor),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(Icons.mail_outline, size: 14, color: context.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  emailText,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: context.textPrimary,
+                  ),
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.directions_car_outlined,
-                      size: 13, color: context.textMuted),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      carNameText,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: context.textPrimary,
-                      ),
+            ],
+          ),
+          if (lead.city != null && lead.city!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(Icons.location_on_outlined,
+                      size: 13, color: context.textSecondary),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    lead.city!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.textPrimary,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
-          if ((lead.city != null && lead.city!.isNotEmpty) ||
-              (lead.employmentType != null &&
-                  lead.employmentType!.isNotEmpty)) ...[
+          if ((lead.employmentType != null &&
+                  lead.employmentType!.isNotEmpty) ||
+              (lead.incomeSource != null && lead.incomeSource!.isNotEmpty)) ...[
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
               runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (lead.city != null && lead.city!.isNotEmpty)
-                  Row(
+                if (lead.employmentType != null &&
+                    lead.employmentType!.isNotEmpty)
+                  _buildSmallChip(lead.employmentType!),
+                if (lead.incomeSource != null && lead.incomeSource!.isNotEmpty)
+                  _buildSmallChip(lead.incomeSource!),
+              ],
+            ),
+          ],
+          if (_expandedLeadKeys
+              .contains(lead.id.isNotEmpty ? lead.id : '${code}_$index')) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isUnassigned
+                        ? const Color(0xFFFEF2F2)
+                        : const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: isUnassigned
+                          ? const Color(0xFFFECACA)
+                          : const Color(0xFFA7F3D0),
+                    ),
+                  ),
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.location_on_outlined,
-                          size: 13, color: context.textMuted),
+                      Icon(
+                        Icons.person_outline,
+                        size: 12,
+                        color: isUnassigned
+                            ? const Color(0xFFDC2626)
+                            : const Color(0xFF059669),
+                      ),
                       const SizedBox(width: 4),
                       Text(
-                        lead.city!,
+                        assignedLabel,
                         style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          color: context.textSecondary,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: isUnassigned
+                              ? const Color(0xFFDC2626)
+                              : const Color(0xFF059669),
                         ),
                       ),
                     ],
                   ),
-                if (lead.employmentType != null &&
-                    lead.employmentType!.isNotEmpty)
-                  _buildSmallChip(lead.employmentType!),
+                ),
+                _buildSmallChip(regNoText),
               ],
             ),
+            if (carNameText.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: context.surfaceBg,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: context.borderColor),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.directions_car_outlined,
+                        size: 13, color: context.textMuted),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        carNameText,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: context.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
           const SizedBox(height: 12),
 
@@ -1280,83 +1383,125 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 10),
-
-          // 8. Call Logs & Updated Box
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: context.surfaceBg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: context.borderColor),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          if (_expandedLeadKeys
+              .contains(lead.id.isNotEmpty ? lead.id : '${code}_$index')) ...[
+            const SizedBox(height: 10),
+            // 8. Call Logs & Updated Box
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: context.surfaceBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: context.borderColor),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "CALL LOGS",
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: context.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          "Last: $remarksText | Next: $nextCallText",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: context.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        "CALL LOGS",
+                        "UPDATED",
                         style: GoogleFonts.poppins(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          color: context.textMuted,
+                          color: context.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        "Last: $remarksText | Next: $nextCallText",
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        updatedText,
                         style: GoogleFonts.poppins(
                           fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: context.textSecondary,
+                          fontWeight: FontWeight.w600,
+                          color: context.textPrimary,
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      "UPDATED",
-                      style: GoogleFonts.poppins(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: context.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      updatedText,
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: context.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 12),
 
-          // 9. Quick Actions Row
+          // 9. View More + Quick Actions Row
           Row(
             children: [
-              Text(
-                "QUICK ACTIONS",
-                style: GoogleFonts.poppins(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF64748B),
+              InkWell(
+                onTap: () {
+                  final cardKey =
+                      lead.id.isNotEmpty ? lead.id : '${code}_$index';
+                  setState(() {
+                    if (_expandedLeadKeys.contains(cardKey)) {
+                      _expandedLeadKeys.remove(cardKey);
+                    } else {
+                      _expandedLeadKeys.add(cardKey);
+                    }
+                  });
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: context.surfaceBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: context.borderColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _expandedLeadKeys.contains(
+                                lead.id.isNotEmpty ? lead.id : '${code}_$index')
+                            ? "View Less"
+                            : "View More",
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF0284C7),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        _expandedLeadKeys.contains(
+                                lead.id.isNotEmpty ? lead.id : '${code}_$index')
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: const Color(0xFF0284C7),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const Spacer(),
@@ -1381,7 +1526,12 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                 bgColor: const Color(0xFFF5F3FF),
                 borderColor: const Color(0xFFDDD6FE),
                 iconColor: const Color(0xFF7C3AED),
-                onTap: () => _showRemarksDialog(lead),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => LeadTimelineScreen(lead: lead),
+                  ),
+                ),
               ),
               const SizedBox(width: 8),
               _buildActionCircle(
