@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../viewmodels/admin_dashboard_viewmodel.dart';
+import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/admin_profile_avatar.dart';
@@ -33,7 +34,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AdminDashboardViewModel>().fetchDashboardStats();
+      final dashVM = context.read<AdminDashboardViewModel>();
+      dashVM.resetForNewSession();
+      dashVM.fetchDashboardStats();
     });
   }
 
@@ -237,7 +240,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       drawer: const CrmDrawer(),
       body: RefreshIndicator(
-        onRefresh: () => dashVM.fetchDashboardStats(),
+        onRefresh: () async {
+          final authVM = context.read<AuthViewModel>();
+          await Future.wait([
+            dashVM.fetchDashboardStats(),
+            authVM.fetchMe(),
+          ]);
+        },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),

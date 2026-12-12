@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/constants/api_config.dart';
@@ -935,6 +937,253 @@ class LeadsViewModel extends ChangeNotifier {
       return events;
     }
     return const [];
+  }
+
+  /// Fetch lead documents from GET /administrators/leads/loan/{id}/documents
+  Future<Map<String, dynamic>> fetchLeadDocuments(String leadId) async {
+    final cleanId = leadId.trim().replaceFirst('#', '');
+    if (cleanId.isEmpty) {
+      return const {
+        'lead': <String, dynamic>{},
+        'documents': <Map<String, String>>[],
+      };
+    }
+
+    final response = await _dioClient.get(ApiConfig.leadDocuments(cleanId));
+    if (response.statusCode != 200 || response.data == null) {
+      throw Exception('Failed to load lead documents (${response.statusCode})');
+    }
+
+    final decoded = _decodeIfJsonString(response.data);
+    final docs = <Map<String, String>>[];
+    Map<String, dynamic> leadMeta = {};
+
+    String normalizeUrl(String raw) {
+      final t = raw.trim();
+      if (t.isEmpty || t.toLowerCase() == 'null') return '';
+      if (t.startsWith('http://') || t.startsWith('https://')) return t;
+      if (t.startsWith('/')) return 'https://awsdemo.co.in$t';
+      return '${ApiConfig.siteUrl}/$t';
+    }
+
+    String beautifyDocKey(String rawKey) {
+      return rawKey
+          .replaceAll('_', ' ')
+          .replaceAll('-', ' ')
+          .split(' ')
+          .where((p) => p.isNotEmpty)
+          .map((p) =>
+              '${p[0].toUpperCase()}${p.length > 1 ? p.substring(1) : ''}')
+          .join(' ');
+    }
+
+    void addDocItem({
+      required String title,
+      required String url,
+      String date = '',
+      String downloadUrl = '',
+      String type = '',
+    }) {
+      final cleanUrl = normalizeUrl(url);
+      final cleanDownload =
+          downloadUrl.trim().isNotEmpty ? normalizeUrl(downloadUrl) : cleanUrl;
+      if (cleanUrl.isEmpty && cleanDownload.isEmpty) return;
+      final resolvedUrl = cleanUrl.isNotEmpty ? cleanUrl : cleanDownload;
+      final cleanTitle = title.trim().isNotEmpty
+          ? title.trim()
+          : Uri.decodeComponent(resolvedUrl.split('/').last.split('?').first);
+      docs.add({
+        'title': cleanTitle,
+        'url': resolvedUrl,
+        'download_url': cleanDownload.isNotEmpty ? cleanDownload : resolvedUrl,
+        'created_at': date.trim(),
+        'type': type.trim(),
+      });
+    }
+
+    void parseDocEntry(dynamic entry, {String? fallbackTitle}) {
+      if (entry is String) {
+        addDocItem(title: fallbackTitle ?? '', url: entry);
+        return;
+      }
+      if (entry is! Map) return;
+      final map = Map<String, dynamic>.from(entry);
+      final url = (map['url'] ??
+              map['file_url'] ??
+              map['document_url'] ??
+              map['doc_url'] ??
+              map['path'] ??
+              map['file_path'] ??
+              map['image_url'] ??
+              map['src'] ??
+              map['link'] ??
+              '')
+          .toString();
+      final downloadUrl = (map['download_url'] ?? map['download'] ?? '').toString();
+      final title = (map['title'] ??
+              map['label'] ??
+              map['document_name'] ??
+              map['doc_name'] ??
+              map['name'] ??
+              map['doc_type'] ??
+              map['type'] ??
+              fallbackTitle ??
+              '')
+          .toString();
+      final date = (map['created_at_formatted'] ??
+              map['uploaded_at_formatted'] ??
+              map['uploaded_at'] ??
+              map['created_at'] ??
+              map['updated_at'] ??
+              map['date'] ??
+              '')
+          .toString();
+      final type = (map['file_type'] ?? map['mime_type'] ?? map['ext'] ?? '')
+          .toString();
+      addDocItem(
+        title: title,
+        url: url,
+        date: date,
+        downloadUrl: downloadUrl,
+        type: type,
+      );
+    }
+
+    if (decoded is List) {
+      for (final item in decoded) {
+        parseDocEntry(item);
+      }
+    } else if (decoded is Map) {
+      final root = Map<String, dynamic>.from(decoded);
+      final dataNode = root['data'];
+      final dataMap = dataNode is Map ? Map<String, dynamic>.from(dataNode) : null;
+
+      final leadCandidate = root['lead'] ?? dataMap?['lead'];
+      if (leadCandidate is Map) {
+        leadMeta = Map<String, dynamic>.from(leadCandidate);
+      } else if (dataMap != null &&
+          (dataMap['lead_id'] != null ||
+              dataMap['lead_uid'] != null ||
+              dataMap['applicant_name'] != null ||
+              dataMap['full_name'] != null)) {
+        leadMeta = dataMap;
+      } else {
+        leadMeta = root;
+      }
+
+      final dynamic rawDocs = dataNode is List
+          ? dataNode
+          : (root['documents'] ??
+              root['docs'] ??
+              root['files'] ??
+              root['attachments'] ??
+              dataMap?['documents'] ??
+              dataMap?['docs'] ??
+              dataMap?['files'] ??
+              dataMap?['attachments']);
+
+      if (rawDocs is List) {
+        for (final item in rawDocs) {
+          parseDocEntry(item);
+        }
+      } else if (rawDocs is Map) {
+        final docMap = Map<String, dynamic>.from(rawDocs);
+        docMap.forEach((k, v) {
+          parseDocEntry(v, fallbackTitle: beautifyDocKey(k));
+        });
+      }
+    } else if (decoded is String && decoded.contains('<')) {
+      // Fallback if web route returns rendered HTML modal markup
+      final linkMatches = RegExp(
+        r'''(?:href|src)=["']([^"']+(?:storage|uploads|loan_docs|documents|\.pdf|\.jpg|\.jpeg|\.png|\.webp)[^"']*)["']''',
+        caseSensitive: false,
+      ).allMatches(decoded);
+      final seenUrls = <String>{};
+      for (final m in linkMatches) {
+        final rawUrl = (m.group(1) ?? '').trim();
+        final fullUrl = normalizeUrl(rawUrl);
+        if (fullUrl.isEmpty || seenUrls.contains(fullUrl)) continue;
+        seenUrls.add(fullUrl);
+        addDocItem(title: '', url: fullUrl);
+      }
+    }
+
+    return {
+      'lead': leadMeta,
+      'documents': docs,
+    };
+  }
+
+  /// Export RTO leads CSV via GET /api/admin/leads/export-rto
+  Future<String?> exportRtoLeads({String? status}) async {
+    final cleanStatus = status?.trim();
+    final response = await _dioClient.get(
+      ApiConfig.leadsExportRto,
+      queryParameters: (cleanStatus != null && cleanStatus.isNotEmpty)
+          ? {'status': cleanStatus}
+          : null,
+      options: Options(responseType: ResponseType.bytes),
+    );
+
+    if (response.statusCode != 200 || response.data == null) {
+      throw Exception('Export failed (${response.statusCode})');
+    }
+
+    final bytes = response.data is List<int>
+        ? response.data as List<int>
+        : <int>[];
+    final contentType =
+        (response.headers.value('content-type') ?? '').toLowerCase();
+
+    if (contentType.contains('json') ||
+        (bytes.isNotEmpty && (bytes.first == 123 || bytes.first == 91))) {
+      final text = utf8.decode(bytes, allowMalformed: true);
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        final map = Map<String, dynamic>.from(decoded);
+        final dataMap = map['data'] is Map
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : null;
+        final rawUrl = (map['download_url'] ??
+                map['export_url'] ??
+                map['file_url'] ??
+                map['url'] ??
+                dataMap?['download_url'] ??
+                dataMap?['export_url'] ??
+                dataMap?['file_url'] ??
+                dataMap?['url'] ??
+                '')
+            .toString()
+            .trim();
+        if (rawUrl.isNotEmpty) {
+          if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+            return rawUrl;
+          }
+          if (rawUrl.startsWith('/')) {
+            return 'https://awsdemo.co.in$rawUrl';
+          }
+          return '${ApiConfig.siteUrl}/$rawUrl';
+        }
+        final msg = (map['message'] ?? 'Export failed').toString();
+        throw Exception(msg);
+      }
+    }
+
+    final ext = contentType.contains('csv') ? 'csv' : 'xlsx';
+    final fileName =
+        'leads_rto_export_${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final downloadsDir = Directory('/storage/emulated/0/Download');
+    File outFile;
+    try {
+      if (await downloadsDir.exists()) {
+        outFile = File('${downloadsDir.path}/$fileName');
+        await outFile.writeAsBytes(bytes, flush: true);
+        return 'file://${outFile.path}';
+      }
+    } catch (_) {}
+    outFile = File('${Directory.systemTemp.path}/$fileName');
+    await outFile.writeAsBytes(bytes, flush: true);
+    return 'file://${outFile.path}';
   }
 
   Future<bool> updateLeadStatus(
