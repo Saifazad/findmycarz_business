@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -28,6 +30,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
   late TextEditingController _altPhoneController;
   late TextEditingController _dobController;
   String _selectedGender = "Male";
+  String? _selectedImagePath;
 
   // Change Password Form Controllers
   final _passwordFormKey = GlobalKey<FormState>();
@@ -77,10 +80,31 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
     if (!mounted) return;
     if (success && profileVM.profile != null) {
       _populateEditForm(profileVM.profile!);
+      if (profileVM.profile!.image != null &&
+          profileVM.profile!.image!.trim().isNotEmpty) {
+        await authVM.updateLocalProfile(avatarUrl: profileVM.profile!.image);
+      }
     } else {
       // Fallback with AuthViewModel data if any
       _nameController.text = authVM.userName ?? "";
       _phoneController.text = authVM.userPhone ?? "";
+    }
+  }
+
+  Future<void> _refreshProfileAndAvatar() async {
+    final profileVM = context.read<ProfileViewModel>();
+    final authVM = context.read<AuthViewModel>();
+    await Future.wait([
+      profileVM.fetchProfile(),
+      authVM.fetchMe(),
+    ]);
+    if (!mounted) return;
+    if (profileVM.profile != null) {
+      _populateEditForm(profileVM.profile!);
+      if (profileVM.profile!.image != null &&
+          profileVM.profile!.image!.trim().isNotEmpty) {
+        await authVM.updateLocalProfile(avatarUrl: profileVM.profile!.image);
+      }
     }
   }
 
@@ -130,6 +154,16 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
     }
   }
 
+  Future<void> _pickGalleryProfilePhoto() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedImagePath = picked.path);
+    }
+  }
+
   void _saveProfile() async {
     if (!_editFormKey.currentState!.validate()) return;
 
@@ -142,16 +176,22 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
       altPhone: _altPhoneController.text.trim(),
       gender: _selectedGender,
       dob: _dobController.text.trim(),
+      imagePath: _selectedImagePath,
     );
 
     if (!mounted) return;
 
     if (success) {
+      setState(() {
+        _selectedImagePath = null;
+      });
       // Sync local AuthViewModel
       await authVM.updateLocalProfile(
         name: _nameController.text.trim(),
         phone: _phoneController.text.trim(),
+        avatarUrl: profileVM.profile?.image,
       );
+      await authVM.fetchMe();
 
       if (!mounted) return;
 
@@ -273,13 +313,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
           IconButton(
             tooltip: "Refresh Profile",
             icon: Icon(Icons.refresh, color: context.accentBlue),
-            onPressed: () {
-              profileVM.fetchProfile().then((_) {
-                if (profileVM.profile != null) {
-                  _populateEditForm(profileVM.profile!);
-                }
-              });
-            },
+            onPressed: _refreshProfileAndAvatar,
           ),
         ],
         bottom: TabBar(
@@ -305,12 +339,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
             )
           : RefreshIndicator(
               color: const Color(0xFF003366),
-              onRefresh: () async {
-                await profileVM.fetchProfile();
-                if (profileVM.profile != null) {
-                  _populateEditForm(profileVM.profile!);
-                }
-              },
+              onRefresh: _refreshProfileAndAvatar,
               child: TabBarView(
                 controller: _tabController,
                 children: [
@@ -362,20 +391,24 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                 CircleAvatar(
                   radius: 36,
                   backgroundColor: Colors.white,
-                  backgroundImage: imageUrl != null && imageUrl.startsWith('http')
-                      ? NetworkImage(imageUrl)
+                  backgroundImage:
+                      imageUrl != null && imageUrl.startsWith('http')
+                          ? NetworkImage(imageUrl)
+                          : null,
+                  onBackgroundImageError:
+                      imageUrl != null && imageUrl.startsWith('http')
+                          ? (_, __) {}
+                          : null,
+                  child: (imageUrl == null || !imageUrl.startsWith('http'))
+                      ? Text(
+                          initial,
+                          style: GoogleFonts.poppins(
+                            fontSize: 30,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF003366),
+                          ),
+                        )
                       : null,
-                  onBackgroundImageError: imageUrl != null && imageUrl.startsWith('http')
-                      ? (_, __) {}
-                      : null,
-                  child: Text(
-                    initial,
-                    style: GoogleFonts.poppins(
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF003366),
-                    ),
-                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -542,6 +575,94 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                       fontSize: 12,
                       color: context.textMuted,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Profile Photo Picker Row
+                  Builder(
+                    builder: (ctx) {
+                      final currentImage = profileVM.profile?.image ??
+                          context.read<AuthViewModel>().avatarUrl;
+                      final hasLocal = _selectedImagePath != null &&
+                          _selectedImagePath!.isNotEmpty;
+                      final hasRemote = !hasLocal &&
+                          currentImage != null &&
+                          currentImage.startsWith('http');
+                      final displayName = _nameController.text.trim();
+                      final initial = displayName.isNotEmpty
+                          ? displayName[0].toUpperCase()
+                          : "A";
+                      return Row(
+                        children: [
+                          GestureDetector(
+                            onTap: _pickGalleryProfilePhoto,
+                            child: Stack(
+                              children: [
+                                CircleAvatar(
+                                  radius: 28,
+                                  backgroundColor: const Color(0xFF003366),
+                                  backgroundImage: hasLocal
+                                      ? FileImage(File(_selectedImagePath!))
+                                      : (hasRemote
+                                          ? NetworkImage(currentImage)
+                                              as ImageProvider
+                                          : null),
+                                  child: (!hasLocal && !hasRemote)
+                                      ? Text(
+                                          initial,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                Positioned(
+                                  right: 0,
+                                  bottom: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: const Color(0xFF003366),
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.camera_alt,
+                                      size: 11,
+                                      color: Color(0xFF003366),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _pickGalleryProfilePhoto,
+                              icon: const Icon(
+                                Icons.camera_alt_outlined,
+                                size: 17,
+                              ),
+                              label: Text(
+                                hasLocal
+                                    ? "Photo Selected (Tap to change)"
+                                    : "Change Profile Photo",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 18),
 

@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/api_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../administrators/modals/document_viewer_modal.dart';
 import '../../models/inventory_vehicle_model.dart';
 import '../../viewmodels/inventory_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -425,27 +427,60 @@ class _CarsScreenState extends State<CarsScreen> {
     );
   }
 
-  void _exportToExcel() {
+  Future<void> _exportToExcel() async {
     final inventoryVm = context.read<InventoryViewModel>();
-    final selectedCount = inventoryVm.selectedCount;
+    final selectedIds = inventoryVm.vehicles
+        .where((v) => v.isSelected)
+        .map((v) => v.id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+    final selectedCount = selectedIds.length;
     final totalCount = inventoryVm.vehicles.length;
-    final message = selectedCount > 0
-        ? "Exporting $selectedCount selected vehicles to Excel..."
-        : "Exporting all $totalCount vehicles to Excel...";
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
       SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_outline,
-                color: Colors.white, size: 20),
-            const SizedBox(width: 10),
-            Text(message, style: GoogleFonts.poppins(fontSize: 13)),
-          ],
+        content: Text(
+          selectedCount > 0
+              ? "Exporting $selectedCount selected vehicles..."
+              : "Exporting all $totalCount vehicles...",
+          style: GoogleFonts.poppins(fontSize: 13),
         ),
         backgroundColor: AppColors.primary,
-        duration: const Duration(seconds: 2),
+        duration: const Duration(seconds: 15),
       ),
     );
+
+    try {
+      final result = await inventoryVm.exportCars(
+        ids: selectedIds,
+        search: _searchController.text.trim(),
+      );
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+
+      if (result != null && result.startsWith('http')) {
+        await DocumentViewerModal.openUrl(
+          context,
+          result,
+          mode: LaunchMode.externalApplication,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+            style: GoogleFonts.poppins(fontSize: 12.5),
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -566,9 +601,9 @@ class _CarsScreenState extends State<CarsScreen> {
             color: _isDarkMode ? Colors.white : const Color(0xFF0F172A),
           ),
         ),
-        actions: [
-          const AdminProfileAvatar(),
-          const SizedBox(width: 14),
+        actions: const [
+          AdminProfileAvatar(),
+          SizedBox(width: 14),
         ],
       ),
       body: PagingListener<int, InventoryVehicle>(

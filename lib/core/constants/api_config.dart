@@ -21,6 +21,7 @@ class ApiConfig {
   static const String usersHierarchy = "/users/meta/hierarchy";
   static const String crmLeads = "/leads";
   static const String crmLeadsStats = "/leads/stats";
+  static const String leadsExportRto = "/leads/export-rto";
   static const String insuranceLeads = "/leads/insurance";
   static const String contactLeads = "/leads/contact";
   static const String updateLeadStatus = "/leads/update-status";
@@ -29,6 +30,8 @@ class ApiConfig {
       "$siteUrl/fmc@1357admin/leads/ajax/cities";
   static const String leadUpdateCardSeen =
       "$siteUrl/fmc@1357admin/leads/loan/update-card-seen";
+  static String leadDocuments(String leadId) =>
+      "$siteUrl/administrators/leads/loan/$leadId/documents";
 
   // Legacy / Master Fallbacks
   static const String cars = "/cars";
@@ -38,6 +41,7 @@ class ApiConfig {
       "/cars/gallery/$imageId";
   static String carToggleField(String id) => "/cars/$id/toggle-field";
   static const String carsStats = "/cars/stats";
+  static const String carsExport = "/cars/export";
   static const String carsMyInventory = "/cars/my-inventory";
   static const String carsOwnerListed = "/cars/owner-listed";
   static const String outwardPayouts = "/payout/outward-list";

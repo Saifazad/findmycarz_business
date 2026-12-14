@@ -13,15 +13,10 @@ import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/admin_profile_avatar.dart';
 import '../leads/leads_list_screen.dart';
-import '../leads/edit_loan_lead_screen.dart';
-import '../leads/insurance_leads_screen.dart';
+import '../leads/lead_documents_screen.dart';
+import '../leads/lead_timeline_screen.dart';
 import '../cars/cars_screen.dart';
-import '../cars/my_inventory_screen.dart';
 import '../cars/owner_listed_cars_screen.dart';
-import '../contact/contact_screen.dart';
-import '../content_management/blogs_screen.dart';
-import '../user_management/users_screen.dart';
-import '../administrators/administrators_screen.dart';
 import '../profile/admin_profile_screen.dart';
 import '../auth/login_screen.dart';
 
@@ -47,6 +42,7 @@ class _AdministratorDashboardScreenState
   bool _isLoadingDashboardLeads = false;
   bool _leadsInitialized = false;
   bool _isApplyingFilter = false;
+  bool _isFiltersExpanded = false;
   final Set<String> _expandedLeadKeys = {};
 
   // Pending dashboard filter inputs
@@ -109,7 +105,11 @@ class _AdministratorDashboardScreenState
   Future<void> _refreshDashboardData() async {
     final dashVM = context.read<AdminDashboardViewModel>();
     final leadsVM = context.read<LeadsViewModel>();
-    await dashVM.fetchDashboardStats();
+    final authVM = context.read<AuthViewModel>();
+    await Future.wait([
+      dashVM.fetchDashboardStats(),
+      authVM.fetchMe(),
+    ]);
     if (!mounted) return;
     if (_isInitialDashboardLoad) {
       setState(() {
@@ -893,93 +893,176 @@ class _AdministratorDashboardScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (int i = 0; i < filterFields.length; i += 2) ...[
-            if (i > 0) const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(child: filterFields[i]),
-                const SizedBox(width: 10),
-                if (i + 1 < filterFields.length)
-                  Expanded(child: filterFields[i + 1])
-                else
-                  const Expanded(child: SizedBox()),
-              ],
-            ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 36,
-                  child: ElevatedButton.icon(
-                    onPressed: _isApplyingFilter ? null : _applyDashboardFilter,
-                    icon: _isApplyingFilter
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.filter_alt_outlined,
-                            size: 15,
-                            color: Colors.white,
-                          ),
-                    label: Text(
-                      'Filter',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0EA5E9),
-                      disabledBackgroundColor:
-                          const Color(0xFF0EA5E9).withValues(alpha: 0.6),
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+          InkWell(
+            onTap: () {
+              setState(() {
+                _isFiltersExpanded = !_isFiltersExpanded;
+              });
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.filter_alt_outlined,
+                    size: 16,
+                    color: _isDarkMode
+                        ? const Color(0xFF38BDF8)
+                        : const Color(0xFF003366),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Filters',
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SizedBox(
-                  height: 36,
-                  child: OutlinedButton.icon(
-                    onPressed: _isApplyingFilter ? null : _resetDashboardFilter,
-                    icon: Icon(
-                      Icons.close_rounded,
-                      size: 15,
+                  if (_hasActiveFilters) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF003366).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Active',
+                        style: GoogleFonts.poppins(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: _isDarkMode
+                              ? const Color(0xFF38BDF8)
+                              : const Color(0xFF003366),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  AnimatedRotation(
+                    turns: _isFiltersExpanded ? 0.5 : 0.0,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeInOut,
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 20,
                       color: hintColor,
                     ),
-                    label: Text(
-                      'Reset',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: hintColor,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: fieldBg,
-                      side: BorderSide(color: borderColor),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: _isFiltersExpanded
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 10),
+                      for (int i = 0; i < filterFields.length; i += 2) ...[
+                        if (i > 0) const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(child: filterFields[i]),
+                            const SizedBox(width: 10),
+                            if (i + 1 < filterFields.length)
+                              Expanded(child: filterFields[i + 1])
+                            else
+                              const Expanded(child: SizedBox()),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 36,
+                              child: ElevatedButton.icon(
+                                onPressed: _isApplyingFilter
+                                    ? null
+                                    : _applyDashboardFilter,
+                                icon: _isApplyingFilter
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.filter_alt_outlined,
+                                        size: 15,
+                                        color: Colors.white,
+                                      ),
+                                label: Text(
+                                  'Filter',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF003366),
+                                  disabledBackgroundColor:
+                                      const Color(0xFF003366)
+                                          .withValues(alpha: 0.6),
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: SizedBox(
+                              height: 36,
+                              child: OutlinedButton.icon(
+                                onPressed: _isApplyingFilter
+                                    ? null
+                                    : _resetDashboardFilter,
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  size: 15,
+                                  color: hintColor,
+                                ),
+                                label: Text(
+                                  'Reset',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: hintColor,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: fieldBg,
+                                  side: BorderSide(color: borderColor),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink(),
           ),
         ],
       ),
@@ -1112,72 +1195,15 @@ class _AdministratorDashboardScreenState
     return "Live Count";
   }
 
-  VoidCallback? _mapCardOnTap(String key) {
-    final k = key.toLowerCase();
-    if (k.contains('owner_car') || k.contains('owner_listed')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const OwnerListedCarsScreen()),
-          );
-    }
-    if (k.contains('inventory')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const MyInventoryScreen()),
-          );
-    }
-    if (k.contains('car')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CarsScreen()),
-          );
-    }
-    if (k.contains('insurance')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const InsuranceLeadsScreen()),
-          );
-    }
-    if (k.contains('contact')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ContactScreen()),
-          );
-    }
-    if (k.contains('login')) return () => _navigateToLeads("LOGIN");
-    if (k.contains('approved')) return () => _navigateToLeads("APPROVED");
-    if (k.contains('disbursed')) return () => _navigateToLeads("DISBURSED");
-    if (k.contains('lead') || k.contains('rto') || k.contains('pdd')) {
-      return () => _navigateToLeads("ALL");
-    }
-    if (k.contains('admin')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AdministratorsScreen()),
-          );
-    }
-    if (k.contains('user')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const UsersScreen()),
-          );
-    }
-    return null;
-  }
-
   Widget _buildStatBox({
     required String title,
     required String count,
     required String subtitle,
     required IconData icon,
     required Color color,
-    VoidCallback? onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(12),
+    return Container(
+      padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -1252,7 +1278,6 @@ class _AdministratorDashboardScreenState
               ),
             ),
           ],
-        ),
       ),
     );
   }
@@ -2434,7 +2459,7 @@ class _AdministratorDashboardScreenState
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => EditLoanLeadScreen(lead: lead),
+                      builder: (_) => LeadDocumentsScreen(lead: lead),
                     ),
                   ),
                   borderRadius: BorderRadius.circular(8),
@@ -2453,7 +2478,12 @@ class _AdministratorDashboardScreenState
                 ),
                 const SizedBox(width: 6),
                 InkWell(
-                  onTap: () => _showLeadHistoryDialog(lead),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => LeadTimelineScreen(lead: lead),
+                    ),
+                  ),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     padding: const EdgeInsets.all(7),
@@ -2586,7 +2616,6 @@ class _AdministratorDashboardScreenState
             subtitle: _mapCardSubtitle(card),
             icon: _mapCardIcon(card.icon, card.key),
             color: _mapCardColor(card.color),
-            onTap: _mapCardOnTap(card.key),
           ),
         );
       }
@@ -2599,10 +2628,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Full Fleet",
             icon: Icons.directions_car_rounded,
             color: const Color(0xFF0284C7),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CarsScreen()),
-            ),
           ),
         );
         allowedStatBoxes.add(
@@ -2612,10 +2637,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Ready for Sale",
             icon: Icons.check_circle_outline_rounded,
             color: const Color(0xFF10B981),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CarsScreen()),
-            ),
           ),
         );
       }
@@ -2627,10 +2648,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Stock Control",
             icon: Icons.warehouse_rounded,
             color: const Color(0xFF8B5CF6),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const MyInventoryScreen()),
-            ),
           ),
         );
       }
@@ -2642,7 +2659,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Logged Files",
             icon: Icons.assignment_turned_in_rounded,
             color: const Color(0xFFF59E0B),
-            onTap: () => _navigateToLeads("ALL"),
           ),
         );
       }
@@ -2654,10 +2670,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Active Leads",
             icon: Icons.shield_outlined,
             color: const Color(0xFF06B6D4),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const InsuranceLeadsScreen()),
-            ),
           ),
         );
       }
@@ -2669,10 +2681,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Content Hub",
             icon: Icons.article_outlined,
             color: const Color(0xFF8B5CF6),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const BlogsScreen()),
-            ),
           ),
         );
       }
@@ -2734,6 +2742,8 @@ class _AdministratorDashboardScreenState
                   adminVM.exitAutoLogin();
                   Navigator.pop(context);
                 } else {
+                  adminVM.exitAutoLogin();
+                  dashVM.resetForNewSession();
                   await authVM.logout();
                   if (context.mounted) {
                     Navigator.pushAndRemoveUntil(
@@ -2971,18 +2981,30 @@ class _AdministratorDashboardScreenState
                             Expanded(
                               child: ElevatedButton.icon(
                                 onPressed: () => _navigateToLeads("ALL"),
-                                icon: const Icon(Icons.assignment_outlined,
-                                    size: 15, color: Color(0xFF003366)),
+                                icon: Icon(
+                                  Icons.assignment_outlined,
+                                  size: 15,
+                                  color: _isDarkMode
+                                      ? const Color(0xFF22C55E)
+                                      : const Color(0xFF003366),
+                                ),
                                 label: Text(
                                   "My Leads Hub",
                                   style: GoogleFonts.poppins(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF003366),
+                                    color: _isDarkMode
+                                        ? const Color(0xFF22C55E)
+                                        : const Color(0xFF003366),
                                   ),
                                 ),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white,
+                                  backgroundColor: _isDarkMode
+                                      ? const Color(0xFF2B2D30)
+                                      : Colors.white,
+                                  foregroundColor: _isDarkMode
+                                      ? const Color(0xFF22C55E)
+                                      : const Color(0xFF003366),
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 9),
                                   minimumSize: const Size(0, 38),
@@ -3009,19 +3031,34 @@ class _AdministratorDashboardScreenState
                                             : const OwnerListedCarsScreen()),
                                   );
                                 },
-                                icon: const Icon(Icons.directions_car_outlined,
-                                    size: 15, color: Colors.white),
+                                icon: Icon(
+                                  Icons.directions_car_outlined,
+                                  size: 15,
+                                  color: _isDarkMode
+                                      ? const Color(0xFF22C55E)
+                                      : Colors.white,
+                                ),
                                 label: Text(
                                   "View Cars",
                                   style: GoogleFonts.poppins(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                                    color: _isDarkMode
+                                        ? const Color(0xFF22C55E)
+                                        : Colors.white,
                                   ),
                                 ),
                                 style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(
-                                      color: Colors.white38, width: 1.2),
+                                  backgroundColor: _isDarkMode
+                                      ? const Color(0xFF2B2D30)
+                                      : Colors.transparent,
+                                  foregroundColor: _isDarkMode
+                                      ? const Color(0xFF22C55E)
+                                      : Colors.white,
+                                  side: _isDarkMode
+                                      ? BorderSide.none
+                                      : const BorderSide(
+                                          color: Colors.white38, width: 1.2),
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 9),
                                   minimumSize: const Size(0, 38),
