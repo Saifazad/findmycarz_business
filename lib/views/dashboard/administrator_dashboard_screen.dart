@@ -50,8 +50,14 @@ class _AdministratorDashboardScreenState
   @override
   void initState() {
     super.initState();
+    final dashVM = context.read<AdminDashboardViewModel>();
+    final adminVM = context.read<AdministratorsViewModel>();
+    final isImpersonating = widget.isImpersonating || adminVM.isImpersonating;
+    if (dashVM.hasData && (!isImpersonating || !adminVM.isImpersonatingLoading)) {
+      _isInitialDashboardLoad = false;
+    }
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final adminVM = context.read<AdministratorsViewModel>();
       final staff = widget.impersonatedAdmin ?? adminVM.impersonatedAdmin;
       if (staff != null && adminVM.impersonatedAdminModularAccess == null) {
         await adminVM.autoLogin(staff);
@@ -61,10 +67,10 @@ class _AdministratorDashboardScreenState
     });
   }
 
-  Future<void> _refreshDashboardData() async {
+  Future<void> _refreshDashboardData({bool forceRefresh = false}) async {
     final dashVM = context.read<AdminDashboardViewModel>();
     final leadsVM = context.read<LeadsViewModel>();
-    await dashVM.fetchDashboardStats();
+    await dashVM.fetchDashboardStats(forceRefresh: forceRefresh);
     if (!mounted) return;
     if (_isInitialDashboardLoad) {
       setState(() {

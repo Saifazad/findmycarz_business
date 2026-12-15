@@ -212,7 +212,8 @@ class AdministratorsViewModel extends ChangeNotifier {
   }
 
   /// 2. GET /api/admin/administrators/meta/options
-  Future<bool> fetchMetaOptions() async {
+  Future<bool> fetchMetaOptions({bool forceRefresh = false}) async {
+    if (!forceRefresh && _metaOptions != null) return true;
     _isLoadingMeta = true;
     notifyListeners();
 
@@ -234,7 +235,8 @@ class AdministratorsViewModel extends ChangeNotifier {
   }
 
   /// 3. GET /api/admin/roles
-  Future<bool> fetchRoles() async {
+  Future<bool> fetchRoles({bool forceRefresh = false}) async {
+    if (!forceRefresh && _roles.isNotEmpty) return true;
     _isLoadingRoles = true;
     notifyListeners();
 

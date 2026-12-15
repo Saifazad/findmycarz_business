@@ -26,6 +26,7 @@ class LeadsViewModel extends ChangeNotifier {
   List<Map<String, String>> _ajaxCities = [];
   List<Map<String, String>> _metaCities = [];
   bool _isLoadingCities = false;
+  DateTime? _lastFetched;
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -54,7 +55,15 @@ class LeadsViewModel extends ChangeNotifier {
     }).toList();
   }
 
-  Future<void> fetchLeads({String? type}) async {
+  Future<void> fetchLeads({String? type, bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        type == null &&
+        _leads.isNotEmpty &&
+        _lastFetched != null &&
+        DateTime.now().difference(_lastFetched!) < const Duration(seconds: 45)) {
+      return;
+    }
+
     _isLoading = true;
     _errorMessage = null;
     _summaryTotalLeads = 0;
@@ -170,6 +179,7 @@ class LeadsViewModel extends ChangeNotifier {
       } while (currentPage <= lastPage);
 
       _leads = allLeads;
+      _lastFetched = DateTime.now();
       await _fetchLeadsStatsInternal(type: type);
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');

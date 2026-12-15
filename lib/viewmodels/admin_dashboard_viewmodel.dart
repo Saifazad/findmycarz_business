@@ -9,6 +9,7 @@ class AdminDashboardViewModel extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   AdminDashboardModel _data = AdminDashboardModel();
+  DateTime? _lastFetched;
 
   // Active Filters
   String? _selectedLeadStatus;
@@ -22,6 +23,7 @@ class AdminDashboardViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   AdminDashboardModel get data => _data;
   String? get selectedLeadStatus => _selectedLeadStatus;
+  bool get hasData => _data.totalCars > 0 || _data.cards.isNotEmpty || _data.recentLeads.isNotEmpty;
 
   Future<void> fetchDashboardStats({
     String? leadStatus,
@@ -29,7 +31,23 @@ class AdminDashboardViewModel extends ChangeNotifier {
     String? toDate,
     int? smId,
     int? agentId,
+    bool forceRefresh = false,
   }) async {
+    final bool hasNewFilters = leadStatus != null ||
+        fromDate != null ||
+        toDate != null ||
+        smId != null ||
+        agentId != null;
+
+    // Cache Guard: Avoid redundant network requests if fetched recently and no new filters applied
+    if (!forceRefresh &&
+        !hasNewFilters &&
+        _lastFetched != null &&
+        hasData &&
+        DateTime.now().difference(_lastFetched!) < const Duration(seconds: 45)) {
+      return;
+    }
+
     _isLoading = true;
     _errorMessage = null;
     if (leadStatus != null) _selectedLeadStatus = leadStatus;
@@ -59,10 +77,13 @@ class AdminDashboardViewModel extends ChangeNotifier {
 
       if (response.statusCode == 200 && response.data != null) {
         _data = AdminDashboardModel.fromJson(response.data);
+        _lastFetched = DateTime.now();
       }
     } catch (e) {
       _errorMessage = e.toString().replaceFirst("Exception: ", "");
-      _data = AdminDashboardModel();
+      if (!hasData) {
+        _data = AdminDashboardModel();
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -71,18 +92,18 @@ class AdminDashboardViewModel extends ChangeNotifier {
 
   void setLeadStatusFilter(String? status) {
     _selectedLeadStatus = status == "All" ? null : status;
-    fetchDashboardStats();
+    fetchDashboardStats(forceRefresh: true);
   }
 
   void setDateRangeFilter(String? fromDate, String? toDate) {
     _fromDate = fromDate;
     _toDate = toDate;
-    fetchDashboardStats();
+    fetchDashboardStats(forceRefresh: true);
   }
 
   void setMonthFilter(String? monthKey) {
     final clean = monthKey?.trim();
     _selectedMonth = (clean == null || clean.isEmpty) ? null : clean;
-    fetchDashboardStats();
+    fetchDashboardStats(forceRefresh: true);
   }
 }

@@ -334,7 +334,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       drawer: const CrmDrawer(),
       body: RefreshIndicator(
-        onRefresh: () => dashVM.fetchDashboardStats(),
+        onRefresh: () => dashVM.fetchDashboardStats(forceRefresh: true),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
