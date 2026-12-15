@@ -58,6 +58,8 @@ class _LoginScreenState extends State<LoginScreen> {
               authVM.errorMessage ?? "Invalid credentials. Please try again."),
           backgroundColor: Colors.redAccent.shade700,
           behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           duration: const Duration(seconds: 4),
         ),
       );
@@ -70,21 +72,41 @@ class _LoginScreenState extends State<LoginScreen> {
     required IconData prefixIcon,
     Widget? suffixIcon,
   }) {
-    const borderRadius = BorderRadius.all(Radius.circular(10));
-    final borderSide = BorderSide(color: context.borderColor);
-    final focusedBorderSide =
-        BorderSide(color: context.accentBlue, width: 1.3);
+    final borderRadius = BorderRadius.circular(16);
+    final borderSide = BorderSide(
+      color: context.isDark ? const Color(0xFF334155) : const Color(0xFFC0CFE0),
+      width: 1.1,
+    );
+    final focusedBorderSide = BorderSide(
+      color: context.isDark ? const Color(0xFF60A5FA) : const Color(0xFF003366),
+      width: 1.6,
+    );
     return InputDecoration(
       hintText: hint,
       hintStyle: GoogleFonts.poppins(
-        fontSize: 13.5,
-        color: context.textMuted,
+        fontSize: 14,
+        color: context.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+        fontWeight: FontWeight.w400,
       ),
-      prefixIcon: Icon(prefixIcon, size: 19, color: context.textMuted),
-      suffixIcon: suffixIcon,
+      prefixIcon: Padding(
+        padding: const EdgeInsets.only(left: 16, right: 12),
+        child: Icon(
+          prefixIcon,
+          size: 20,
+          color: context.isDark ? const Color(0xFF60A5FA) : const Color(0xFF003366),
+        ),
+      ),
+      prefixIconConstraints:
+          const BoxConstraints(minWidth: 48, minHeight: 48),
+      suffixIcon: suffixIcon != null
+          ? Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: suffixIcon,
+            )
+          : null,
       filled: true,
-      fillColor: context.cardBg,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      fillColor: context.isDark ? const Color(0xFF1E293B) : Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: borderRadius,
         borderSide: borderSide,
@@ -97,22 +119,14 @@ class _LoginScreenState extends State<LoginScreen> {
         borderRadius: borderRadius,
         borderSide: focusedBorderSide,
       ),
-    );
-  }
-
-  Widget _wrapFieldShadow({required BuildContext context, required Widget child}) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: context.isDark ? 0.22 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+      errorBorder: OutlineInputBorder(
+        borderRadius: borderRadius,
+        borderSide: const BorderSide(color: Colors.redAccent, width: 1.2),
       ),
-      child: child,
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: borderRadius,
+        borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
+      ),
     );
   }
 
@@ -122,244 +136,192 @@ class _LoginScreenState extends State<LoginScreen> {
     final authVM = context.watch<AuthViewModel>();
 
     return Scaffold(
-      backgroundColor: context.scaffoldBg,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: context.isDark
-                      ? const [
-                          Color(0xFF0F172A),
-                          Color(0xFF1E293B),
-                          Color(0xFF0F172A),
-                        ]
-                      : const [
-                          Color(0xFFF8FAFC),
-                          Color(0xFFFFFFFF),
-                          Color(0xFFF1F5F9),
-                        ],
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // App Icon / Logo
-                      Center(
-                        child: Container(
-                          width: 120,
-                          height: 120,
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: context.cardBg,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: context.borderColor,
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: context.accentBlue.withValues(
-                                    alpha: context.isDark ? 0.25 : 0.12),
-                                blurRadius: 18,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: context.cardBg,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: context.borderColor,
-                                width: 1,
-                              ),
-                            ),
-                            child: ClipOval(
-                              child: Image.asset(
-                                'assets/images/app_logo.png',
-                                fit: BoxFit.contain,
-                                filterQuality: FilterQuality.high,
-                              ),
-                            ),
-                          ),
-                        ),
+      backgroundColor: context.isDark ? const Color(0xFF0F172A) : const Color(0xFFFCFDFF),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Official Brand Logo
+                    Center(
+                      child: Image.asset(
+                        'assets/images/app_logo.png',
+                        width: 195,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
                       ),
-                      const SizedBox(height: 18),
+                    ),
+                    const SizedBox(height: 10),
 
-                      // Title & Subtitle
-                      Text(
-                        "Find My Carz",
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.poppins(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: context.accentBlue,
-                        ),
+                    // Portal Subtitle
+                    Text(
+                      "BUSINESS & CRM PORTAL",
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: context.isDark
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF476282),
+                        letterSpacing: 2.8,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        "BUSINESS & CRM PORTAL",
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: context.textMuted,
-                          letterSpacing: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 28),
+                    ),
+                    const SizedBox(height: 38),
 
-                      // Email or Staff ID
-                      _wrapFieldShadow(
+                    // Email or Staff ID Field
+                    TextFormField(
+                      controller: _loginController,
+                      style: GoogleFonts.poppins(
+                        fontSize: 14.5,
+                        color: context.textPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      decoration: _buildFieldDecoration(
                         context: context,
-                        child: TextFormField(
-                          controller: _loginController,
-                          style: GoogleFonts.poppins(
-                              fontSize: 14, color: context.textPrimary),
-                          decoration: _buildFieldDecoration(
-                            context: context,
-                            hint: "Email or Staff ID",
-                            prefixIcon: Icons.email_outlined,
-                          ),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) {
-                              return "Please enter your username or email";
-                            }
-                            return null;
-                          },
-                        ),
+                        hint: "Email or Staff ID",
+                        prefixIcon: Icons.mail_outline_rounded,
                       ),
-                      const SizedBox(height: 14),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return "Please enter your username or email";
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
 
-                      // Password
-                      _wrapFieldShadow(
+                    // Password Field
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      style: GoogleFonts.poppins(
+                        fontSize: 14.5,
+                        color: context.textPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      decoration: _buildFieldDecoration(
                         context: context,
-                        child: TextFormField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          style: GoogleFonts.poppins(
-                              fontSize: 14, color: context.textPrimary),
-                          decoration: _buildFieldDecoration(
-                            context: context,
-                            hint: "Password",
-                            prefixIcon: Icons.lock_outline,
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                                size: 20,
-                                color: context.textMuted,
-                              ),
-                              onPressed: () => setState(
-                                  () => _obscurePassword = !_obscurePassword),
-                            ),
+                        hint: "Password",
+                        prefixIcon: Icons.lock_outline_rounded,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            size: 20,
+                            color: context.isDark
+                                ? const Color(0xFF60A5FA)
+                                : const Color(0xFF003366),
                           ),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) {
-                              return "Please enter your password";
-                            }
-                            return null;
-                          },
+                          onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword),
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return "Please enter your password";
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
 
-                      if (authVM.errorMessage != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Text(
-                            authVM.errorMessage!,
-                            style: GoogleFonts.poppins(
-                                color: Colors.redAccent, fontSize: 12),
-                            textAlign: TextAlign.center,
+                    if (authVM.errorMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Text(
+                          authVM.errorMessage!,
+                          style: GoogleFonts.poppins(
+                            color: Colors.redAccent,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
                           ),
+                          textAlign: TextAlign.center,
                         ),
+                      ),
 
-                      const SizedBox(height: 6),
+                    const SizedBox(height: 8),
 
-                      // Login Button
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Color(0xFF004080),
-                              Color(0xFF002855),
-                            ],
+                    // Login Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: authVM.isLoading ? null : _handleLogin,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF003366),
+                          disabledBackgroundColor:
+                              const Color(0xFF003366).withValues(alpha: 0.6),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
                           ),
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF003366)
-                                  .withValues(alpha: 0.28),
-                              blurRadius: 12,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
+                          elevation: 2,
+                          shadowColor: const Color(0xFF003366)
+                              .withValues(alpha: 0.3),
                         ),
-                        child: ElevatedButton(
-                          onPressed: authVM.isLoading ? null : _handleLogin,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            disabledBackgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: authVM.isLoading
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white),
-                                )
-                              : Text(
-                                  "Login",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                        child: authVM.isLoading
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: Colors.white,
                                 ),
-                        ),
+                              )
+                            : Text(
+                                "Login",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
                       ),
-                      const SizedBox(height: 20),
+                    ),
+                    const SizedBox(height: 28),
 
-                      Text(
-                        "This application is strictly for authorized personnel and registered business partners of Find My Carz.",
-                        textAlign: TextAlign.center,
+                    // Footer Text
+                    RichText(
+                      textAlign: TextAlign.center,
+                      text: TextSpan(
                         style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          color: const Color(0xFF94A3B8),
+                          fontSize: 11.5,
+                          height: 1.5,
+                          color: context.isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                         ),
+                        children: [
+                          const TextSpan(
+                            text:
+                                "This application is strictly for authorized personnel\nand registered business partners of ",
+                          ),
+                          TextSpan(
+                            text: "Find My Carz.",
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.w700,
+                              color: context.isDark
+                                  ? Colors.white
+                                  : const Color(0xFF003366),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

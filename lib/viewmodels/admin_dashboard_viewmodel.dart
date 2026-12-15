@@ -41,6 +41,31 @@ class AdminDashboardViewModel extends ChangeNotifier {
   String? get selectedLeadStatus => _selectedLeadStatus;
   bool get hasData => _data.totalCars > 0 || _data.cards.isNotEmpty || _data.recentLeads.isNotEmpty;
 
+  bool get hasFilterOptions =>
+      _data.hasFilterOptions ||
+      _cachedHasFilterOptions ||
+      leadStatusOptions.isNotEmpty ||
+      pddDaysOptions.isNotEmpty;
+
+  Map<String, String> get leadStatusOptions =>
+      _data.leadStatusOptions.isNotEmpty ? _data.leadStatusOptions : _cachedLeadStatusOptions;
+  Map<String, String> get pddDaysOptions =>
+      _data.pddDaysOptions.isNotEmpty ? _data.pddDaysOptions : _cachedPddDaysOptions;
+  Map<String, String> get dealersOptions =>
+      _data.dealersOptions.isNotEmpty ? _data.dealersOptions : _cachedDealersOptions;
+  Map<String, String> get zsmOptions =>
+      _data.zsmOptions.isNotEmpty ? _data.zsmOptions : _cachedZsmOptions;
+  Map<String, String> get rsmOptions =>
+      _data.rsmOptions.isNotEmpty ? _data.rsmOptions : _cachedRsmOptions;
+  Map<String, String> get asmOptions =>
+      _data.asmOptions.isNotEmpty ? _data.asmOptions : _cachedAsmOptions;
+  Map<String, String> get smOptions =>
+      _data.smOptions.isNotEmpty ? _data.smOptions : _cachedSmOptions;
+  Map<String, String> get agentsOptions =>
+      _data.agentsOptions.isNotEmpty ? _data.agentsOptions : _cachedAgentsOptions;
+  Map<String, String> get agentRoleOptions =>
+      _data.agentRoleOptions.isNotEmpty ? _data.agentRoleOptions : _cachedAgentRoleOptions;
+
   Future<void> fetchDashboardStats({
     String? leadStatus,
     String? pddDays,
@@ -192,5 +217,24 @@ class AdminDashboardViewModel extends ChangeNotifier {
     _fromDate = null;
     _toDate = null;
     await fetchDashboardStats();
+  }
+
+  void resetForNewSession() {
+    _data = AdminDashboardModel();
+    _lastFetched = null;
+    _errorMessage = null;
+    _selectedLeadStatus = null;
+    _selectedPddDays = null;
+    _selectedDealerId = null;
+    _selectedZsmId = null;
+    _selectedRsmId = null;
+    _selectedAsmId = null;
+    _selectedAgentRole = null;
+    _fromDate = null;
+    _toDate = null;
+    _selectedMonth = null;
+    _selectedSmId = null;
+    _selectedAgentId = null;
+    notifyListeners();
   }
 }

@@ -91,6 +91,14 @@ class _AdministratorDashboardScreenState
     });
   }
 
+  bool _needsLeadEnrichment(List<CrmLeadModel> recentLeads) {
+    if (recentLeads.isEmpty) return false;
+    for (final l in recentLeads) {
+      if (l.phone.isNotEmpty || l.assignedTo != null) return false;
+    }
+    return true;
+  }
+
   Future<void> _refreshDashboardData({bool forceRefresh = false}) async {
     final dashVM = context.read<AdminDashboardViewModel>();
     final leadsVM = context.read<LeadsViewModel>();

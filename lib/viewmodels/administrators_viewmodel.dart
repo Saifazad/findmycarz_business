@@ -219,28 +219,21 @@ class AdministratorsViewModel extends ChangeNotifier {
     _isLoadingMeta = true;
     notifyListeners();
 
-      try {
-        final response = await _dioClient.get(ApiConfig.administratorsMeta);
+    try {
+      final response = await _dioClient.get(ApiConfig.administratorsMeta);
 
-        if (response.statusCode == 200 && response.data != null) {
-          final data = response.data['data'] ?? response.data;
-          _metaOptions = AdministratorMetaModel.fromJson(data);
-          _isLoadingMeta = false;
-          notifyListeners();
-          return true;
-        }
-      } catch (_) {}
-
-      _isLoadingMeta = false;
-      notifyListeners();
-      return false;
-    }();
-    _inFlightMetaFuture = future;
-    return future.whenComplete(() {
-      if (identical(_inFlightMetaFuture, future)) {
-        _inFlightMetaFuture = null;
+      if (response.statusCode == 200 && response.data != null) {
+        final data = response.data['data'] ?? response.data;
+        _metaOptions = AdministratorMetaModel.fromJson(data);
+        _isLoadingMeta = false;
+        notifyListeners();
+        return true;
       }
-    });
+    } catch (_) {}
+
+    _isLoadingMeta = false;
+    notifyListeners();
+    return false;
   }
 
   /// 3. GET /api/admin/roles
@@ -249,29 +242,22 @@ class AdministratorsViewModel extends ChangeNotifier {
     _isLoadingRoles = true;
     notifyListeners();
 
-      try {
-        final response = await _dioClient.get(ApiConfig.roles);
+    try {
+      final response = await _dioClient.get(ApiConfig.roles);
 
-        if (response.statusCode == 200 && response.data != null) {
-          final parsed = CrmRoleResponse.fromJson(response.data);
-          _roles = parsed.data;
-          _totalRoles = parsed.totalRoles;
-          _isLoadingRoles = false;
-          notifyListeners();
-          return true;
-        }
-      } catch (_) {}
-
-      _isLoadingRoles = false;
-      notifyListeners();
-      return false;
-    }();
-    _inFlightRolesFuture = future;
-    return future.whenComplete(() {
-      if (identical(_inFlightRolesFuture, future)) {
-        _inFlightRolesFuture = null;
+      if (response.statusCode == 200 && response.data != null) {
+        final parsed = CrmRoleResponse.fromJson(response.data);
+        _roles = parsed.data;
+        _totalRoles = parsed.totalRoles;
+        _isLoadingRoles = false;
+        notifyListeners();
+        return true;
       }
-    });
+    } catch (_) {}
+
+    _isLoadingRoles = false;
+    notifyListeners();
+    return false;
   }
 
   /// 3.1. GET /api/admin/administrators/:id (Fetch Administrator Profile & Permissions)

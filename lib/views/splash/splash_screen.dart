@@ -25,7 +25,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   late Animation<double> _logoScale;
   late Animation<double> _textFade;
   late Animation<Offset> _textSlide;
-  String _statusLabel = "BUSINESS & PARTNER PORTAL";
+  final String _statusLabel = "BUSINESS & PARTNER PORTAL";
 
   @override
   void initState() {
@@ -84,12 +84,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     // 2. Execute parallel background preloading if user is logged in
     if (authVM.isLoggedIn) {
-      if (mounted) {
-        setState(() {
-          _statusLabel = "PRELOADING DASHBOARD & DATA...";
-        });
-      }
-
       try {
         final List<Future> startupTasks = [
           dashVM.fetchDashboardStats(),
@@ -225,14 +219,14 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                           opacity: _logoFade.value,
                           child: Image.asset(
                             'assets/images/app_logo.png',
-                            width: 250,
+                            width: 195,
                             fit: BoxFit.contain,
                             filterQuality: FilterQuality.high,
                           ),
                         ),
                       ),
 
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 24),
 
                       // Text & Progress Indicator
                       Opacity(
