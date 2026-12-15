@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../models/administrator_meta_model.dart';
@@ -271,6 +272,10 @@ class Step1AccountContactTab extends StatelessWidget {
               TextFormField(
                 controller: phoneController,
                 keyboardType: TextInputType.phone,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
                 decoration: _inputDecoration(
                     context, "Enter phone", Icons.phone_outlined),
               ),
@@ -280,6 +285,10 @@ class Step1AccountContactTab extends StatelessWidget {
               TextFormField(
                 controller: altPhoneController,
                 keyboardType: TextInputType.phone,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
                 decoration: _inputDecoration(
                     context, "Enter alt phone", Icons.phone_iphone),
               ),

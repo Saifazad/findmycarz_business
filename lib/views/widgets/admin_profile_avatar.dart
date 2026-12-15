@@ -42,9 +42,7 @@ class AdminProfileAvatar extends StatelessWidget {
     );
 
     final trimmedUrl = imageUrl?.trim();
-    if (trimmedUrl != null &&
-        trimmedUrl.isNotEmpty &&
-        !trimmedUrl.contains('dummy-profile')) {
+    if (trimmedUrl != null && trimmedUrl.isNotEmpty) {
       final size = radius * 2;
       return ClipOval(
         child: trimmedUrl.startsWith('http')
