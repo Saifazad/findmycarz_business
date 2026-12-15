@@ -409,6 +409,11 @@ class AuthViewModel extends ChangeNotifier {
         source['profile_image'];
     if (rawImg != null && rawImg.toString().trim().isNotEmpty) {
       _avatarUrl = rawImg.toString().trim();
+    } else if (source.containsKey('image_url') ||
+        source.containsKey('image') ||
+        source.containsKey('profile_image_url') ||
+        source.containsKey('profile_image')) {
+      _avatarUrl = null;
     }
 
     if (source['role_name'] != null) {

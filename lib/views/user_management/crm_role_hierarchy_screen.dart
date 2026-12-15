@@ -203,23 +203,17 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
       final canExpandSubs = hasChildren || hasMemberSubs;
       final isMemberSubsExpanded = _expandedNodeIds.contains(memberKey);
       final isDropdownOpen = hasChildren ? isExpanded : isMemberSubsExpanded;
-      void toggleDirectTeam() {
+      void toggleAllSubordinates() {
         setState(() {
-          final targetId = hasMemberSubs ? memberKey : node.id;
-          if (_expandedNodeIds.contains(targetId)) {
-            _expandedNodeIds.remove(targetId);
+          final isCurrentlyExpanded =
+              (hasMemberSubs && _expandedNodeIds.contains(memberKey)) ||
+                  (hasChildren && _expandedNodeIds.contains(node.id));
+          if (isCurrentlyExpanded) {
+            if (hasMemberSubs) _expandedNodeIds.remove(memberKey);
+            if (hasChildren) _expandedNodeIds.remove(node.id);
           } else {
-            _expandedNodeIds.add(targetId);
-          }
-        });
-      }
-      void toggleTreeDropdown() {
-        setState(() {
-          final targetId = hasChildren ? node.id : memberKey;
-          if (_expandedNodeIds.contains(targetId)) {
-            _expandedNodeIds.remove(targetId);
-          } else {
-            _expandedNodeIds.add(targetId);
+            if (hasMemberSubs) _expandedNodeIds.add(memberKey);
+            if (hasChildren) _expandedNodeIds.add(node.id);
           }
         });
       }
@@ -414,7 +408,7 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                 ],
                 const SizedBox(height: 10),
 
-                // Team Members / Subordinates Bar (Text = inline direct reports, Arrow = child role tree)
+                // Team Members / Subordinates Bar (Tap anywhere to expand/collapse both direct reports & child role tree)
                 Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
@@ -434,17 +428,12 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                               : const Color(0xFF94A3B8)),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: canExpandSubs ? toggleDirectTeam : null,
-                          borderRadius: canExpandSubs
-                              ? const BorderRadius.only(
-                                  topLeft: Radius.circular(8),
-                                  bottomLeft: Radius.circular(8),
-                                )
-                              : BorderRadius.circular(8),
+                  child: InkWell(
+                    onTap: canExpandSubs ? toggleAllSubordinates : null,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Row(
+                      children: [
+                        Expanded(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 8),
@@ -498,15 +487,8 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                             ),
                           ),
                         ),
-                      ),
-                      if (canExpandSubs)
-                        InkWell(
-                          onTap: toggleTreeDropdown,
-                          borderRadius: const BorderRadius.only(
-                            topRight: Radius.circular(8),
-                            bottomRight: Radius.circular(8),
-                          ),
-                          child: Padding(
+                        if (canExpandSubs)
+                          Padding(
                             padding: const EdgeInsets.fromLTRB(6, 8, 10, 8),
                             child: Icon(
                               isDropdownOpen
@@ -519,8 +501,8 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                                   : context.textMuted,
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 if (directReports.isNotEmpty && isMemberSubsExpanded) ...[
@@ -950,14 +932,6 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
               ],
             ),
           ),
-          if (memberSubList.isNotEmpty && isMemberSubsExpanded) ...[
-            const SizedBox(height: 10),
-            for (final subNode in memberSubList)
-              _buildHierarchyNode(
-                subNode,
-                depth: depth + 1,
-              ),
-          ],
         ],
       );
     }

@@ -77,12 +77,14 @@ class AdminDashboardViewModel extends ChangeNotifier {
     int? smId,
     int? agentId,
     String? department,
+    bool forceRefresh = false,
   }) async {
     final bool hasNewFilters = leadStatus != null ||
         fromDate != null ||
         toDate != null ||
         smId != null ||
-        agentId != null;
+        agentId != null ||
+        department != null;
 
     // Cache Guard: Avoid redundant network requests if fetched recently and no new filters applied
     if (!forceRefresh &&

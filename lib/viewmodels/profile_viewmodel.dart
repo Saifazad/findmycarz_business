@@ -31,6 +31,24 @@ class ProfileViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _evictImageCache(String? url) {
+    final trimmed = url?.trim();
+    if (trimmed != null && trimmed.startsWith('http')) {
+      NetworkImage(trimmed).evict();
+    }
+  }
+
+  void resetForNewSession() {
+    _evictImageCache(_profile?.image);
+    _profile = null;
+    _errorMessage = null;
+    _successMessage = null;
+    _isLoading = false;
+    _isUpdating = false;
+    _isChangingPassword = false;
+    notifyListeners();
+  }
+
   /// 1. GET /api/admin/profile - Fetch complete admin profile & module permissions
   Future<bool> fetchProfile() async {
     _isLoading = true;
@@ -43,7 +61,10 @@ class ProfileViewModel extends ChangeNotifier {
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data;
         if (data['success'] == true && data['profile'] != null) {
+          final previousImage = _profile?.image;
           _profile = AdminProfileModel.fromJson(data['profile']);
+          _evictImageCache(previousImage);
+          _evictImageCache(_profile?.image);
           _isLoading = false;
           notifyListeners();
           return true;

@@ -30,9 +30,15 @@ class _InwardPayoutListScreenState extends State<InwardPayoutListScreen> {
   String _selectedSm = 'all';
   String _selectedAsm = 'all';
 
-  List<String> _bankOptions = ['all'];
-  List<String> _smOptions = ['all'];
-  List<String> _asmOptions = ['all'];
+  List<Map<String, String>> _bankOptions = [
+    {'value': 'all', 'label': '-- All Banks --'}
+  ];
+  List<Map<String, String>> _smOptions = [
+    {'value': 'all', 'label': '-- All SM --'}
+  ];
+  List<Map<String, String>> _asmOptions = [
+    {'value': 'all', 'label': '-- All ASM --'}
+  ];
 
   @override
   void initState() {
@@ -95,25 +101,57 @@ class _InwardPayoutListScreenState extends State<InwardPayoutListScreen> {
         }
       }
 
-      final banks = <String>{'all'};
-      final sms = <String>{'all'};
-      final asms = <String>{'all'};
-      for (final item in list) {
-        final b = (item['bank_name'] ?? item['bank'] ?? '').toString().trim();
-        final s = (item['sm_name'] ?? item['sm'] ?? '').toString().trim();
-        final a = (item['asm_name'] ?? item['asm'] ?? '').toString().trim();
-        if (b.isNotEmpty) banks.add(b);
-        if (s.isNotEmpty) sms.add(s);
-        if (a.isNotEmpty) asms.add(a);
+      final banks = <Map<String, String>>[
+        {'value': 'all', 'label': '-- All Banks --'}
+      ];
+      final sms = <Map<String, String>>[
+        {'value': 'all', 'label': '-- All SM --'}
+      ];
+      final asms = <Map<String, String>>[
+        {'value': 'all', 'label': '-- All ASM --'}
+      ];
+
+      if (body is Map && body['data'] is Map) {
+        final data = body['data'] as Map;
+        final rawBanks = data['banks'] ?? data['bank_list'];
+        if (rawBanks is List) {
+          for (final b in rawBanks) {
+            if (b is Map && b['id'] != null && b['name'] != null) {
+              banks.add({'value': b['id'].toString(), 'label': b['name'].toString()});
+            }
+          }
+        }
+        final rawSms = data['sms'] ?? data['sm_list'] ?? data['sales_managers'];
+        if (rawSms is List) {
+          for (final s in rawSms) {
+            if (s is Map && s['id'] != null) {
+              final label = (s['full_name'] ?? s['name'] ?? '').toString();
+              if (label.isNotEmpty) {
+                sms.add({'value': s['id'].toString(), 'label': label});
+              }
+            }
+          }
+        }
+        final rawAsms = data['asms'] ?? data['asm_list'];
+        if (rawAsms is List) {
+          for (final a in rawAsms) {
+            if (a is Map && a['id'] != null) {
+              final label = (a['full_name'] ?? a['name'] ?? '').toString();
+              if (label.isNotEmpty) {
+                asms.add({'value': a['id'].toString(), 'label': label});
+              }
+            }
+          }
+        }
       }
 
       if (!mounted) return;
       setState(() {
         _summary = summaryMap;
         _items = list;
-        if (_bankOptions.length <= 1) _bankOptions = banks.toList();
-        if (_smOptions.length <= 1) _smOptions = sms.toList();
-        if (_asmOptions.length <= 1) _asmOptions = asms.toList();
+        if (banks.length > 1) _bankOptions = banks;
+        if (sms.length > 1) _smOptions = sms;
+        if (asms.length > 1) _asmOptions = asms;
         _isLoading = false;
       });
     } catch (e) {
@@ -435,46 +473,79 @@ class _InwardPayoutListScreenState extends State<InwardPayoutListScreen> {
                         ..._items.asMap().entries.map((entry) {
                           final idx = entry.key + 1;
                           final item = entry.value;
+                          final rawLeadId =
+                              (item['lead_id'] ?? item['lead_code'] ?? item['id'] ?? idx)
+                                  .toString();
                           final leadCode =
-                              (item['lead_code'] ?? item['id'] ?? '#$idx')
+                              rawLeadId.startsWith('#') ? rawLeadId : '#$rawLeadId';
+                          final rtoStatus = (item['status_label'] ??
+                                  item['rto_status'] ??
+                                  item['status'] ??
+                                  '')
+                              .toString();
+                          final name = (item['full_name'] ??
+                                  item['customer_name'] ??
+                                  item['name'] ??
+                                  '')
+                              .toString();
+                          final phone =
+                              (item['phone_number'] ?? item['phone'] ?? '')
                                   .toString();
-                          final rtoStatus =
-                              (item['rto_status'] ?? item['status'] ?? '')
-                                  .toString();
-                          final name =
-                              (item['customer_name'] ?? item['name'] ?? '')
-                                  .toString();
-                          final phone = (item['phone'] ?? '').toString();
                           final dealer =
                               (item['dealer_name'] ?? item['dealer'] ?? '')
                                   .toString();
                           final sm =
                               (item['sm_name'] ?? item['sm'] ?? '').toString();
-                          final bank =
-                              (item['bank_name'] ?? item['bank'] ?? 'N/A')
-                                  .toString();
-                          final product =
-                              (item['product'] ?? item['loan_type'] ?? '')
-                                  .toString();
-                          final disbAmt = item['disbursed_amount'] ?? 0;
-                          final inwardPayout = item['inward_payout'] ??
-                              item['calculated_payout'] ??
+                          final payoutData = item['payout_data'] is Map
+                              ? item['payout_data'] as Map
+                              : const {};
+                          final bank = (payoutData['bank_name'] ??
+                                  item['bank_name'] ??
+                                  item['bank'] ??
+                                  'N/A')
+                              .toString();
+                          final product = (payoutData['product_display_name'] ??
+                                  item['loan_type_label'] ??
+                                  item['product'] ??
+                                  item['loan_type'] ??
+                                  '')
+                              .toString();
+                          final disbAmt = payoutData['approved_amount'] ??
+                              item['approved_amount'] ??
+                              item['disbursed_amount'] ??
                               0;
-                          final payoutRate = item['payout_rate'] ?? '0.00';
+                          final inwardPayout =
+                              payoutData['total_payout_amount'] ??
+                                  item['total_payout_amount'] ??
+                                  item['inward_payout'] ??
+                                  0;
+                          final rawPct = payoutData['tenure_deduction_pct'] ??
+                              item['tenure_deduction_pct'] ??
+                              0;
+                          final payoutRate =
+                              (double.tryParse(rawPct.toString()) ?? 0)
+                                  .toStringAsFixed(2);
 
                           return Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.all(12),
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: isDark
                                   ? const Color(0xFF1E293B)
                                   : Colors.white,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: isDark
                                     ? const Color(0xFF334155)
                                     : const Color(0xFFE2E8F0),
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.03),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -498,7 +569,7 @@ class _InwardPayoutListScreenState extends State<InwardPayoutListScreen> {
                                       ),
                                     ),
                                     if (rtoStatus.isNotEmpty) ...[
-                                      const SizedBox(width: 6),
+                                      const Spacer(),
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 7, vertical: 2),
@@ -570,57 +641,92 @@ class _InwardPayoutListScreenState extends State<InwardPayoutListScreen> {
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'DISBURSED AMOUNT',
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: isDark
-                                                  ? Colors.white60
-                                                  : const Color(0xFF64748B),
-                                            ),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 7),
+                                        decoration: BoxDecoration(
+                                          color: isDark
+                                              ? const Color(0xFF0F172A)
+                                              : const Color(0xFFF8FAFC),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: isDark
+                                                ? const Color(0xFF334155)
+                                                : const Color(0xFFE2E8F0),
                                           ),
-                                          Text(
-                                            _fmtCurrency(disbAmt),
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: isDark
-                                                  ? Colors.white
-                                                  : const Color(0xFF0F172A),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'DISBURSED AMOUNT',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w700,
+                                                color: isDark
+                                                    ? Colors.white60
+                                                    : const Color(0xFF64748B),
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              _fmtCurrency(disbAmt),
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF0F172A),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
+                                    const SizedBox(width: 8),
                                     Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'INWARD PAYOUT',
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: isDark
-                                                  ? Colors.white60
-                                                  : const Color(0xFF64748B),
-                                            ),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 7),
+                                        decoration: BoxDecoration(
+                                          color: isDark
+                                              ? const Color(0xFF064E3B)
+                                                  .withValues(alpha: 0.25)
+                                              : const Color(0xFFECFDF5),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: const Color(0xFF059669)
+                                                .withValues(alpha: 0.25),
                                           ),
-                                          Text(
-                                            '${_fmtCurrency(inwardPayout)} ($payoutRate%)',
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF059669),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'INWARD PAYOUT',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w700,
+                                                color: isDark
+                                                    ? Colors.white60
+                                                    : const Color(0xFF64748B),
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${_fmtCurrency(inwardPayout)} ($payoutRate%)',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: const Color(0xFF059669),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -747,10 +853,11 @@ class _InwardPayoutListScreenState extends State<InwardPayoutListScreen> {
     required bool isDark,
     required String label,
     required String value,
-    required List<String> items,
+    required List<Map<String, String>> items,
     required String allLabel,
     required ValueChanged<String?> onChanged,
   }) {
+    final validValues = items.map((e) => e['value']).toSet();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -774,9 +881,10 @@ class _InwardPayoutListScreenState extends State<InwardPayoutListScreen> {
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
-              value: items.contains(value) ? value : 'all',
+              value: validValues.contains(value) ? value : 'all',
               isExpanded: true,
               isDense: true,
+              menuMaxHeight: 300,
               borderRadius: BorderRadius.circular(10),
               icon: Icon(
                 Icons.keyboard_arrow_down_rounded,
@@ -784,16 +892,36 @@ class _InwardPayoutListScreenState extends State<InwardPayoutListScreen> {
                 color: isDark ? Colors.white60 : const Color(0xFF64748B),
               ),
               dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              items: items
+              selectedItemBuilder: (context) => items
                   .map(
-                    (e) => DropdownMenuItem(
-                      value: e,
+                    (e) => Align(
+                      alignment: Alignment.centerLeft,
                       child: Text(
-                        e == 'all' ? allLabel : e,
+                        e['label'] ?? allLabel,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.poppins(
                           fontSize: 12,
-                          color: isDark ? Colors.white : const Color(0xFF334155),
+                          fontWeight: FontWeight.w500,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF334155),
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              items: items
+                  .map(
+                    (e) => DropdownMenuItem(
+                      value: e['value'],
+                      child: Text(
+                        e['label'] ?? allLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12.5,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF334155),
                         ),
                       ),
                     ),
