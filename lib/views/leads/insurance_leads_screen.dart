@@ -91,7 +91,8 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
                   ),
                   InkWell(
                     onTap: () => Navigator.pop(ctx),
-                    child: const Icon(Icons.close, color: Colors.white, size: 20),
+                    child:
+                        const Icon(Icons.close, color: Colors.white, size: 20),
                   ),
                 ],
               ),
@@ -116,8 +117,10 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF95A0C5),
                       elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
                     ),
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
@@ -134,8 +137,10 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFEF4D56),
                       elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
                     ),
                     onPressed: () {
                       Navigator.pop(ctx);
@@ -253,9 +258,8 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
             children: [
               // Header
               Container(
-                color: isDark
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Row(
@@ -440,9 +444,8 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
                                     ),
                                   ),
                                   TextSpan(
-                                    text: lead.city.isNotEmpty
-                                        ? lead.city
-                                        : "-",
+                                    text:
+                                        lead.city.isNotEmpty ? lead.city : "-",
                                     style: GoogleFonts.poppins(
                                       fontSize: 13.5,
                                       color: isDark
@@ -635,9 +638,8 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
               ),
               Divider(height: 1, thickness: 1, color: cardBorder),
               Container(
-                color: isDark
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Align(
@@ -758,41 +760,47 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
                     // Delete Selected (N) Button
                     InkWell(
                       onTap: _selectedCount > 0 ? _deleteSelected : null,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(20),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
+                            horizontal: 12, vertical: 7),
                         decoration: BoxDecoration(
-                          color: _isDarkMode
-                              ? const Color(0xFF1E293B)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(8),
+                          color: _selectedCount > 0
+                              ? (_isDarkMode
+                                  ? const Color(0xFF450A0A)
+                                  : const Color(0xFFFEF2F2))
+                              : (_isDarkMode
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFF8FAFC)),
+                          borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: _selectedCount > 0
                                 ? const Color(0xFFDC2626)
                                 : (_isDarkMode
                                     ? const Color(0xFF334155)
-                                    : const Color(0xFFCBD5E1)),
+                                    : const Color(0xFFE2E8F0)),
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.delete_outline,
+                              Icons.delete_outline_rounded,
                               size: 15,
                               color: _selectedCount > 0
                                   ? const Color(0xFFDC2626)
                                   : (_isDarkMode
                                       ? Colors.grey.shade400
-                                      : const Color(0xFF64748B)),
+                                      : const Color(0xFF94A3B8)),
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 5),
                             Text(
                               "Delete Selected ($_selectedCount)",
                               style: GoogleFonts.poppins(
                                 fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: _selectedCount > 0
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
                                 color: _selectedCount > 0
                                     ? const Color(0xFFDC2626)
                                     : (_isDarkMode
@@ -973,8 +981,7 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline,
-                size: 40, color: Color(0xFFDC2626)),
+            const Icon(Icons.error_outline, size: 40, color: Color(0xFFDC2626)),
             const SizedBox(height: 10),
             Text(
               msg,
@@ -1009,17 +1016,21 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
         _isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFEEF2FF);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: softBorder),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: lead.isSelected ? const Color(0xFF0A2463) : softBorder,
+          width: lead.isSelected ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: _isDarkMode ? 0.22 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: const Color(0xFF0F172A)
+                .withValues(alpha: _isDarkMode ? 0.25 : 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -1360,9 +1371,8 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
                   child: Icon(
                     Icons.visibility_outlined,
                     size: 16,
-                    color: _isDarkMode
-                        ? Colors.white70
-                        : const Color(0xFF1E3A8A),
+                    color:
+                        _isDarkMode ? Colors.white70 : const Color(0xFF1E3A8A),
                   ),
                 ),
               ),

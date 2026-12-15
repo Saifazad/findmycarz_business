@@ -78,7 +78,7 @@ class LeadsViewModel extends ChangeNotifier {
     }).toList();
   }
 
-  Future<void> fetchLeads({String? type}) async {
+  Future<void> fetchLeads({String? type, String? month}) async {
     _isLoading = true;
     _errorMessage = null;
     _summaryTotalLeads = 0;
@@ -104,6 +104,7 @@ class LeadsViewModel extends ChangeNotifier {
                 type.trim().isNotEmpty &&
                 type.toLowerCase() != 'all')
               'type': type.trim(),
+            if (month != null && month.trim().isNotEmpty) 'month': month.trim(),
           },
         );
 
@@ -195,7 +196,10 @@ class LeadsViewModel extends ChangeNotifier {
       } while (currentPage <= lastPage);
 
       _leads = allLeads;
-      await _fetchLeadsStatsInternal(type: type);
+      final hasMonthFilter = month != null && month.trim().isNotEmpty;
+      if (!hasMonthFilter) {
+        await _fetchLeadsStatsInternal(type: type);
+      }
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
@@ -447,14 +451,18 @@ class LeadsViewModel extends ChangeNotifier {
                     statsMap['pipeline_leads'])
                 ?.toString() ??
             '');
-        if (pipelineVal != null) _summaryInPipeline = pipelineVal;
+        if (pipelineVal != null && _summaryTotalLeads == 0) {
+          _summaryInPipeline = pipelineVal;
+        }
 
         final disbVal = double.tryParse((statsMap['disbursed_amount'] ??
                     statsMap['total_disbursed_amount'] ??
                     statsMap['disbursed'])
                 ?.toString() ??
             '');
-        if (disbVal != null) _summaryDisbursedAmount = disbVal;
+        if (disbVal != null && _summaryTotalLeads == 0) {
+          _summaryDisbursedAmount = disbVal;
+        }
 
         final rtoMap =
             statsMap['rto'] is Map ? statsMap['rto'] as Map : const {};
@@ -1019,7 +1027,8 @@ class LeadsViewModel extends ChangeNotifier {
               map['link'] ??
               '')
           .toString();
-      final downloadUrl = (map['download_url'] ?? map['download'] ?? '').toString();
+      final downloadUrl =
+          (map['download_url'] ?? map['download'] ?? '').toString();
       final title = (map['title'] ??
               map['label'] ??
               map['document_name'] ??
@@ -1038,8 +1047,8 @@ class LeadsViewModel extends ChangeNotifier {
               map['date'] ??
               '')
           .toString();
-      final type = (map['file_type'] ?? map['mime_type'] ?? map['ext'] ?? '')
-          .toString();
+      final type =
+          (map['file_type'] ?? map['mime_type'] ?? map['ext'] ?? '').toString();
       addDocItem(
         title: title,
         url: url,
@@ -1056,7 +1065,8 @@ class LeadsViewModel extends ChangeNotifier {
     } else if (decoded is Map) {
       final root = Map<String, dynamic>.from(decoded);
       final dataNode = root['data'];
-      final dataMap = dataNode is Map ? Map<String, dynamic>.from(dataNode) : null;
+      final dataMap =
+          dataNode is Map ? Map<String, dynamic>.from(dataNode) : null;
 
       final leadCandidate = root['lead'] ?? dataMap?['lead'];
       if (leadCandidate is Map) {
@@ -1129,9 +1139,8 @@ class LeadsViewModel extends ChangeNotifier {
       throw Exception('Export failed (${response.statusCode})');
     }
 
-    final bytes = response.data is List<int>
-        ? response.data as List<int>
-        : <int>[];
+    final bytes =
+        response.data is List<int> ? response.data as List<int> : <int>[];
     final contentType =
         (response.headers.value('content-type') ?? '').toLowerCase();
 

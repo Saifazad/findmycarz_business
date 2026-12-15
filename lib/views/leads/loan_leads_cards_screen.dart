@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -141,6 +143,79 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
         return "manual";
       default:
         return null;
+    }
+  }
+
+  Future<void> _exportLeadsCsv(
+    List<CrmLeadModel> leadsToExport, {
+    required String filePrefix,
+    required String emptyMessage,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (leadsToExport.isEmpty) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(emptyMessage),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    String csvCell(dynamic value) {
+      final s = (value ?? '').toString().replaceAll('"', '""');
+      return '"$s"';
+    }
+
+    final buffer = StringBuffer();
+    buffer.writeln(
+      'ID,Name,Phone,Email,Loan Type,Status,Dealer,City,Monthly Income,Req Loan,Disbursed Amount,Source',
+    );
+    for (final l in leadsToExport) {
+      buffer.writeln([
+        csvCell(l.id),
+        csvCell(l.name),
+        csvCell(l.phone),
+        csvCell(l.email),
+        csvCell(l.type),
+        csvCell(l.status),
+        csvCell(l.dealerName),
+        csvCell(l.city),
+        csvCell(l.monthlyIncome ?? ''),
+        csvCell(l.amount ?? ''),
+        csvCell(l.disbursedAmount ?? ''),
+        csvCell(l.leadSource),
+      ].join(','));
+    }
+
+    final csvContent = buffer.toString();
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final fileName = '${filePrefix}_$ts.csv';
+
+    try {
+      Directory targetDir = Directory('/storage/emulated/0/Download');
+      if (!await targetDir.exists()) {
+        targetDir = Directory.systemTemp;
+      }
+      final file = File('${targetDir.path}/$fileName');
+      await file.writeAsString(csvContent);
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Downloaded $fileName'),
+          backgroundColor: const Color(0xFF059669),
+        ),
+      );
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: csvContent));
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+              'Copied CSV for ${leadsToExport.length} leads to clipboard'),
+          backgroundColor: AppColors.primary,
+        ),
+      );
     }
   }
 
@@ -469,12 +544,15 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                           flex: 4,
                           child: InkWell(
                             onTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                      "Exporting ${filtered.length} RTO cases..."),
-                                  backgroundColor: AppColors.primary,
-                                ),
+                              final rtoLeads = filtered.where((l) {
+                                final s =
+                                    '${l.status} ${l.rawStatus}'.toLowerCase();
+                                return s.contains('rto');
+                              }).toList();
+                              _exportLeadsCsv(
+                                rtoLeads.isNotEmpty ? rtoLeads : filtered,
+                                filePrefix: 'rto_cases',
+                                emptyMessage: 'No RTO cases to export',
                               );
                             },
                             borderRadius: BorderRadius.circular(10),
@@ -583,12 +661,10 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                           flex: 3,
                           child: InkWell(
                             onTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                      "Downloading CSV for ${filtered.length} leads..."),
-                                  backgroundColor: AppColors.primary,
-                                ),
+                              _exportLeadsCsv(
+                                filtered,
+                                filePrefix: 'leads_export',
+                                emptyMessage: 'No leads to export',
                               );
                             },
                             borderRadius: BorderRadius.circular(10),
