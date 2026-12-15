@@ -77,6 +77,7 @@ class AdminDashboardViewModel extends ChangeNotifier {
     int? smId,
     int? agentId,
     String? department,
+    bool forceRefresh = false,
   }) async {
     final bool hasNewFilters = leadStatus != null ||
         fromDate != null ||
