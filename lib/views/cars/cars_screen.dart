@@ -282,6 +282,7 @@ class _CarsScreenState extends State<CarsScreen> {
                               ],
                             ),
                           ),
+                          const SizedBox(width: 24),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -559,6 +560,7 @@ class _CarsScreenState extends State<CarsScreen> {
                                   : const Color(0xFF0F172A),
                             ),
                           ),
+                          const SizedBox(width: 24),
                         ],
                       ),
                     ),
@@ -910,6 +912,17 @@ class _CarsScreenState extends State<CarsScreen> {
                 ),
                 const SizedBox(width: 8),
                 Text(
+                  "${index + 1}",
+                  style: GoogleFonts.poppins(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                    color: _isDarkMode
+                        ? Colors.grey.shade400
+                        : const Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
                   vehicle.id,
                   style: GoogleFonts.poppins(
                     fontSize: 11.5,
@@ -997,17 +1010,6 @@ class _CarsScreenState extends State<CarsScreen> {
                       ),
                     ),
                   ),
-                const SizedBox(width: 8),
-                Text(
-                  "#${index + 1}",
-                  style: GoogleFonts.poppins(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: _isDarkMode
-                        ? Colors.grey.shade400
-                        : const Color(0xFF64748B),
-                  ),
-                ),
               ],
             ),
           ),
@@ -1243,6 +1245,7 @@ class _CarsScreenState extends State<CarsScreen> {
                                   : const Color(0xFF334155),
                             ),
                           ),
+                          const SizedBox(width: 24),
                         ],
                         const Spacer(),
                         if (vehicle.date.isNotEmpty) ...[
@@ -1267,6 +1270,7 @@ class _CarsScreenState extends State<CarsScreen> {
                                   : const Color(0xFF64748B),
                             ),
                           ),
+                          const SizedBox(width: 24),
                         ],
                       ],
                     ),
@@ -1312,6 +1316,11 @@ class _CarsScreenState extends State<CarsScreen> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
             child: Row(
               children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
                 // Status 1: Inactive or Published (toggles via POST /cars/{id}/toggle-field)
                 Builder(
                   builder: (_) {
@@ -1471,8 +1480,12 @@ class _CarsScreenState extends State<CarsScreen> {
                     },
                   ),
                 ],
+                      ],
+                    ),
+                  ),
+                ),
 
-                const Spacer(),
+                const SizedBox(width: 8),
 
                 // Action Icons: Edit, Delete, History
                 InkWell(
@@ -2217,46 +2230,23 @@ class _CarsScreenState extends State<CarsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.calendar_today_rounded,
-                  size: 11, color: Color(0xFF2DD4BF)),
-              const SizedBox(width: 5),
-              Text(
-                dateLabel,
-                style: GoogleFonts.poppins(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
         ...items.asMap().entries.map((e) {
           final isLast = e.key == items.length - 1;
           return _buildAuditTimelineEntry(
             log: e.value,
+            dateLabel: dateLabel,
             isLastInGroup: isLast,
             topActor: topActor,
             topIp: topIp,
           );
         }),
-        const SizedBox(height: 6),
       ],
     );
   }
 
   Widget _buildAuditTimelineEntry({
     required Map<String, dynamic> log,
+    required String dateLabel,
     required bool isLastInGroup,
     required String topActor,
     required String topIp,
@@ -2293,78 +2283,67 @@ class _CarsScreenState extends State<CarsScreen> {
         : _extractAuditDiffs(log);
     final emptyText = isInsert ? 'New Record Created' : 'Empty update payload';
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Timeline Rail + Dot
-          SizedBox(
-            width: 22,
-            child: Column(
-              children: [
-                const SizedBox(height: 3),
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: isInsert
-                        ? const Color(0xFF059669)
-                        : const Color(0xFF0284C7),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isInsert
-                          ? const Color(0xFFD1FAE5)
-                          : const Color(0xFFE0F2FE),
-                      width: 2.5,
-                    ),
-                  ),
-                ),
-                if (!isLastInGroup)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      color: _isDarkMode
-                          ? const Color(0xFF334155)
-                          : const Color(0xFFCCFBF1),
-                    ),
-                  ),
-              ],
+    final accentColor =
+        isInsert ? const Color(0xFF10B981) : const Color(0xFF2563EB);
+    final headerText = dateLabel.isNotEmpty && timeLabel.isNotEmpty
+        ? '$dateLabel • $timeLabel'
+        : (timeLabel.isNotEmpty ? timeLabel : action);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color:
+              _isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: accentColor, width: 3.5),
             ),
           ),
-          const SizedBox(width: 8),
-          // Entry Content
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        timeLabel.isNotEmpty ? timeLabel : action,
-                        style: GoogleFonts.poppins(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: _isDarkMode
-                              ? Colors.white
-                              : const Color(0xFF0F172A),
-                        ),
+                  Expanded(
+                    child: Text(
+                      headerText,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: _isDarkMode
+                            ? Colors.white
+                            : const Color(0xFF0F172A),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2.5),
-                        decoration: BoxDecoration(
-                          color: isInsert
-                              ? (_isDarkMode
-                                  ? const Color(0xFF059669)
-                                      .withValues(alpha: 0.2)
-                                  : const Color(0xFFECFDF5))
-                              : (_isDarkMode
-                                  ? const Color(0xFF0284C7)
-                                      .withValues(alpha: 0.2)
-                                  : const Color(0xFFEFF6FF)),
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                    decoration: BoxDecoration(
+                      color: isInsert
+                          ? (_isDarkMode
+                              ? const Color(0xFF059669).withValues(alpha: 0.2)
+                              : const Color(0xFFECFDF5))
+                          : (_isDarkMode
+                              ? const Color(0xFF0284C7).withValues(alpha: 0.2)
+                              : const Color(0xFFEFF6FF)),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
                             color: isInsert
@@ -2453,6 +2432,7 @@ class _CarsScreenState extends State<CarsScreen> {
                               ),
                             ),
                           ),
+                          const SizedBox(width: 24),
                         ],
                       ),
                     )
@@ -2551,11 +2531,9 @@ class _CarsScreenState extends State<CarsScreen> {
                         }).toList(),
                       ),
                     ),
-                ],
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
