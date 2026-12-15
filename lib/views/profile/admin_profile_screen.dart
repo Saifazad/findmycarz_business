@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/admin_profile_model.dart';
+import '../../viewmodels/administrators_viewmodel.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/profile_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -359,7 +360,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
     final phone = profile?.phone ?? authVM.userPhone ?? "Not specified";
     final roleName = profile?.role?.name ?? authVM.roleName ?? "Super Admin";
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : "A";
-    final imageUrl = profile?.image ?? authVM.avatarUrl;
+    final imageUrl = profile != null ? profile.image : authVM.avatarUrl;
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -581,8 +582,9 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                   // Profile Photo Picker Row
                   Builder(
                     builder: (ctx) {
-                      final currentImage = profileVM.profile?.image ??
-                          context.read<AuthViewModel>().avatarUrl;
+                      final currentImage = profileVM.profile != null
+                          ? profileVM.profile!.image
+                          : context.read<AuthViewModel>().avatarUrl;
                       final hasLocal = _selectedImagePath != null &&
                           _selectedImagePath!.isNotEmpty;
                       final hasRemote = !hasLocal &&
@@ -592,31 +594,35 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                       final initial = displayName.isNotEmpty
                           ? displayName[0].toUpperCase()
                           : "A";
-                      return Row(
-                        children: [
-                          GestureDetector(
+                      return Center(
+                        child: GestureDetector(
                             onTap: _pickGalleryProfilePhoto,
                             child: Stack(
                               children: [
-                                CircleAvatar(
-                                  radius: 28,
-                                  backgroundColor: const Color(0xFF003366),
-                                  backgroundImage: hasLocal
-                                      ? FileImage(File(_selectedImagePath!))
-                                      : (hasRemote
-                                          ? NetworkImage(currentImage)
-                                              as ImageProvider
-                                          : null),
-                                  child: (!hasLocal && !hasRemote)
-                                      ? Text(
-                                          initial,
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : null,
+                                ClipOval(
+                                  child: Transform.scale(
+                                    scale: (hasLocal || hasRemote) ? 1.35 : 1.0,
+                                    child: CircleAvatar(
+                                      radius: 44,
+                                      backgroundColor: const Color(0xFF003366),
+                                      backgroundImage: hasLocal
+                                          ? FileImage(File(_selectedImagePath!))
+                                          : (hasRemote
+                                              ? NetworkImage(currentImage)
+                                                  as ImageProvider
+                                              : null),
+                                      child: (!hasLocal && !hasRemote)
+                                          ? Text(
+                                              initial,
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : null,
+                                    ),
+                                  ),
                                 ),
                                 Positioned(
                                   right: 0,
@@ -641,26 +647,6 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                               ],
                             ),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _pickGalleryProfilePhoto,
-                              icon: const Icon(
-                                Icons.camera_alt_outlined,
-                                size: 17,
-                              ),
-                              label: Text(
-                                hasLocal
-                                    ? "Photo Selected (Tap to change)"
-                                    : "Change Profile Photo",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
                       );
                     },
                   ),
@@ -685,6 +671,38 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     ),
                     validator: (v) =>
                         v == null || v.trim().isEmpty ? "Full name is required" : null,
+                  ),
+                  const SizedBox(height: 14),
+
+                  // User Name (Read-only)
+                  Text(
+                    "User Name",
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: context.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Builder(
+                    builder: (ctx) {
+                      final adminVm = ctx.watch<AdministratorsViewModel>();
+                      final uname = adminVm.isImpersonating
+                          ? (adminVm.impersonatedAdmin?.username ?? '')
+                          : (ctx.read<AuthViewModel>().userName ?? '');
+                      return TextFormField(
+                        key: ValueKey('uname_$uname'),
+                        initialValue: uname,
+                        readOnly: true,
+                        enabled: false,
+                        style: GoogleFonts.poppins(
+                            fontSize: 13, color: context.textPrimary),
+                        decoration: _inputDecoration(
+                          hint: "User Name",
+                          icon: Icons.alternate_email_rounded,
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 14),
 

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/administrator_model.dart';
+import '../../viewmodels/admin_dashboard_viewmodel.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
@@ -1259,6 +1260,9 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
               }
 
               if (switched && pageNavigator.mounted) {
+                pageNavigator.context
+                    .read<AdminDashboardViewModel>()
+                    .resetForNewSession();
                 final targetRoute = MaterialPageRoute(
                   builder: (_) => AdministratorDashboardScreen(
                     isImpersonating: true,
