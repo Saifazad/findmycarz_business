@@ -50,12 +50,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _navigateToLeadCards(String initialType, {bool loggedInOnly = false}) {
+    final selectedMonth = context.read<AdminDashboardViewModel>().selectedMonth;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => LoginLeadsScreen(
           loanType: initialType,
           loggedInOnly: loggedInOnly,
+          month: selectedMonth,
         ),
       ),
     );

@@ -24,6 +24,7 @@ class CrmLeadModel {
   final String? assignedTo;
   final String? sourcingManager;
   final String? dealerName;
+  final String? lastCallDate;
   final String? nextCallDate;
   final String? followupCreatedAt;
   final String? updatedAt;
@@ -68,6 +69,7 @@ class CrmLeadModel {
     this.assignedTo,
     this.sourcingManager,
     this.dealerName,
+    this.lastCallDate,
     this.nextCallDate,
     this.followupCreatedAt,
     this.updatedAt,
@@ -141,7 +143,8 @@ class CrmLeadModel {
     if (raw is num) return raw != 0;
     final s = raw.toString().trim().toLowerCase();
     if (s == 'true' || s == '1' || s == 'yes' || s == 'verified') return true;
-    if (s == 'false' || s == '0' || s == 'no' || s == 'unverified') return false;
+    if (s == 'false' || s == '0' || s == 'no' || s == 'unverified')
+      return false;
     return null;
   }
 
@@ -182,11 +185,18 @@ class CrmLeadModel {
     final monthlyIncome = double.tryParse(
         (financials?['monthly_income'] ?? json['monthly_income'])?.toString() ??
             '0');
-    final disbursedAmount = double.tryParse((financials?['disbursed_amount'] ??
+    final rawDisbursed = double.tryParse((financials?['disbursed_amount'] ??
                 json['disbursal_loan_amount'] ??
                 json['disbursed_amount'])
             ?.toString() ??
         '0');
+    final uiMap = json['ui'] is Map ? json['ui'] as Map : null;
+    final uiDisbursed = double.tryParse(
+            (uiMap?['display_disbursed'] ?? uiMap?['disbursed_amount'])
+                ?.toString() ??
+            '0');
+    final disbursedAmount =
+        (rawDisbursed != null && rawDisbursed > 0) ? rawDisbursed : uiDisbursed;
     final disbursedDate = _cleanNullable(
       financials?['disbursed_date'] ??
           json['disbursed_date'] ??
@@ -214,6 +224,7 @@ class CrmLeadModel {
         json['car_name'] ??
         json['model_name'];
     final regNo = car?['registration_number'] ??
+        uiMap?['vehicle_rc_number'] ??
         json['rc_number'] ??
         json['reg_no'] ??
         json['registration_number'];
@@ -252,9 +263,8 @@ class CrmLeadModel {
                             ? json['payout'] as Map<String, dynamic>
                             : null)))));
 
-    final paymentObj = json['payment'] is Map
-        ? json['payment'] as Map<String, dynamic>
-        : null;
+    final paymentObj =
+        json['payment'] is Map ? json['payment'] as Map<String, dynamic> : null;
 
     final assignedTo = _extractStaffName(json['assigned_officer']) ??
         _extractStaffName(json['assigned_to']) ??
@@ -262,7 +272,8 @@ class CrmLeadModel {
 
     final sourcingManager = _extractStaffName(json['sourcing_manager'] ??
         json['sourcing_manager_name'] ??
-        json['sm_name']);
+        json['sm_name'] ??
+        uiMap?['sm_name']);
     final dealerName = _extractStaffName(json['dealer']) ??
         _cleanNullable(json['dealer_name']);
     final rtoAgentMap = json['rto_agent'] is Map
@@ -322,6 +333,8 @@ class CrmLeadModel {
         followup?['remarks'] ??
         json['remarks'] ??
         json['note'];
+    final lastCallDate = _cleanNullable(
+        json['last_call'] ?? (json['call_logs'] is Map ? json['call_logs']['last_call'] : null));
     final nextCallDate = _cleanNullable(followup?['next_call_date'] ??
         followup?['next_followup_date'] ??
         json['next_call_date']);
@@ -359,8 +372,10 @@ class CrmLeadModel {
         customer?['company_name'] ??
         customer?['occupation'] ??
         financials?['income_source'] ??
+        uiMap?['income_source'] ??
         json['income_source'] ??
         json['company_name'] ??
+        json['business_name'] ??
         json['occupation']);
     final isLimitCase = _parseNullableBool(json['is_limit_case'] ??
             json['limit_case'] ??
@@ -596,6 +611,7 @@ class CrmLeadModel {
       assignedTo: assignedTo,
       sourcingManager: sourcingManager,
       dealerName: dealerName,
+      lastCallDate: lastCallDate,
       nextCallDate: nextCallDate,
       followupCreatedAt: followupCreatedAt,
       updatedAt: updatedAt,
@@ -704,6 +720,7 @@ class CrmLeadModel {
       assignedTo: assignedTo,
       sourcingManager: sourcingManager,
       dealerName: dealerName,
+      lastCallDate: lastCallDate,
       nextCallDate: nextCallDate,
       followupCreatedAt: followupCreatedAt,
       updatedAt: updatedAt,
@@ -786,10 +803,9 @@ class CrmLeadModel {
       accountsStatus: _preferText(accountsStatus, other.accountsStatus),
       isPhoneVerified: isPhoneVerified ?? other.isPhoneVerified,
       remarks: _preferText(remarks, other.remarks),
-      createdAt:
-          createdAt.trim().isNotEmpty && createdAt != 'Recent'
-              ? createdAt
-              : other.createdAt,
+      createdAt: createdAt.trim().isNotEmpty && createdAt != 'Recent'
+          ? createdAt
+          : other.createdAt,
       rawJson: (rawJson != null || other.rawJson != null)
           ? <String, dynamic>{...?other.rawJson, ...?rawJson}
           : null,

@@ -45,6 +45,9 @@ class ApiConfig {
   static const String carsMyInventory = "/cars/my-inventory";
   static const String carsOwnerListed = "/cars/owner-listed";
   static const String outwardPayouts = "/payout/outward-list";
+  static const String disbursementReport = "/payout/disbursement-report";
+  static const String inwardRules = "/payout/inward-rules";
+  static const String inwardPayouts = "/payout/inward-list";
   static const String cmsBlogs = "/cms/blogs";
   static const String cmsTestimonials = "/cms/testimonials";
   static String cmsTestimonialToggleStatus(String id) =>

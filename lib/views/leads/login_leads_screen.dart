@@ -16,11 +16,13 @@ import 'lead_timeline_screen.dart';
 class LoginLeadsScreen extends StatefulWidget {
   final String loanType;
   final bool loggedInOnly;
+  final String? month;
 
   const LoginLeadsScreen({
     super.key,
     this.loanType = "Used Car Loan",
     this.loggedInOnly = true,
+    this.month,
   });
 
   @override
@@ -57,7 +59,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
       if (mounted) {
         context
             .read<LeadsViewModel>()
-            .fetchLeads(type: _apiTypeParam(widget.loanType));
+            .fetchLeads(
+                type: _apiTypeParam(widget.loanType), month: widget.month);
       }
     });
   }
@@ -312,7 +315,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                 final rs = l.rawStatus.toUpperCase();
                 return rs == 'NEW_LEAD' || rs == 'NEW';
               }).length;
-        final pipelineCount = vm.summaryInPipeline > 0
+        final pipelineCount = vm.summaryTotalLeads > 0
             ? vm.summaryInPipeline
             : categoryLeads.where((l) {
                 final rs = l.rawStatus.toUpperCase();
@@ -501,26 +504,50 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: context.borderColor),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _buildStatText(
-                                "Total: ", "$totalCount", context.textPrimary),
-                            Container(
-                              width: 1,
-                              height: 14,
-                              color: context.borderColor,
-                            ),
-                            _buildStatText(
-                                "New: ", "$newCount", const Color(0xFF10B981)),
-                            Container(
-                              width: 1,
-                              height: 14,
-                              color: context.borderColor,
-                            ),
-                            _buildStatText("In Pipeline: ", "$pipelineCount",
-                                const Color(0xFFF59E0B)),
-                          ],
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _buildStatText(
+                                  "Total: ", "$totalCount", context.textPrimary),
+                              Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 8),
+                                width: 1,
+                                height: 14,
+                                color: context.borderColor,
+                              ),
+                              _buildStatText(
+                                  "New: ", "$newCount", const Color(0xFF10B981)),
+                              Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 8),
+                                width: 1,
+                                height: 14,
+                                color: context.borderColor,
+                              ),
+                              _buildStatText("In Pipeline: ", "$pipelineCount",
+                                  const Color(0xFFF59E0B)),
+                              Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 8),
+                                width: 1,
+                                height: 14,
+                                color: context.borderColor,
+                              ),
+                              _buildStatText(
+                                "Disbursed: ",
+                                _formatCurrency(
+                                  vm.summaryTotalLeads > 0
+                                      ? vm.summaryDisbursedAmount
+                                      : categoryLeads.fold<double>(
+                                          0,
+                                          (sum, l) =>
+                                              sum + (l.disbursedAmount ?? 0),
+                                        ),
+                                  decimals: true,
+                                ),
+                                const Color(0xFF10B981),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -734,7 +761,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                   const SizedBox(height: 10),
                                   ElevatedButton(
                                     onPressed: () => vm.fetchLeads(
-                                        type: _apiTypeParam(widget.loanType)),
+                                        type: _apiTypeParam(widget.loanType),
+                                        month: widget.month),
                                     child: const Text("Retry"),
                                   ),
                                 ],
@@ -742,7 +770,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                             )
                           : RefreshIndicator(
                               onRefresh: () => vm.fetchLeads(
-                                  type: _apiTypeParam(widget.loanType)),
+                                  type: _apiTypeParam(widget.loanType),
+                                  month: widget.month),
                               child: leads.isEmpty
                                   ? ListView(
                                       children: [
@@ -863,9 +892,9 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
     final regNoText = (lead.regNo != null && lead.regNo!.trim().isNotEmpty)
         ? lead.regNo!.trim()
         : "N/A";
-    final remarksText =
-        (lead.remarks != null && lead.remarks!.trim().isNotEmpty)
-            ? lead.remarks!.trim()
+    final lastCallText =
+        (lead.lastCallDate != null && lead.lastCallDate!.trim().isNotEmpty)
+            ? lead.lastCallDate!.trim()
             : "N/A";
     final nextCallText =
         (lead.nextCallDate != null && lead.nextCallDate!.trim().isNotEmpty)
@@ -1173,9 +1202,41 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
               children: [
                 if (lead.employmentType != null &&
                     lead.employmentType!.isNotEmpty)
-                  _buildSmallChip(lead.employmentType!),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: context.surfaceBg,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: context.borderColor),
+                    ),
+                    child: Text(
+                      lead.employmentType!,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ),
                 if (lead.incomeSource != null && lead.incomeSource!.isNotEmpty)
-                  _buildSmallChip(lead.incomeSource!),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: context.surfaceBg,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: context.borderColor),
+                    ),
+                    child: Text(
+                      lead.incomeSource!,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ],
@@ -1224,7 +1285,26 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                     ],
                   ),
                 ),
-                _buildSmallChip(regNoText),
+                if (lead.assignedTo != null &&
+                    lead.assignedTo!.trim().isNotEmpty &&
+                    lead.assignedTo!.trim() != officerName)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: context.surfaceBg,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: context.borderColor),
+                    ),
+                    child: Text(
+                      "Assigned: ${lead.assignedTo!.trim()}",
+                      style: GoogleFonts.poppins(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: context.textPrimary,
+                      ),
+                    ),
+                  ),
               ],
             ),
             if (carNameText.isNotEmpty) ...[
@@ -1244,7 +1324,9 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        carNameText,
+                        regNoText != "N/A"
+                            ? "$carNameText (RC: $regNoText)"
+                            : carNameText,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.poppins(
                           fontSize: 11,
@@ -1412,7 +1494,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          "Last: $remarksText | Next: $nextCallText",
+                          "Last: $lastCallText | Next: $nextCallText",
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(
@@ -1547,7 +1629,9 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                     ),
                   );
                   if (updated == true && mounted) {
-                    vm.fetchLeads(type: _apiTypeParam(widget.loanType));
+                    vm.fetchLeads(
+                        type: _apiTypeParam(widget.loanType),
+                        month: widget.month);
                   }
                 },
               ),

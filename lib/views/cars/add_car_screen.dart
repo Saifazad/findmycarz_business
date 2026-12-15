@@ -814,6 +814,11 @@ class _AddCarScreenState extends State<AddCarScreen> {
           _selectedLocationWithId = locMatch;
           _location = locMatch.replaceAll(RegExp(r'\s*\[#\d+\]'), '').trim();
         } else if (_isEditMode && _location.trim().isNotEmpty) {
+          if (_selectedLocationWithId.trim().isEmpty) {
+            _selectedLocationWithId = _carLocationId.isNotEmpty
+                ? '${_location.trim()} [#$_carLocationId]'
+                : _location.trim();
+          }
           _locationOptions.insert(0, _selectedLocationWithId);
         } else {
           _selectedLocationWithId = _locationOptions.first;
@@ -1915,12 +1920,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
             _scheduleCtrl.text.trim().isNotEmpty)
           'publish_date': _scheduleCtrl.text.trim(),
         if (_location.trim().isNotEmpty) 'location': _location.trim(),
-        if (resolvedLocationId.isNotEmpty) ...{
-          'location_id': resolvedLocationId,
-          'assigned_dealer_id': resolvedLocationId,
-          'dealer_id': resolvedLocationId,
-          'administrator_id': resolvedLocationId,
-        },
+        if (resolvedLocationId.isNotEmpty &&
+            int.tryParse(resolvedLocationId) != null)
+          'assigned_to': int.parse(resolvedLocationId),
       };
 
       final vm = context.read<InventoryViewModel>();

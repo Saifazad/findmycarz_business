@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/crm_lead_model.dart';
+import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/leads_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
@@ -647,8 +648,17 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
           return LoanCategoryFilter(label: label, count: count);
         }).toList();
 
+        final authVm = context.watch<AuthViewModel>();
+        final isRtoAgent = (authVm.roleName ?? '').toLowerCase().contains('rto');
+        final visibleStages = isRtoAgent
+            ? _stages.where((stage) =>
+                stage.title == "Disbursed" ||
+                stage.title == "RTO Process (RTO Person)" ||
+                stage.title == "RTO Done")
+            : _stages;
+
         final activeData = _computeDashboardData(vm.leads);
-        final activeStages = _stages.map((stage) {
+        final activeStages = visibleStages.map((stage) {
           return PipelineStage(
             title: stage.title,
             count: activeData.stageCounts[stage.title] ?? 0,
@@ -722,46 +732,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                         ),
                       ),
                     )
-                  : vm.leads.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.people_outline,
-                                  size: 44,
-                                  color: _isDarkMode
-                                      ? Colors.grey.shade600
-                                      : Colors.grey.shade400,
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  "No Loan Leads Found",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: _isDarkMode
-                                        ? Colors.grey.shade400
-                                        : Colors.grey.shade600,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                ElevatedButton.icon(
-                                  onPressed: vm.fetchLeads,
-                                  icon: const Icon(Icons.refresh, size: 16),
-                                  label: const Text("Refresh"),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.heroNavyStart,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      : Column(
+                  : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // Fixed Top Section (Create Lead and Filters)
@@ -841,33 +812,6 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                                 ),
                                               ),
                                             ],
-                                          ),
-                                        ),
-                                      ),
-                                      ElevatedButton.icon(
-                                        onPressed: _showCreateLeadModal,
-                                        icon: const Icon(Icons.add_rounded,
-                                            size: 16, color: Colors.white),
-                                        label: Text(
-                                          "Create Lead",
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                              AppColors.heroNavyStart,
-                                          elevation: 0,
-                                          minimumSize: const Size(0, 38),
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 16, vertical: 9),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(20),
                                           ),
                                         ),
                                       ),

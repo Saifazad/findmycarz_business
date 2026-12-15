@@ -1391,6 +1391,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                         ["Active", "Draft", "Inactive"].contains(_tempStatus)
                             ? _tempStatus
                             : "Active",
+                    borderRadius: BorderRadius.circular(10),
                     dropdownColor:
                         isDark ? const Color(0xFF1E293B) : Colors.white,
                     icon: Icon(
@@ -1434,9 +1435,37 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
                       ),
                     ),
                     items: ["Active", "Draft", "Inactive"].map((s) {
+                      final dotColor = s == "Active"
+                          ? const Color(0xFF10B981)
+                          : s == "Draft"
+                              ? const Color(0xFFF59E0B)
+                              : const Color(0xFF64748B);
                       return DropdownMenuItem<String>(
                         value: s,
-                        child: Text(s),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: dotColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              s,
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
+                              ),
+                            ),
+                          ],
+                        ),
                       );
                     }).toList(),
                     onChanged: (val) {
