@@ -18,7 +18,13 @@ import '../content_management/blogs_screen.dart';
 import '../content_management/testimonials_screen.dart';
 import '../content_management/car_loans_screen.dart';
 import '../content_management/flash_news_screen.dart';
-import '../payout/outward_payout_screen.dart';
+import '../../core/constants/api_config.dart';
+import '../../core/network/dio_client.dart';
+import '../payout/disbursement_report_screen.dart';
+import '../payout/inward_payout_list_screen.dart';
+import '../payout/inward_payout_rules_screen.dart';
+import '../payout/outward_payout_list_screen.dart';
+import '../payout/payout_module_screen.dart';
 import '../user_management/users_screen.dart';
 import '../user_management/crm_role_hierarchy_screen.dart';
 import '../profile/admin_profile_screen.dart';
@@ -37,6 +43,69 @@ class CrmDrawer extends StatelessWidget {
           fontWeight: FontWeight.w600,
           color: isDark ? const Color(0xFF64748B) : Colors.blueGrey.shade400,
           letterSpacing: 0.8,
+        ),
+      ),
+    );
+  }
+
+  Future<List<int>> _fetchPayoutCounts() async {
+    final dio = DioClient();
+    int extractCount(dynamic body) {
+      if (body is Map) {
+        final data = body['data'];
+        if (data is Map) {
+          final summary = data['summary'];
+          if (summary is Map && summary['approved_count'] != null) {
+            return int.tryParse(summary['approved_count'].toString()) ?? 0;
+          }
+          if (data['total'] != null) {
+            return int.tryParse(data['total'].toString()) ?? 0;
+          }
+          final items = data['items'] ?? data['data'] ?? data['list'];
+          if (items is List) return items.length;
+        }
+        final pag = body['pagination'] ?? body['meta'];
+        if (pag is Map && pag['total'] != null) {
+          return int.tryParse(pag['total'].toString()) ?? 0;
+        }
+        if (body['total'] != null) {
+          return int.tryParse(body['total'].toString()) ?? 0;
+        }
+        final raw = body['data'] ?? body['items'] ?? body['list'];
+        if (raw is List) return raw.length;
+      } else if (body is List) {
+        return body.length;
+      }
+      return 0;
+    }
+
+    int inward = 0;
+    int outward = 0;
+    try {
+      final res = await dio.get(ApiConfig.inwardPayouts, queryParameters: {'page': 1});
+      inward = extractCount(res.data);
+    } catch (_) {}
+    try {
+      final res = await dio.get(ApiConfig.outwardPayouts, queryParameters: {'page': 1});
+      outward = extractCount(res.data);
+    } catch (_) {}
+    return [inward, outward];
+  }
+
+  Widget? _buildCountBadge(int count, Color color) {
+    if (count <= 0) return null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        '$count',
+        style: GoogleFonts.poppins(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
         ),
       ),
     );
@@ -111,7 +180,12 @@ class CrmDrawer extends StatelessWidget {
         : (authVM.roleName ?? '');
     final bool canAccessPayout = (isImpersonating || !authVM.isSuperAdmin) &&
         (hasAccess("Outward Payout") ||
-            roleLabel.toLowerCase().contains('dealer'));
+            hasAccess("Payout Management") ||
+            hasAccess("Payout") ||
+            hasAccess("Inward Payout") ||
+            hasAccess("Disbursement Report") ||
+            roleLabel.toLowerCase().contains('dealer') ||
+            roleLabel.toLowerCase() == 'md');
     final displaySubtitle = isImpersonating
         ? (roleLabel.isNotEmpty
             ? "Administrator • $roleLabel"
@@ -441,22 +515,82 @@ class CrmDrawer extends StatelessWidget {
                       );
                     },
                   ),
-                  if (canAccessPayout) ...[
-                    _buildSectionTitle("-- PAYOUT", isDark),
-                    _buildDrawerTile(
-                      icon: Icons.payments_outlined,
-                      title: "Outward Payout",
-                      isDark: isDark,
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const OutwardPayoutScreen()),
+                  if (canAccessPayout)
+                    FutureBuilder<List<int>>(
+                      future: _fetchPayoutCounts(),
+                      builder: (context, snap) {
+                        final counts = snap.data ?? const [0, 0];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildSectionTitle("-- PAYOUT MANAGEMENT", isDark),
+                            _buildDrawerTile(
+                              icon: Icons.show_chart_rounded,
+                              title: "Disbursement Report",
+                              isDark: isDark,
+                              onTap: () {
+                                Navigator.pop(context);
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const DisbursementReportScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                            _buildDrawerTile(
+                              icon: Icons.description_outlined,
+                              title: "Inward Payout Rules",
+                              isDark: isDark,
+                              onTap: () {
+                                Navigator.pop(context);
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const InwardPayoutRulesScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                            _buildDrawerTile(
+                              icon: Icons.list_alt_rounded,
+                              title: "Inward Payout List",
+                              isDark: isDark,
+                              trailing: _buildCountBadge(
+                                  counts[0], const Color(0xFF14B8A6)),
+                              onTap: () {
+                                Navigator.pop(context);
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const InwardPayoutListScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                            _buildDrawerTile(
+                              icon: Icons.payments_outlined,
+                              title: "Outward Payout List",
+                              isDark: isDark,
+                              trailing: _buildCountBadge(
+                                  counts[1], const Color(0xFF22C55E)),
+                              onTap: () {
+                                Navigator.pop(context);
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const OutwardPayoutListScreen()),
+                                );
+                              },
+                            ),
+                          ],
                         );
                       },
                     ),
-                  ],
                 ],
               ),
             ),

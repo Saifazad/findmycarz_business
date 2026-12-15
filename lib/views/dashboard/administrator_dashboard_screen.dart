@@ -43,6 +43,7 @@ class _AdministratorDashboardScreenState
   bool _leadsInitialized = false;
   bool _isApplyingFilter = false;
   bool _isFiltersExpanded = false;
+  String _selectedDepartmentView = 'All Overview';
   final Set<String> _expandedLeadKeys = {};
 
   // Pending dashboard filter inputs
@@ -2510,6 +2511,113 @@ class _AdministratorDashboardScreenState
     );
   }
 
+  Widget _buildMdDepartmentViewBar() {
+    final items = <Map<String, dynamic>>[
+      {'label': 'All Overview', 'icon': null, 'color': const Color(0xFF0284C7)},
+      {'label': 'Sales', 'icon': Icons.trending_up_rounded, 'color': const Color(0xFF16A34A)},
+      {'label': 'Accounts', 'icon': Icons.currency_rupee_rounded, 'color': const Color(0xFF0D9488)},
+      {'label': 'RTO', 'icon': Icons.description_outlined, 'color': const Color(0xFF0284C7)},
+    ];
+    Widget buildBtn(Map<String, dynamic> item) {
+      final label = item['label'] as String;
+      final icon = item['icon'] as IconData?;
+      final color = item['color'] as Color;
+      final isSelected = _selectedDepartmentView == label;
+      return Expanded(
+        child: InkWell(
+          onTap: () {
+            setState(() => _selectedDepartmentView = label);
+            final deptParam = label == 'All Overview' ? '' : label.toLowerCase();
+            context
+                .read<AdminDashboardViewModel>()
+                .fetchDashboardStats(department: deptParam);
+          },
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected ? color : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: isSelected ? color : color.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 13,
+                    color: isSelected ? Colors.white : color,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: isSelected ? Colors.white : color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: _isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.layers_outlined,
+                  size: 15, color: Color(0xFF16A34A)),
+              const SizedBox(width: 6),
+              Text(
+                'Department View:',
+                style: GoogleFonts.poppins(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: _isDarkMode ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              buildBtn(items[0]),
+              const SizedBox(width: 8),
+              buildBtn(items[1]),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              buildBtn(items[2]),
+              const SizedBox(width: 8),
+              buildBtn(items[3]),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     context.watch<ThemeViewModel>();
@@ -3019,7 +3127,12 @@ class _AdministratorDashboardScreenState
                             ),
                           if (canAccessAnyLead && canAccessAnyCar)
                             const SizedBox(width: 10),
-                          if (canAccessAnyCar)
+                          if ((widget.impersonatedAdmin?.role?.name ?? '')
+                                  .trim()
+                                  .toUpperCase() ==
+                              'MD')
+                            Expanded(child: _buildMdDepartmentViewBar())
+                          else if (canAccessAnyCar)
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () {

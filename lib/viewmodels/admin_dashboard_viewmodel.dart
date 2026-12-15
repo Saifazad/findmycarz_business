@@ -21,6 +21,7 @@ class AdminDashboardViewModel extends ChangeNotifier {
   String? _fromDate;
   String? _toDate;
   String? _selectedMonth;
+  String? get selectedMonth => _selectedMonth;
   int? _selectedSmId;
   int? _selectedAgentId;
   bool _cachedHasFilterOptions = false;
@@ -87,6 +88,8 @@ class AdminDashboardViewModel extends ChangeNotifier {
     _cachedAgentRoleOptions = const {};
   }
 
+  String? _selectedDepartment;
+
   Future<void> fetchDashboardStats({
     String? leadStatus,
     String? pddDays,
@@ -94,6 +97,7 @@ class AdminDashboardViewModel extends ChangeNotifier {
     String? toDate,
     int? smId,
     int? agentId,
+    String? department,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -103,10 +107,16 @@ class AdminDashboardViewModel extends ChangeNotifier {
     if (toDate != null) _toDate = toDate;
     if (smId != null) _selectedSmId = smId;
     if (agentId != null) _selectedAgentId = agentId;
+    if (department != null) {
+      _selectedDepartment = department.isEmpty ? null : department;
+    }
     notifyListeners();
 
     try {
       final queryParams = <String, dynamic>{};
+      if (_selectedDepartment != null && _selectedDepartment!.isNotEmpty) {
+        queryParams['department'] = _selectedDepartment;
+      }
       if (_selectedLeadStatus != null && _selectedLeadStatus!.isNotEmpty) {
         queryParams['lead_status'] = _selectedLeadStatus;
       }
