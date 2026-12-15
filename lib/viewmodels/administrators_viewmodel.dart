@@ -214,13 +214,10 @@ class AdministratorsViewModel extends ChangeNotifier {
   }
 
   /// 2. GET /api/admin/administrators/meta/options
-  Future<bool> fetchMetaOptions({bool forceRefresh = false}) {
-    if (!forceRefresh && _inFlightMetaFuture != null) {
-      return _inFlightMetaFuture!;
-    }
-    final future = () async {
-      _isLoadingMeta = true;
-      notifyListeners();
+  Future<bool> fetchMetaOptions({bool forceRefresh = false}) async {
+    if (!forceRefresh && _metaOptions != null) return true;
+    _isLoadingMeta = true;
+    notifyListeners();
 
       try {
         final response = await _dioClient.get(ApiConfig.administratorsMeta);
@@ -247,13 +244,10 @@ class AdministratorsViewModel extends ChangeNotifier {
   }
 
   /// 3. GET /api/admin/roles
-  Future<bool> fetchRoles({bool forceRefresh = false}) {
-    if (!forceRefresh && _inFlightRolesFuture != null) {
-      return _inFlightRolesFuture!;
-    }
-    final future = () async {
-      _isLoadingRoles = true;
-      notifyListeners();
+  Future<bool> fetchRoles({bool forceRefresh = false}) async {
+    if (!forceRefresh && _roles.isNotEmpty) return true;
+    _isLoadingRoles = true;
+    notifyListeners();
 
       try {
         final response = await _dioClient.get(ApiConfig.roles);
