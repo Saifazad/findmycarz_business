@@ -242,13 +242,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       drawer: const CrmDrawer(),
       body: RefreshIndicator(
-        onRefresh: () async {
-          final authVM = context.read<AuthViewModel>();
-          await Future.wait([
-            dashVM.fetchDashboardStats(),
-            authVM.fetchMe(),
-          ]);
-        },
+        onRefresh: () => dashVM.fetchDashboardStats(forceRefresh: true),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),

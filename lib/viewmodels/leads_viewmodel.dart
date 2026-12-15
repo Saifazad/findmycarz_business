@@ -50,6 +50,7 @@ class LeadsViewModel extends ChangeNotifier {
   List<Map<String, String>> _ajaxCities = [];
   List<Map<String, String>> _metaCities = [];
   bool _isLoadingCities = false;
+  DateTime? _lastFetched;
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;

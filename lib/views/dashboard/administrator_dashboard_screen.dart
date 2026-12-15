@@ -75,9 +75,14 @@ class _AdministratorDashboardScreenState
   @override
   void initState() {
     super.initState();
+    final dashVM = context.read<AdminDashboardViewModel>();
+    final adminVM = context.read<AdministratorsViewModel>();
+    final isImpersonating = widget.isImpersonating || adminVM.isImpersonating;
+    if (dashVM.hasData && (!isImpersonating || !adminVM.isImpersonatingLoading)) {
+      _isInitialDashboardLoad = false;
+    }
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final adminVM = context.read<AdministratorsViewModel>();
-      context.read<AdminDashboardViewModel>().resetForNewSession();
       final staff = widget.impersonatedAdmin ?? adminVM.impersonatedAdmin;
       if (staff != null && adminVM.impersonatedAdminModularAccess == null) {
         await adminVM.autoLogin(staff);
@@ -87,30 +92,18 @@ class _AdministratorDashboardScreenState
     });
   }
 
-  bool _needsLeadEnrichment(List<CrmLeadModel> leads) {
-    if (leads.isEmpty) return false;
-    final hasCity = leads.any((l) => l.city?.isNotEmpty ?? false);
-    final hasRtoMgr = leads.any((l) => l.rtoManager?.isNotEmpty ?? false);
-    final hasRtoDocs = leads.any((l) => l.rtoDocsStatus?.isNotEmpty ?? false);
-    final hasAccounts = leads.any((l) => l.accountsStatus?.isNotEmpty ?? false);
-    final hasCaseType = leads.any((l) => l.caseType?.isNotEmpty ?? false);
-    final hasBranch = leads.any((l) => l.bankBranch?.isNotEmpty ?? false);
-    return !(hasCity &&
-        hasRtoMgr &&
-        hasRtoDocs &&
-        hasAccounts &&
-        hasCaseType &&
-        hasBranch);
+  bool _needsLeadEnrichment(List<CrmLeadModel> recentLeads) {
+    if (recentLeads.isEmpty) return false;
+    for (final l in recentLeads) {
+      if (l.phone.isNotEmpty || l.assignedTo != null) return false;
+    }
+    return true;
   }
 
-  Future<void> _refreshDashboardData() async {
+  Future<void> _refreshDashboardData({bool forceRefresh = false}) async {
     final dashVM = context.read<AdminDashboardViewModel>();
     final leadsVM = context.read<LeadsViewModel>();
-    final authVM = context.read<AuthViewModel>();
-    await Future.wait([
-      dashVM.fetchDashboardStats(),
-      authVM.fetchMe(),
-    ]);
+    await dashVM.fetchDashboardStats(forceRefresh: forceRefresh);
     if (!mounted) return;
     if (_isInitialDashboardLoad) {
       setState(() {

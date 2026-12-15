@@ -9,6 +9,7 @@ class AdminDashboardViewModel extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   AdminDashboardModel _data = AdminDashboardModel();
+  DateTime? _lastFetched;
 
   // Active Filters
   String? _selectedLeadStatus;
@@ -39,54 +40,32 @@ class AdminDashboardViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   AdminDashboardModel get data => _data;
   String? get selectedLeadStatus => _selectedLeadStatus;
-  String? get selectedPddDays => _selectedPddDays;
-  bool get hasFilterOptions =>
-      _data.hasFilterOptions || _cachedHasFilterOptions;
-  Map<String, String> get leadStatusOptions =>
-      _data.hasFilterOptions ? _data.leadStatusOptions : _cachedLeadStatusOptions;
-  Map<String, String> get pddDaysOptions =>
-      _data.hasFilterOptions ? _data.pddDaysOptions : _cachedPddDaysOptions;
-  Map<String, String> get dealersOptions =>
-      _data.hasFilterOptions ? _data.dealersOptions : _cachedDealersOptions;
-  Map<String, String> get zsmOptions =>
-      _data.hasFilterOptions ? _data.zsmOptions : _cachedZsmOptions;
-  Map<String, String> get rsmOptions =>
-      _data.hasFilterOptions ? _data.rsmOptions : _cachedRsmOptions;
-  Map<String, String> get asmOptions =>
-      _data.hasFilterOptions ? _data.asmOptions : _cachedAsmOptions;
-  Map<String, String> get smOptions =>
-      _data.hasFilterOptions ? _data.smOptions : _cachedSmOptions;
-  Map<String, String> get agentsOptions =>
-      _data.hasFilterOptions ? _data.agentsOptions : _cachedAgentsOptions;
-  Map<String, String> get agentRoleOptions =>
-      _data.hasFilterOptions ? _data.agentRoleOptions : _cachedAgentRoleOptions;
+  bool get hasData => _data.totalCars > 0 || _data.cards.isNotEmpty || _data.recentLeads.isNotEmpty;
 
-  void resetForNewSession() {
-    _data = AdminDashboardModel();
-    _errorMessage = null;
-    _selectedLeadStatus = null;
-    _selectedPddDays = null;
-    _selectedDealerId = null;
-    _selectedZsmId = null;
-    _selectedRsmId = null;
-    _selectedAsmId = null;
-    _selectedAgentRole = null;
-    _fromDate = null;
-    _toDate = null;
-    _selectedMonth = null;
-    _selectedSmId = null;
-    _selectedAgentId = null;
-    _cachedHasFilterOptions = false;
-    _cachedLeadStatusOptions = const {};
-    _cachedPddDaysOptions = const {};
-    _cachedDealersOptions = const {};
-    _cachedZsmOptions = const {};
-    _cachedRsmOptions = const {};
-    _cachedAsmOptions = const {};
-    _cachedSmOptions = const {};
-    _cachedAgentsOptions = const {};
-    _cachedAgentRoleOptions = const {};
-  }
+  bool get hasFilterOptions =>
+      _data.hasFilterOptions ||
+      _cachedHasFilterOptions ||
+      leadStatusOptions.isNotEmpty ||
+      pddDaysOptions.isNotEmpty;
+
+  Map<String, String> get leadStatusOptions =>
+      _data.leadStatusOptions.isNotEmpty ? _data.leadStatusOptions : _cachedLeadStatusOptions;
+  Map<String, String> get pddDaysOptions =>
+      _data.pddDaysOptions.isNotEmpty ? _data.pddDaysOptions : _cachedPddDaysOptions;
+  Map<String, String> get dealersOptions =>
+      _data.dealersOptions.isNotEmpty ? _data.dealersOptions : _cachedDealersOptions;
+  Map<String, String> get zsmOptions =>
+      _data.zsmOptions.isNotEmpty ? _data.zsmOptions : _cachedZsmOptions;
+  Map<String, String> get rsmOptions =>
+      _data.rsmOptions.isNotEmpty ? _data.rsmOptions : _cachedRsmOptions;
+  Map<String, String> get asmOptions =>
+      _data.asmOptions.isNotEmpty ? _data.asmOptions : _cachedAsmOptions;
+  Map<String, String> get smOptions =>
+      _data.smOptions.isNotEmpty ? _data.smOptions : _cachedSmOptions;
+  Map<String, String> get agentsOptions =>
+      _data.agentsOptions.isNotEmpty ? _data.agentsOptions : _cachedAgentsOptions;
+  Map<String, String> get agentRoleOptions =>
+      _data.agentRoleOptions.isNotEmpty ? _data.agentRoleOptions : _cachedAgentRoleOptions;
 
   String? _selectedDepartment;
 
@@ -99,6 +78,21 @@ class AdminDashboardViewModel extends ChangeNotifier {
     int? agentId,
     String? department,
   }) async {
+    final bool hasNewFilters = leadStatus != null ||
+        fromDate != null ||
+        toDate != null ||
+        smId != null ||
+        agentId != null;
+
+    // Cache Guard: Avoid redundant network requests if fetched recently and no new filters applied
+    if (!forceRefresh &&
+        !hasNewFilters &&
+        _lastFetched != null &&
+        hasData &&
+        DateTime.now().difference(_lastFetched!) < const Duration(seconds: 45)) {
+      return;
+    }
+
     _isLoading = true;
     _errorMessage = null;
     if (leadStatus != null) _selectedLeadStatus = leadStatus;
@@ -157,22 +151,13 @@ class AdminDashboardViewModel extends ChangeNotifier {
 
       if (response.statusCode == 200 && response.data != null) {
         _data = AdminDashboardModel.fromJson(response.data);
-        if (_data.hasFilterOptions) {
-          _cachedHasFilterOptions = true;
-          _cachedLeadStatusOptions = _data.leadStatusOptions;
-          _cachedPddDaysOptions = _data.pddDaysOptions;
-          _cachedDealersOptions = _data.dealersOptions;
-          _cachedZsmOptions = _data.zsmOptions;
-          _cachedRsmOptions = _data.rsmOptions;
-          _cachedAsmOptions = _data.asmOptions;
-          _cachedSmOptions = _data.smOptions;
-          _cachedAgentsOptions = _data.agentsOptions;
-          _cachedAgentRoleOptions = _data.agentRoleOptions;
-        }
+        _lastFetched = DateTime.now();
       }
     } catch (e) {
       _errorMessage = e.toString().replaceFirst("Exception: ", "");
-      _data = AdminDashboardModel();
+      if (!hasData) {
+        _data = AdminDashboardModel();
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -181,19 +166,19 @@ class AdminDashboardViewModel extends ChangeNotifier {
 
   void setLeadStatusFilter(String? status) {
     _selectedLeadStatus = status == "All" ? null : status;
-    fetchDashboardStats();
+    fetchDashboardStats(forceRefresh: true);
   }
 
   void setDateRangeFilter(String? fromDate, String? toDate) {
     _fromDate = fromDate;
     _toDate = toDate;
-    fetchDashboardStats();
+    fetchDashboardStats(forceRefresh: true);
   }
 
   void setMonthFilter(String? monthKey) {
     final clean = monthKey?.trim();
     _selectedMonth = (clean == null || clean.isEmpty) ? null : clean;
-    fetchDashboardStats();
+    fetchDashboardStats(forceRefresh: true);
   }
 
   Future<void> applyFilters({
@@ -241,5 +226,24 @@ class AdminDashboardViewModel extends ChangeNotifier {
     _fromDate = null;
     _toDate = null;
     await fetchDashboardStats();
+  }
+
+  void resetForNewSession() {
+    _data = AdminDashboardModel();
+    _lastFetched = null;
+    _errorMessage = null;
+    _selectedLeadStatus = null;
+    _selectedPddDays = null;
+    _selectedDealerId = null;
+    _selectedZsmId = null;
+    _selectedRsmId = null;
+    _selectedAsmId = null;
+    _selectedAgentRole = null;
+    _fromDate = null;
+    _toDate = null;
+    _selectedMonth = null;
+    _selectedSmId = null;
+    _selectedAgentId = null;
+    notifyListeners();
   }
 }
