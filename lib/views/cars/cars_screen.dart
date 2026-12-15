@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/api_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../administrators/modals/document_viewer_modal.dart';
 import '../../models/inventory_vehicle_model.dart';
 import '../../viewmodels/inventory_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -31,6 +34,7 @@ class _CarsScreenState extends State<CarsScreen> {
   String _activeTab = "All Cars"; // "All Cars", "New Cars", "Used Cars"
   final int _entriesPerPage = 10;
   String _searchQuery = "";
+  final Set<String> _togglingFieldKeys = {};
 
   final TextEditingController _searchController = TextEditingController();
 
@@ -328,9 +332,7 @@ class _CarsScreenState extends State<CarsScreen> {
                                 availability: "Available",
                                 company: companyCtrl.text.trim(),
                                 agent: agentCtrl.text.trim(),
-                                phone: phoneCtrl.text.trim().isNotEmpty
-                                    ? phoneCtrl.text.trim()
-                                    : "9897323603",
+                                phone: phoneCtrl.text.trim(),
                                 location: locationCtrl.text.trim(),
                                 date: "Today",
                                 status: status,
@@ -425,27 +427,60 @@ class _CarsScreenState extends State<CarsScreen> {
     );
   }
 
-  void _exportToExcel() {
+  Future<void> _exportToExcel() async {
     final inventoryVm = context.read<InventoryViewModel>();
-    final selectedCount = inventoryVm.selectedCount;
+    final selectedIds = inventoryVm.vehicles
+        .where((v) => v.isSelected)
+        .map((v) => v.id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+    final selectedCount = selectedIds.length;
     final totalCount = inventoryVm.vehicles.length;
-    final message = selectedCount > 0
-        ? "Exporting $selectedCount selected vehicles to Excel..."
-        : "Exporting all $totalCount vehicles to Excel...";
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
       SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_outline,
-                color: Colors.white, size: 20),
-            const SizedBox(width: 10),
-            Text(message, style: GoogleFonts.poppins(fontSize: 13)),
-          ],
+        content: Text(
+          selectedCount > 0
+              ? "Exporting $selectedCount selected vehicles..."
+              : "Exporting all $totalCount vehicles...",
+          style: GoogleFonts.poppins(fontSize: 13),
         ),
         backgroundColor: AppColors.primary,
-        duration: const Duration(seconds: 2),
+        duration: const Duration(seconds: 15),
       ),
     );
+
+    try {
+      final result = await inventoryVm.exportCars(
+        ids: selectedIds,
+        search: _searchController.text.trim(),
+      );
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+
+      if (result != null && result.startsWith('http')) {
+        await DocumentViewerModal.openUrl(
+          context,
+          result,
+          mode: LaunchMode.externalApplication,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+            style: GoogleFonts.poppins(fontSize: 12.5),
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -566,9 +601,9 @@ class _CarsScreenState extends State<CarsScreen> {
             color: _isDarkMode ? Colors.white : const Color(0xFF0F172A),
           ),
         ),
-        actions: [
-          const AdminProfileAvatar(),
-          const SizedBox(width: 14),
+        actions: const [
+          AdminProfileAvatar(),
+          SizedBox(width: 14),
         ],
       ),
       body: PagingListener<int, InventoryVehicle>(
@@ -805,6 +840,9 @@ class _CarsScreenState extends State<CarsScreen> {
   Widget _buildVehicleCard(InventoryVehicle vehicle, int index) {
     final dividerColor =
         _isDarkMode ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
+    final isInactive = vehicle.status.trim().toLowerCase() == 'inactive';
+    final strikeDecoration =
+        isInactive ? TextDecoration.lineThrough : TextDecoration.none;
     final availLower = vehicle.availability.toLowerCase();
     final Color availBg;
     final Color availText;
@@ -877,6 +915,8 @@ class _CarsScreenState extends State<CarsScreen> {
                     fontSize: 11.5,
                     fontWeight: FontWeight.bold,
                     color: AppColors.primary,
+                    decoration: strikeDecoration,
+                    decorationColor: AppColors.primary,
                   ),
                 ),
                 if (vehicle.year.isNotEmpty) ...[
@@ -903,41 +943,60 @@ class _CarsScreenState extends State<CarsScreen> {
                   ),
                 ],
                 const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                if (vehicle.condition.isNotEmpty)
+                  Builder(
+                    builder: (_) {
+                      final isNewCar =
+                          vehicle.condition.trim().toLowerCase() == 'new';
+                      final condBg = isNewCar
+                          ? const Color(0xFFEFF6FF)
+                          : const Color(0xFFFFFBEB);
+                      final condBorder = isNewCar
+                          ? const Color(0xFFBFDBFE)
+                          : const Color(0xFFFDE68A);
+                      final condText = isNewCar
+                          ? const Color(0xFF1D4ED8)
+                          : const Color(0xFFD97706);
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: condBg,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: condBorder),
+                        ),
+                        child: Text(
+                          vehicle.condition,
+                          style: GoogleFonts.poppins(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w600,
+                            color: condText,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  child: Text(
-                    vehicle.condition,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF059669),
+                if (vehicle.condition.isNotEmpty &&
+                    vehicle.availability.isNotEmpty)
+                  const SizedBox(width: 5),
+                if (vehicle.availability.isNotEmpty)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: availBg,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: availBorder),
+                    ),
+                    child: Text(
+                      vehicle.availability,
+                      style: GoogleFonts.poppins(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: availText,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 5),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: availBg,
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: availBorder),
-                  ),
-                  child: Text(
-                    vehicle.availability,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w600,
-                      color: availText,
-                    ),
-                  ),
-                ),
                 const SizedBox(width: 8),
                 Text(
                   "#${index + 1}",
@@ -1017,11 +1076,17 @@ class _CarsScreenState extends State<CarsScreen> {
                           color: _isDarkMode
                               ? Colors.white
                               : const Color(0xFF0F172A),
+                          decoration: strikeDecoration,
+                          decorationColor: _isDarkMode
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (vehicle.subtitle.isNotEmpty) ...[
+                      if (vehicle.subtitle.isNotEmpty &&
+                          vehicle.subtitle.toLowerCase() !=
+                              vehicle.makeModel.toLowerCase()) ...[
                         const SizedBox(height: 2),
                         Text(
                           vehicle.subtitle,
@@ -1030,47 +1095,61 @@ class _CarsScreenState extends State<CarsScreen> {
                             color: _isDarkMode
                                 ? Colors.grey.shade400
                                 : const Color(0xFF64748B),
+                            decoration: strikeDecoration,
+                            decorationColor: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF64748B),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
-                      const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.badge_outlined,
-                            size: 13,
-                            color: _isDarkMode
-                                ? Colors.grey.shade400
-                                : const Color(0xFF94A3B8),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            "Client: ",
-                            style: GoogleFonts.poppins(
-                              fontSize: 10.5,
+                      if (vehicle.company.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.badge_outlined,
+                              size: 13,
                               color: _isDarkMode
                                   ? Colors.grey.shade400
-                                  : const Color(0xFF64748B),
+                                  : const Color(0xFF94A3B8),
                             ),
-                          ),
-                          Flexible(
-                            child: Text(
-                              vehicle.company,
+                            const SizedBox(width: 4),
+                            Text(
+                              "C: ",
                               style: GoogleFonts.poppins(
                                 fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
                                 color: _isDarkMode
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
+                                    ? Colors.grey.shade400
+                                    : const Color(0xFF64748B),
+                                decoration: strikeDecoration,
+                                decorationColor: _isDarkMode
+                                    ? Colors.grey.shade400
+                                    : const Color(0xFF64748B),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
-                      ),
+                            Flexible(
+                              child: Text(
+                                vehicle.company,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: _isDarkMode
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                                  decoration: strikeDecoration,
+                                  decorationColor: _isDarkMode
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1079,92 +1158,153 @@ class _CarsScreenState extends State<CarsScreen> {
           ),
           Divider(height: 1, thickness: 1, color: dividerColor),
 
-          // Agent + Phone + Date Section
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.person_outline,
-                      size: 14,
-                      color: _isDarkMode
-                          ? Colors.grey.shade400
-                          : const Color(0xFF94A3B8),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      "Agent: ",
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        color: _isDarkMode
-                            ? Colors.grey.shade400
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        vehicle.agent,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: _isDarkMode
-                              ? Colors.white
-                              : const Color(0xFF0F172A),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.phone_outlined,
-                      size: 13,
-                      color: _isDarkMode
-                          ? Colors.grey.shade400
-                          : const Color(0xFF94A3B8),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      vehicle.phone,
-                      style: GoogleFonts.poppins(
-                        fontSize: 10.5,
-                        color: _isDarkMode
-                            ? Colors.grey.shade400
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                    const Spacer(),
-                    if (vehicle.date.isNotEmpty) ...[
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: 12,
-                        color: _isDarkMode
-                            ? Colors.grey.shade400
-                            : const Color(0xFF94A3B8),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        vehicle.date,
-                        style: GoogleFonts.poppins(
-                          fontSize: 10.5,
+          // Agent + Phone + Location + Date Section
+          if (vehicle.agent.isNotEmpty ||
+              vehicle.phone.isNotEmpty ||
+              vehicle.location.isNotEmpty ||
+              vehicle.date.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (vehicle.agent.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.person_outline,
+                          size: 14,
                           color: _isDarkMode
                               ? Colors.grey.shade400
-                              : const Color(0xFF64748B),
+                              : const Color(0xFF94A3B8),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 5),
+                        Text(
+                          "A: ",
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF64748B),
+                            decoration: strikeDecoration,
+                            decorationColor: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            vehicle.agent,
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: _isDarkMode
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                              decoration: strikeDecoration,
+                              decorationColor: _isDarkMode
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (vehicle.phone.isNotEmpty ||
+                        vehicle.location.isNotEmpty ||
+                        vehicle.date.isNotEmpty)
+                      const SizedBox(height: 5),
                   ],
-                ),
-              ],
+                  if (vehicle.phone.isNotEmpty || vehicle.date.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        if (vehicle.phone.isNotEmpty) ...[
+                          Icon(
+                            Icons.phone_outlined,
+                            size: 13,
+                            color: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF94A3B8),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            vehicle.phone,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              color: _isDarkMode
+                                  ? Colors.grey.shade300
+                                  : const Color(0xFF334155),
+                              decoration: strikeDecoration,
+                              decorationColor: _isDarkMode
+                                  ? Colors.grey.shade300
+                                  : const Color(0xFF334155),
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        if (vehicle.date.isNotEmpty) ...[
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 12,
+                            color: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF94A3B8),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            vehicle.date,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              color: _isDarkMode
+                                  ? Colors.grey.shade400
+                                  : const Color(0xFF64748B),
+                              decoration: strikeDecoration,
+                              decorationColor: _isDarkMode
+                                  ? Colors.grey.shade400
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (vehicle.location.isNotEmpty) const SizedBox(height: 5),
+                  ],
+                  if (vehicle.location.isNotEmpty)
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 13,
+                          color: _isDarkMode
+                              ? Colors.grey.shade400
+                              : const Color(0xFF94A3B8),
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            vehicle.location,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              color: _isDarkMode
+                                  ? Colors.grey.shade400
+                                  : const Color(0xFF64748B),
+                              decoration: strikeDecoration,
+                              decorationColor: _isDarkMode
+                                  ? Colors.grey.shade400
+                                  : const Color(0xFF64748B),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
-          ),
           Divider(height: 1, thickness: 1, color: dividerColor),
 
           // Bottom Row: Status Pills on Left + Action Icons on Right
@@ -1172,65 +1312,165 @@ class _CarsScreenState extends State<CarsScreen> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
             child: Row(
               children: [
-                // Status 1: Inactive or Published
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: vehicle.status.toLowerCase() == "inactive"
-                        ? AppColors.chipInactiveBg
-                        : AppColors.chipPublishedBg,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text(
-                    vehicle.status,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.bold,
-                      color: vehicle.status.toLowerCase() == "inactive"
-                          ? AppColors.chipInactiveText
-                          : AppColors.chipPublishedText,
-                    ),
-                  ),
+                // Status 1: Inactive or Published (toggles via POST /cars/{id}/toggle-field)
+                Builder(
+                  builder: (_) {
+                    final targetId = _resolveTargetCarId(vehicle);
+                    final isToggling =
+                        _togglingFieldKeys.contains('status:$targetId');
+                    final chipColor = isInactive
+                        ? AppColors.chipInactiveText
+                        : AppColors.chipPublishedText;
+                    return InkWell(
+                      onTap: isToggling
+                          ? null
+                          : () => _toggleVehicleField(vehicle, field: 'status'),
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isInactive
+                              ? AppColors.chipInactiveBg
+                              : AppColors.chipPublishedBg,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: isToggling
+                            ? SizedBox(
+                                width: 11,
+                                height: 11,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.6,
+                                  color: chipColor,
+                                ),
+                              )
+                            : Text(
+                                vehicle.status,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: chipColor,
+                                ),
+                              ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(width: 6),
 
-                // Status 2: Public / Private
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.chipPublicBg,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text(
-                    vehicle.visibility,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.chipPublicText,
-                    ),
-                  ),
+                // Status 2: Public / Private (toggles via POST /cars/{id}/toggle-field)
+                Builder(
+                  builder: (_) {
+                    final targetId = _resolveTargetCarId(vehicle);
+                    final isToggling =
+                        _togglingFieldKeys.contains('visibility:$targetId');
+                    final isPrivate =
+                        vehicle.visibility.trim().toLowerCase() == 'private';
+                    final visBg = isPrivate
+                        ? (_isDarkMode
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0))
+                        : AppColors.chipPublicBg;
+                    final visText = isPrivate
+                        ? (_isDarkMode
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF475569))
+                        : AppColors.chipPublicText;
+                    return InkWell(
+                      onTap: isToggling
+                          ? null
+                          : () => _toggleVehicleField(
+                                vehicle,
+                                field: 'visibility',
+                              ),
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: visBg,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: isToggling
+                            ? SizedBox(
+                                width: 11,
+                                height: 11,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.6,
+                                  color: visText,
+                                ),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isPrivate
+                                        ? Icons.lock_outline
+                                        : Icons.home_outlined,
+                                    size: 11,
+                                    color: visText,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    vehicle.visibility,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: visText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    );
+                  },
                 ),
-                const SizedBox(width: 6),
+                if (vehicle.availability.isNotEmpty) ...[
+                  const SizedBox(width: 6),
 
-                // Status 3: Availability
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: availBg,
-                    borderRadius: BorderRadius.circular(5),
+                  // Status 3: Availability (Sold / Upcoming / Available via POST /cars/{id}/toggle-field)
+                  Builder(
+                    builder: (_) {
+                      final targetId = _resolveTargetCarId(vehicle);
+                      final isToggling =
+                          _togglingFieldKeys.contains('car_status:$targetId');
+                      return InkWell(
+                        onTap: isToggling
+                            ? null
+                            : () => _toggleVehicleField(
+                                  vehicle,
+                                  field: 'car_status',
+                                ),
+                        borderRadius: BorderRadius.circular(5),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: availBg,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: isToggling
+                              ? SizedBox(
+                                  width: 11,
+                                  height: 11,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.6,
+                                    color: availText,
+                                  ),
+                                )
+                              : Text(
+                                  vehicle.availability,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: availText,
+                                  ),
+                                ),
+                        ),
+                      );
+                    },
                   ),
-                  child: Text(
-                    vehicle.availability,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.bold,
-                      color: availText,
-                    ),
-                  ),
-                ),
+                ],
 
                 const Spacer(),
 
@@ -1406,6 +1646,92 @@ class _CarsScreenState extends State<CarsScreen> {
         ),
       ),
     );
+  }
+
+  String _resolveTargetCarId(InventoryVehicle v) {
+    final rawApiId = (v.apiId ?? '').trim();
+    if (rawApiId.isNotEmpty) return rawApiId;
+    return v.id.replaceAll(RegExp(r'[^0-9]'), '');
+  }
+
+  Future<void> _toggleVehicleField(
+    InventoryVehicle v, {
+    required String field,
+  }) async {
+    final targetId = _resolveTargetCarId(v);
+    if (targetId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Vehicle ID missing for update."),
+          backgroundColor: Color(0xFFEF4D56),
+        ),
+      );
+      return;
+    }
+
+    final toggleKey = '$field:$targetId';
+    final isVisibility = field == 'visibility';
+    final isCarStatus = field == 'car_status';
+    setState(() => _togglingFieldKeys.add(toggleKey));
+    try {
+      final vm = context.read<InventoryViewModel>();
+      final updatedValue = await vm.toggleVehicleField(
+        carId: targetId,
+        field: field,
+        currentValue: isVisibility
+            ? v.visibility
+            : (isCarStatus ? v.availability : v.status),
+      );
+      if (!mounted) return;
+      if (updatedValue != null) {
+        final pages = _pagingController.value.pages;
+        if (pages != null) {
+          _pagingController.value = _pagingController.value.copyWith(
+            pages: pages
+                .map(
+                  (page) => page.map((item) {
+                    if (_resolveTargetCarId(item) != targetId) return item;
+                    if (isVisibility) {
+                      return item.copyWith(visibility: updatedValue);
+                    }
+                    if (isCarStatus) {
+                      return item.copyWith(availability: updatedValue);
+                    }
+                    return item.copyWith(status: updatedValue);
+                  }).toList(),
+                )
+                .toList(),
+          );
+        }
+        final valLower = updatedValue.toLowerCase();
+        final snackColor = valLower == 'inactive' ||
+                valLower == 'private' ||
+                valLower == 'sold'
+            ? const Color(0xFFEF4D56)
+            : (valLower == 'upcoming'
+                ? const Color(0xFFD97706)
+                : const Color(0xFF10B981));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("${v.id} marked as $updatedValue"),
+            backgroundColor: snackColor,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFEF4D56),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _togglingFieldKeys.remove(toggleKey));
+      }
+    }
   }
 
   Future<void> _editVehicle(InventoryVehicle v) async {
@@ -1690,7 +2016,10 @@ class _CarsScreenState extends State<CarsScreen> {
                       );
                     }
 
-                    final topActor = _pickAuditActor(logs.first);
+                    final resolvedActor = _pickAuditActor(logs.first);
+                    final topActor = resolvedActor.isNotEmpty
+                        ? resolvedActor
+                        : 'Find My Car';
                     final topIp = _pickAuditField(logs.first, const [
                       'ip_address',
                       'ip',
@@ -1700,16 +2029,13 @@ class _CarsScreenState extends State<CarsScreen> {
                     final initials = _auditInitials(topActor);
 
                     // Group logs by date label preserving API order
-                    final grouped =
-                        <String, List<Map<String, dynamic>>>{};
+                    final grouped = <String, List<Map<String, dynamic>>>{};
                     for (final log in logs) {
                       final rawTs = _pickAuditRawTimestamp(log);
                       final dateLabel = _formatAuditDateLabel(rawTs);
                       final key = dateLabel.isNotEmpty ? dateLabel : 'Recent';
                       grouped.putIfAbsent(key, () => []).add(log);
                     }
-                    final showingRange =
-                        _formatAuditRangeLabel(grouped.keys.toList());
 
                     return Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1763,13 +2089,42 @@ class _CarsScreenState extends State<CarsScreen> {
                                 ] else
                                   const Spacer(),
                                 if (topIp.isNotEmpty)
-                                  Text(
-                                    "IP: $topIp",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11.5,
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
                                       color: _isDarkMode
-                                          ? Colors.white60
-                                          : const Color(0xFF64748B),
+                                          ? const Color(0xFF0F172A)
+                                          : const Color(0xFFF1F5F9),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: _isDarkMode
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFE2E8F0),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.lan_outlined,
+                                          size: 12,
+                                          color: _isDarkMode
+                                              ? Colors.white60
+                                              : const Color(0xFF475569),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          "IP: $topIp",
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: _isDarkMode
+                                                ? Colors.white70
+                                                : const Color(0xFF334155),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                               ],
@@ -1813,28 +2168,18 @@ class _CarsScreenState extends State<CarsScreen> {
                             ),
                           ),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  showingRange,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    color: _isDarkMode
-                                        ? Colors.white60
-                                        : const Color(0xFF64748B),
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
                               ElevatedButton(
                                 onPressed: () => Navigator.pop(ctx),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFFCCFBF1),
                                   foregroundColor: const Color(0xFF0F766E),
                                   elevation: 0,
+                                  side: const BorderSide(
+                                      color: Color(0xFF99F6E4)),
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 8),
+                                      horizontal: 18, vertical: 8),
                                   minimumSize: const Size(0, 34),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(8),
@@ -1844,7 +2189,7 @@ class _CarsScreenState extends State<CarsScreen> {
                                   "Close",
                                   style: GoogleFonts.poppins(
                                     fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -1873,19 +2218,27 @@ class _CarsScreenState extends State<CarsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
           decoration: BoxDecoration(
-            color: const Color(0xFF1E293B),
-            borderRadius: BorderRadius.circular(12),
+            color: const Color(0xFF0F172A),
+            borderRadius: BorderRadius.circular(14),
           ),
-          child: Text(
-            dateLabel,
-            style: GoogleFonts.poppins(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.calendar_today_rounded,
+                  size: 11, color: Color(0xFF2DD4BF)),
+              const SizedBox(width: 5),
+              Text(
+                dateLabel,
+                style: GoogleFonts.poppins(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ],
           ),
         ),
         ...items.asMap().entries.map((e) {
@@ -1920,8 +2273,24 @@ class _CarsScreenState extends State<CarsScreen> {
       log,
       const ['ip_address', 'ip', 'client_ip', 'user_ip'],
     );
-    final diffs = _extractAuditDiffs(log);
     final isInsert = action == 'INSERT' || action == 'CREATE';
+    final insertSummary = isInsert
+        ? _pickAuditField(log, const [
+            'changes_text',
+            'summary',
+            'description',
+            'message',
+            'details',
+            'remarks',
+          ])
+        : '';
+    final diffs = isInsert
+        ? (insertSummary.isNotEmpty
+            ? <Map<String, String>>[
+                {'plain': insertSummary}
+              ]
+            : const <Map<String, String>>[])
+        : _extractAuditDiffs(log);
     final emptyText = isInsert ? 'New Record Created' : 'Empty update payload';
 
     return IntrinsicHeight(
@@ -1933,20 +2302,30 @@ class _CarsScreenState extends State<CarsScreen> {
             width: 22,
             child: Column(
               children: [
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Container(
-                  width: 11,
-                  height: 11,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF0F766E),
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: isInsert
+                        ? const Color(0xFF059669)
+                        : const Color(0xFF0284C7),
                     shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isInsert
+                          ? const Color(0xFFD1FAE5)
+                          : const Color(0xFFE0F2FE),
+                      width: 2.5,
+                    ),
                   ),
                 ),
                 if (!isLastInGroup)
                   Expanded(
                     child: Container(
                       width: 2,
-                      color: const Color(0xFF99F6E4),
+                      color: _isDarkMode
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCCFBF1),
                     ),
                   ),
               ],
@@ -1967,30 +2346,40 @@ class _CarsScreenState extends State<CarsScreen> {
                         timeLabel.isNotEmpty ? timeLabel : action,
                         style: GoogleFonts.poppins(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w700,
                           color: _isDarkMode
-                              ? Colors.white70
-                              : const Color(0xFF334155),
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                         ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                            horizontal: 8, vertical: 2.5),
                         decoration: BoxDecoration(
-                          color: _isDarkMode
-                              ? const Color(0xFF1E293B)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(5),
+                          color: isInsert
+                              ? (_isDarkMode
+                                  ? const Color(0xFF059669)
+                                      .withValues(alpha: 0.2)
+                                  : const Color(0xFFECFDF5))
+                              : (_isDarkMode
+                                  ? const Color(0xFF0284C7)
+                                      .withValues(alpha: 0.2)
+                                  : const Color(0xFFEFF6FF)),
+                          borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: const Color(0xFF99F6E4),
+                            color: isInsert
+                                ? const Color(0xFFA7F3D0)
+                                : const Color(0xFFBFDBFE),
                           ),
                         ),
                         child: Text(
                           action,
                           style: GoogleFonts.poppins(
-                            fontSize: 10.5,
+                            fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F766E),
+                            color: isInsert
+                                ? const Color(0xFF059669)
+                                : const Color(0xFF0284C7),
                             letterSpacing: 0.3,
                           ),
                         ),
@@ -2008,42 +2397,88 @@ class _CarsScreenState extends State<CarsScreen> {
                         ].join(' • '),
                         style: GoogleFonts.poppins(
                           fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
                           color: _isDarkMode
-                              ? Colors.white54
-                              : const Color(0xFF64748B),
+                              ? Colors.white70
+                              : const Color(0xFF475569),
                         ),
                       ),
                     ),
                   const SizedBox(height: 6),
                   if (diffs.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(
-                        emptyText,
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontStyle: FontStyle.italic,
-                          color: _isDarkMode
-                              ? Colors.white54
-                              : const Color(0xFF64748B),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 11, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isInsert
+                            ? (_isDarkMode
+                                ? const Color(0xFF065F46).withValues(alpha: 0.2)
+                                : const Color(0xFFECFDF5))
+                            : (_isDarkMode
+                                ? const Color(0xFF1E293B)
+                                : Colors.white),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: isInsert
+                              ? const Color(0xFFA7F3D0)
+                              : (_isDarkMode
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                         ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isInsert
+                                ? Icons.add_circle_outline_rounded
+                                : Icons.info_outline_rounded,
+                            size: 14,
+                            color: isInsert
+                                ? const Color(0xFF059669)
+                                : const Color(0xFF64748B),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              emptyText,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: isInsert
+                                    ? const Color(0xFF059669)
+                                    : (_isDarkMode
+                                        ? Colors.white70
+                                        : const Color(0xFF475569)),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     )
                   else
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 11, vertical: 8),
+                          horizontal: 12, vertical: 9),
                       decoration: BoxDecoration(
                         color: _isDarkMode
                             ? const Color(0xFF1E293B)
                             : Colors.white,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: _isDarkMode
                               ? const Color(0xFF334155)
-                              : const Color(0xFFCBD5E1),
+                              : const Color(0xFFE2E8F0),
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black
+                                .withValues(alpha: _isDarkMode ? 0.15 : 0.025),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2083,9 +2518,8 @@ class _CarsScreenState extends State<CarsScreen> {
                                       ),
                                     ),
                                   TextSpan(
-                                    text: oldVal.isNotEmpty
-                                        ? oldVal
-                                        : '(empty)',
+                                    text:
+                                        oldVal.isNotEmpty ? oldVal : '(empty)',
                                     style: TextStyle(
                                       color: const Color(0xFFB91C1C),
                                       fontStyle: oldVal.isEmpty
@@ -2101,9 +2535,8 @@ class _CarsScreenState extends State<CarsScreen> {
                                     ),
                                   ),
                                   TextSpan(
-                                    text: newVal.isNotEmpty
-                                        ? newVal
-                                        : '(empty)',
+                                    text:
+                                        newVal.isNotEmpty ? newVal : '(empty)',
                                     style: TextStyle(
                                       color: const Color(0xFF0F766E),
                                       fontStyle: newVal.isEmpty
@@ -2158,11 +2591,8 @@ class _CarsScreenState extends State<CarsScreen> {
       ]);
 
   String _auditInitials(String name) {
-    final parts = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
-        .toList();
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) {
       return parts.first
@@ -2173,29 +2603,82 @@ class _CarsScreenState extends State<CarsScreen> {
   }
 
   String _pickAuditActor(Map<String, dynamic> log) {
-    final direct = _pickAuditField(log, const [
-      'by',
-      'performed_by',
-      'changed_by',
-      'created_by_name',
-      'user_name',
-      'actor_name',
+    final resolved = log['_resolved_actor']?.toString().trim() ?? '';
+    if (resolved.isNotEmpty && resolved.toLowerCase() != 'null') {
+      return resolved;
+    }
+    for (final nestedKey in const [
+      'user',
+      'admin',
+      'administrator',
+      'causer',
       'actor',
-      'admin_name',
-      'causer_name',
-      'updated_by_name',
+      'performed_by',
+      'created_by_user',
+      'updated_by_user',
       'created_by',
       'updated_by',
-    ]);
-    if (direct.isNotEmpty) return direct;
-    for (final nestedKey in const ['user', 'admin', 'causer']) {
+      'staff',
+    ]) {
       final nested = log[nestedKey];
       if (nested is Map) {
-        final name =
-            (nested['name'] ?? nested['full_name'] ?? nested['username'] ?? '')
-                .toString()
-                .trim();
-        if (name.isNotEmpty && name.toLowerCase() != 'null') return name;
+        final name = (nested['full_name'] ??
+                nested['name'] ??
+                nested['company_name'] ??
+                nested['business_name'] ??
+                nested['dealership_name'] ??
+                nested['display_name'] ??
+                nested['title'] ??
+                nested['label'] ??
+                nested['username'] ??
+                nested['email'] ??
+                '')
+            .toString()
+            .trim();
+        if (name.isNotEmpty &&
+            name.toLowerCase() != 'null' &&
+            !RegExp(r'^\d+$').hasMatch(name)) {
+          return name;
+        }
+      }
+    }
+    for (final key in const [
+      'by',
+      'by_name',
+      'by_label',
+      'performed_by_name',
+      'changed_by_name',
+      'created_by_name',
+      'updated_by_name',
+      'user_name',
+      'user_full_name',
+      'user_display',
+      'display_name',
+      'actor_name',
+      'actor_label',
+      'admin_name',
+      'administrator_name',
+      'causer_name',
+      'staff_name',
+      'author',
+      'author_name',
+      'done_by',
+      'action_by_name',
+      'logged_by_name',
+      'performed_by',
+      'changed_by',
+      'actor',
+      'created_by',
+      'updated_by',
+    ]) {
+      final raw = log[key];
+      if (raw != null && raw is! Map && raw is! List) {
+        final s = raw.toString().trim();
+        if (s.isNotEmpty &&
+            s.toLowerCase() != 'null' &&
+            !RegExp(r'^\d+$').hasMatch(s)) {
+          return s;
+        }
       }
     }
     return '';
@@ -2221,19 +2704,6 @@ class _CarsScreenState extends State<CarsScreen> {
       'Dec',
     ];
     return '${months[local.month - 1]} ${local.day}, ${local.year}';
-  }
-
-  String _formatAuditRangeLabel(List<String> dateLabels) {
-    if (dateLabels.isEmpty) return '';
-    String shortLabel(String full) {
-      final commaIdx = full.indexOf(',');
-      return commaIdx != -1 ? full.substring(0, commaIdx).trim() : full;
-    }
-
-    final newest = shortLabel(dateLabels.first);
-    final oldest = shortLabel(dateLabels.last);
-    if (newest == oldest) return 'Showing $newest';
-    return 'Showing $oldest – $newest';
   }
 
   String _formatAuditTimeLabel(String raw) {
@@ -2263,29 +2733,153 @@ class _CarsScreenState extends State<CarsScreen> {
     }).join(' ');
   }
 
+  dynamic _decodeAuditJson(dynamic raw) {
+    if (raw is String) {
+      final trimmed = raw.trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          return jsonDecode(trimmed);
+        } catch (_) {}
+      }
+    }
+    return raw;
+  }
+
+  String _stringifyAuditValue(dynamic raw) {
+    if (raw == null) return '';
+    if (raw is List || raw is Map) {
+      try {
+        return jsonEncode(raw);
+      } catch (_) {}
+    }
+    final s = raw.toString().trim();
+    return s.toLowerCase() == 'null' ? '' : s;
+  }
+
+  void _addMapDiffs(
+    List<Map<String, String>> result,
+    Map<dynamic, dynamic> rawMap,
+  ) {
+    rawMap.forEach((k, v) {
+      final label = _humanizeAuditKey(k.toString());
+      final decodedVal = _decodeAuditJson(v);
+      if (decodedVal is Map) {
+        final hasDiffKeys = decodedVal.containsKey('old') ||
+            decodedVal.containsKey('old_value') ||
+            decodedVal.containsKey('from') ||
+            decodedVal.containsKey('before') ||
+            decodedVal.containsKey('previous') ||
+            decodedVal.containsKey('new') ||
+            decodedVal.containsKey('new_value') ||
+            decodedVal.containsKey('to') ||
+            decodedVal.containsKey('after') ||
+            decodedVal.containsKey('current');
+        if (hasDiffKeys) {
+          final oldStr = _stringifyAuditValue(decodedVal['old'] ??
+              decodedVal['old_value'] ??
+              decodedVal['from'] ??
+              decodedVal['before'] ??
+              decodedVal['previous']);
+          final newStr = _stringifyAuditValue(decodedVal['new'] ??
+              decodedVal['new_value'] ??
+              decodedVal['to'] ??
+              decodedVal['after'] ??
+              decodedVal['current']);
+          result.add({
+            'field': label,
+            'old': oldStr.isEmpty ? '(empty)' : oldStr,
+            'new': newStr,
+          });
+          return;
+        }
+      } else if (decodedVal is List &&
+          decodedVal.length == 2 &&
+          decodedVal[0] is! Map &&
+          decodedVal[1] is! Map) {
+        final oldStr = _stringifyAuditValue(decodedVal[0]);
+        final newStr = _stringifyAuditValue(decodedVal[1]);
+        result.add({
+          'field': label,
+          'old': oldStr.isEmpty ? '(empty)' : oldStr,
+          'new': newStr,
+        });
+        return;
+      }
+      final valStr = _stringifyAuditValue(v);
+      if (valStr.isNotEmpty) {
+        result.add({'plain': '$label: $valStr'});
+      }
+    });
+  }
+
   List<Map<String, String>> _extractAuditDiffs(Map<String, dynamic> log) {
     final result = <Map<String, String>>[];
 
-    final rawChanges = log['changes'];
-    if (rawChanges is Map && rawChanges.isNotEmpty) {
-      rawChanges.forEach((k, v) {
-        final label = _humanizeAuditKey(k.toString());
-        if (v is Map &&
-            (v.containsKey('old') ||
-                v.containsKey('new') ||
-                v.containsKey('from') ||
-                v.containsKey('to'))) {
-          final oldStr = (v['old'] ?? v['from'] ?? '').toString().trim();
-          final newStr = (v['new'] ?? v['to'] ?? '').toString().trim();
-          result.add({
-            'field': label,
-            'old': oldStr.isEmpty ? 'undefined' : oldStr,
-            'new': newStr,
-          });
-        } else {
-          result.add({'plain': '$label: $v'});
+    final rawChanges = _decodeAuditJson(log['changes'] ??
+        log['diff'] ??
+        log['diffs'] ??
+        log['field_changes'] ??
+        log['modified_fields'] ??
+        log['audit_changes'] ??
+        log['changed_fields'] ??
+        log['payload']);
+
+    if (rawChanges is List && rawChanges.isNotEmpty) {
+      for (final item in rawChanges) {
+        if (item is Map) {
+          final m = Map<String, dynamic>.from(item);
+          final rawField = m['field'] ??
+              m['key'] ??
+              m['column'] ??
+              m['attribute'] ??
+              m['name'] ??
+              m['label'];
+          final hasDiffKeys = m.containsKey('old') ||
+              m.containsKey('old_value') ||
+              m.containsKey('from') ||
+              m.containsKey('before') ||
+              m.containsKey('previous') ||
+              m.containsKey('new') ||
+              m.containsKey('new_value') ||
+              m.containsKey('to') ||
+              m.containsKey('after') ||
+              m.containsKey('current');
+          if (rawField != null && hasDiffKeys) {
+            final fieldLabel = _humanizeAuditKey(rawField.toString());
+            final oldStr = _stringifyAuditValue(m['old'] ??
+                m['old_value'] ??
+                m['from'] ??
+                m['before'] ??
+                m['previous']);
+            final newStr = _stringifyAuditValue(m['new'] ??
+                m['new_value'] ??
+                m['to'] ??
+                m['after'] ??
+                m['current']);
+            result.add({
+              'field': fieldLabel,
+              'old': oldStr.isEmpty ? '(empty)' : oldStr,
+              'new': newStr,
+            });
+          } else {
+            final plain = _pickAuditField(
+                m, const ['text', 'summary', 'description', 'message', 'line']);
+            if (plain.isNotEmpty) {
+              result.add({'plain': plain});
+            } else {
+              _addMapDiffs(result, m);
+            }
+          }
+        } else if (item != null) {
+          final t = item.toString().trim();
+          if (t.isNotEmpty) result.add({'plain': t});
         }
-      });
+      }
+      if (result.isNotEmpty) return result;
+    }
+
+    if (rawChanges is Map && rawChanges.isNotEmpty) {
+      _addMapDiffs(result, rawChanges);
       if (result.isNotEmpty) return result;
     }
 
@@ -2293,8 +2887,7 @@ class _CarsScreenState extends State<CarsScreen> {
       for (final line in rawChanges.trim().split('\n')) {
         final t = line.trim();
         if (t.isEmpty) continue;
-        final arrowIdx =
-            t.contains('→') ? t.indexOf('→') : t.indexOf('->');
+        final arrowIdx = t.contains('→') ? t.indexOf('→') : t.indexOf('->');
         if (arrowIdx != -1) {
           final arrowLen = t.contains('→') ? 1 : 2;
           final left = t.substring(0, arrowIdx).trim();
@@ -2314,23 +2907,57 @@ class _CarsScreenState extends State<CarsScreen> {
       if (result.isNotEmpty) return result;
     }
 
-    final oldVals = log['old_values'] ?? log['old_data'] ?? log['old'];
-    final newVals = log['new_values'] ?? log['new_data'] ?? log['new'];
-    if (newVals is Map && newVals.isNotEmpty) {
+    final props = _decodeAuditJson(log['properties']);
+    final propsMap = props is Map ? props : null;
+    final oldVals = _decodeAuditJson(log['old_values'] ??
+        log['old_data'] ??
+        log['old'] ??
+        log['previous_values'] ??
+        log['before'] ??
+        propsMap?['old']);
+    final newVals = _decodeAuditJson(log['new_values'] ??
+        log['new_data'] ??
+        log['new'] ??
+        log['current_values'] ??
+        log['after'] ??
+        propsMap?['attributes'] ??
+        propsMap?['new']);
+    if (newVals is Map || oldVals is Map) {
       final oldMap = oldVals is Map ? oldVals : const {};
-      newVals.forEach((k, v) {
-        final oldRaw = oldMap[k];
-        final oldStr = oldRaw == null ? 'undefined' : oldRaw.toString().trim();
-        final newStr = v?.toString().trim() ?? '';
-        if (oldRaw?.toString().trim() != newStr) {
+      final newMap = newVals is Map ? newVals : const {};
+      final allKeys = <dynamic>{...oldMap.keys, ...newMap.keys};
+      for (final k in allKeys) {
+        final oldStr = _stringifyAuditValue(oldMap[k]);
+        final newStr = _stringifyAuditValue(newMap[k]);
+        if (oldStr != newStr) {
           result.add({
             'field': _humanizeAuditKey(k.toString()),
-            'old': oldStr,
+            'old': oldStr.isEmpty ? '(empty)' : oldStr,
             'new': newStr,
           });
         }
-      });
+      }
       if (result.isNotEmpty) return result;
+    }
+
+    // Single-row audit diff format (field + old_value/new_value at top level)
+    final topField = _pickAuditField(
+        log, const ['field', 'column', 'attribute', 'changed_field']);
+    if (topField.isNotEmpty &&
+        (log.containsKey('old_value') ||
+            log.containsKey('new_value') ||
+            log.containsKey('old') ||
+            log.containsKey('new'))) {
+      final oldStr = _stringifyAuditValue(
+          log['old_value'] ?? log['old'] ?? log['from'] ?? log['before']);
+      final newStr = _stringifyAuditValue(
+          log['new_value'] ?? log['new'] ?? log['to'] ?? log['after']);
+      result.add({
+        'field': _humanizeAuditKey(topField),
+        'old': oldStr.isEmpty ? '(empty)' : oldStr,
+        'new': newStr,
+      });
+      return result;
     }
 
     final direct = _pickAuditField(log, const [

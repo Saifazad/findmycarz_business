@@ -93,7 +93,7 @@ class ProfileViewModel extends ChangeNotifier {
       if (imagePath != null && imagePath.isNotEmpty) {
         final file = File(imagePath);
         if (await file.exists()) {
-          final fileName = imagePath.split('/').last;
+          final fileName = imagePath.split(RegExp(r'[/\\]')).last;
           formMap['profile_image'] = await MultipartFile.fromFile(
             imagePath,
             filename: fileName,
@@ -115,19 +115,35 @@ class ProfileViewModel extends ChangeNotifier {
 
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data;
-        if (data['success'] == true) {
+        if (data['success'] == true || data['status'] == true) {
           _successMessage = data['message'] ?? "Profile updated successfully";
 
-          // If updated profile object is returned in response, sync state
-          if (data['profile'] != null && data['profile'] is Map<String, dynamic>) {
-            final updated = data['profile'];
+          final updatedNode = data['profile'] ??
+              data['user'] ??
+              data['administrator'] ??
+              data['data'];
+          final updatedMap = updatedNode is Map
+              ? Map<String, dynamic>.from(updatedNode)
+              : null;
+          final newImage = (updatedMap?['image_url'] ??
+                  updatedMap?['image'] ??
+                  updatedMap?['profile_image_url'] ??
+                  updatedMap?['profile_image'] ??
+                  data['image_url'] ??
+                  data['image'] ??
+                  data['profile_image'])
+              ?.toString();
+
+          if (updatedMap != null) {
             _profile = (_profile ?? AdminProfileModel()).copyWith(
-              fullName: updated['full_name']?.toString() ?? fullName,
-              phone: updated['phone']?.toString() ?? phone,
-              altPhone: updated['alt_phone']?.toString() ?? altPhone,
-              gender: updated['gender']?.toString() ?? gender,
-              dob: updated['dob']?.toString() ?? dob,
-              image: updated['image']?.toString() ?? _profile?.image,
+              fullName: updatedMap['full_name']?.toString() ?? fullName,
+              phone: updatedMap['phone']?.toString() ?? phone,
+              altPhone: updatedMap['alt_phone']?.toString() ?? altPhone,
+              gender: updatedMap['gender']?.toString() ?? gender,
+              dob: updatedMap['dob']?.toString() ?? dob,
+              image: (newImage != null && newImage.trim().isNotEmpty)
+                  ? newImage.trim()
+                  : _profile?.image,
             );
           } else {
             // Optimistic update
@@ -137,7 +153,16 @@ class ProfileViewModel extends ChangeNotifier {
               altPhone: altPhone,
               gender: gender,
               dob: dob,
+              image: (newImage != null && newImage.trim().isNotEmpty)
+                  ? newImage.trim()
+                  : _profile?.image,
             );
+          }
+
+          if (imagePath != null &&
+              imagePath.isNotEmpty &&
+              (newImage == null || newImage.trim().isEmpty)) {
+            await fetchProfile();
           }
 
           _isUpdating = false;
@@ -158,6 +183,35 @@ class ProfileViewModel extends ChangeNotifier {
     _isUpdating = false;
     notifyListeners();
     return false;
+  }
+
+  /// Update only the profile image while preserving existing user profile details.
+  Future<bool> updateProfileImage({
+    required String imagePath,
+    String? fallbackName,
+    String? fallbackPhone,
+  }) async {
+    if (_profile == null) {
+      await fetchProfile();
+    }
+
+    final currentName = (_profile?.fullName?.trim().isNotEmpty == true)
+        ? _profile!.fullName!.trim()
+        : ((fallbackName?.trim().isNotEmpty == true)
+            ? fallbackName!.trim()
+            : (_profile?.username?.trim() ?? ''));
+    final currentPhone = (_profile?.phone?.trim().isNotEmpty == true)
+        ? _profile!.phone!.trim()
+        : (fallbackPhone?.trim() ?? '');
+
+    return updateProfile(
+      fullName: currentName,
+      phone: currentPhone,
+      altPhone: _profile?.altPhone,
+      gender: _profile?.gender,
+      dob: _profile?.dob,
+      imagePath: imagePath,
+    );
   }
 
   /// 3. POST /api/admin/profile/change-password - Change current password

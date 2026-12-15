@@ -13,15 +13,10 @@ import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/admin_profile_avatar.dart';
 import '../leads/leads_list_screen.dart';
-import '../leads/edit_loan_lead_screen.dart';
-import '../leads/insurance_leads_screen.dart';
+import '../leads/lead_documents_screen.dart';
+import '../leads/lead_timeline_screen.dart';
 import '../cars/cars_screen.dart';
-import '../cars/my_inventory_screen.dart';
 import '../cars/owner_listed_cars_screen.dart';
-import '../contact/contact_screen.dart';
-import '../content_management/blogs_screen.dart';
-import '../user_management/users_screen.dart';
-import '../administrators/administrators_screen.dart';
 import '../profile/admin_profile_screen.dart';
 import '../auth/login_screen.dart';
 
@@ -46,6 +41,35 @@ class _AdministratorDashboardScreenState
   bool _isInitialDashboardLoad = true;
   bool _isLoadingDashboardLeads = false;
   bool _leadsInitialized = false;
+  bool _isApplyingFilter = false;
+  bool _isFiltersExpanded = false;
+  final Set<String> _expandedLeadKeys = {};
+
+  // Pending dashboard filter inputs
+  String? _selectedLeadStatus;
+  String? _selectedPddDays;
+  String? _selectedDealerId;
+  String? _selectedZsmId;
+  String? _selectedRsmId;
+  String? _selectedAsmId;
+  String? _selectedSmId;
+  String? _selectedAgentId;
+  String? _selectedAgentRole;
+  DateTime? _fromDate;
+  DateTime? _toDate;
+
+  // Applied dashboard filter values
+  String? _appliedLeadStatus;
+  String? _appliedPddDays;
+  String? _appliedDealerId;
+  String? _appliedZsmId;
+  String? _appliedRsmId;
+  String? _appliedAsmId;
+  String? _appliedSmId;
+  String? _appliedAgentId;
+  String? _appliedAgentRole;
+  DateTime? _appliedFromDate;
+  DateTime? _appliedToDate;
 
   @override
   void initState() {
@@ -83,6 +107,10 @@ class _AdministratorDashboardScreenState
         _leadsInitialized = true;
         _isLoadingDashboardLeads = false;
       });
+      // Enrich slim dashboard leads in the background when /dashboard omits detail fields.
+      if (_needsLeadEnrichment(dashVM.data.recentLeads)) {
+        await leadsVM.fetchLeads();
+      }
       return;
     }
 
@@ -121,6 +149,907 @@ class _AdministratorDashboardScreenState
       context,
       MaterialPageRoute(
         builder: (_) => LeadsListScreen(initialType: initialType),
+      ),
+    );
+  }
+
+  bool get _hasActiveFilters =>
+      (_appliedLeadStatus != null && _appliedLeadStatus!.isNotEmpty) ||
+      (_appliedPddDays != null && _appliedPddDays!.isNotEmpty) ||
+      (_appliedDealerId != null && _appliedDealerId!.isNotEmpty) ||
+      (_appliedZsmId != null && _appliedZsmId!.isNotEmpty) ||
+      (_appliedRsmId != null && _appliedRsmId!.isNotEmpty) ||
+      (_appliedAsmId != null && _appliedAsmId!.isNotEmpty) ||
+      (_appliedSmId != null && _appliedSmId!.isNotEmpty) ||
+      (_appliedAgentId != null && _appliedAgentId!.isNotEmpty) ||
+      (_appliedAgentRole != null && _appliedAgentRole!.isNotEmpty) ||
+      _appliedFromDate != null ||
+      _appliedToDate != null;
+
+  Widget _buildDashboardDatePickerTheme(BuildContext ctx, Widget? child) {
+    final isDark = _isDarkMode;
+    final bg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final headerBg =
+        isDark ? const Color(0xFF0F2744) : const Color(0xFF003366);
+    final primaryAccent = const Color(0xFF0284C7);
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textMuted = isDark ? Colors.white60 : const Color(0xFF64748B);
+    final dividerClr =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+
+    return Theme(
+      data: ThemeData(
+        useMaterial3: true,
+        brightness: isDark ? Brightness.dark : Brightness.light,
+        colorScheme: isDark
+            ? ColorScheme.dark(
+                primary: primaryAccent,
+                onPrimary: Colors.white,
+                surface: bg,
+                onSurface: Colors.white,
+              )
+            : ColorScheme.light(
+                primary: primaryAccent,
+                onPrimary: Colors.white,
+                surface: bg,
+                onSurface: textPrimary,
+              ),
+        datePickerTheme: DatePickerThemeData(
+          backgroundColor: bg,
+          surfaceTintColor: Colors.transparent,
+          elevation: 10,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: dividerClr),
+          ),
+          headerBackgroundColor: headerBg,
+          headerForegroundColor: Colors.white,
+          headerHelpStyle: GoogleFonts.poppins(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Colors.white70,
+            letterSpacing: 0.4,
+          ),
+          headerHeadlineStyle: GoogleFonts.poppins(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+          dividerColor: dividerClr,
+          weekdayStyle: GoogleFonts.poppins(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: textMuted,
+          ),
+          dayStyle: GoogleFonts.poppins(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+          ),
+          yearStyle: GoogleFonts.poppins(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return Colors.white;
+            if (states.contains(WidgetState.disabled)) {
+              return textMuted.withValues(alpha: 0.45);
+            }
+            return textPrimary;
+          }),
+          dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return primaryAccent;
+            return null;
+          }),
+          todayBorder: const BorderSide(color: Color(0xFF10B981), width: 1.4),
+          todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return Colors.white;
+            return const Color(0xFF10B981);
+          }),
+          cancelButtonStyle: TextButton.styleFrom(
+            foregroundColor: textMuted,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            textStyle: GoogleFonts.poppins(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          confirmButtonStyle: ElevatedButton.styleFrom(
+            backgroundColor: primaryAccent,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            textStyle: GoogleFonts.poppins(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+      ),
+      child: MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(
+          textScaler: const TextScaler.linear(0.92),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 96),
+          child: child!,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickDashboardFilterDate({required bool isFrom}) async {
+    final initial = isFrom
+        ? (_fromDate ?? _toDate ?? DateTime.now())
+        : (_toDate ?? _fromDate ?? DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+      helpText: isFrom ? 'Select From Date' : 'Select To Date',
+      cancelText: 'Cancel',
+      confirmText: 'Apply',
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
+      builder: _buildDashboardDatePickerTheme,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isFrom) {
+        _fromDate = picked;
+        if (_toDate != null && picked.isAfter(_toDate!)) {
+          _toDate = picked;
+        }
+      } else {
+        _toDate = picked;
+        if (_fromDate != null && picked.isBefore(_fromDate!)) {
+          _fromDate = picked;
+        }
+      }
+    });
+  }
+
+  Future<void> _applyDashboardFilter() async {
+    if (_isApplyingFilter) return;
+    final dashVM = context.read<AdminDashboardViewModel>();
+    final leadsVM = context.read<LeadsViewModel>();
+    final dateFmt = DateFormat('yyyy-MM-dd');
+
+    String? cleanOpt(String? v) => (v == null || v.isEmpty) ? null : v;
+
+    setState(() {
+      _appliedLeadStatus = cleanOpt(_selectedLeadStatus);
+      _appliedPddDays = cleanOpt(_selectedPddDays);
+      _appliedDealerId = cleanOpt(_selectedDealerId);
+      _appliedZsmId = cleanOpt(_selectedZsmId);
+      _appliedRsmId = cleanOpt(_selectedRsmId);
+      _appliedAsmId = cleanOpt(_selectedAsmId);
+      _appliedSmId = cleanOpt(_selectedSmId);
+      _appliedAgentId = cleanOpt(_selectedAgentId);
+      _appliedAgentRole = cleanOpt(_selectedAgentRole);
+      _appliedFromDate = _fromDate;
+      _appliedToDate = _toDate;
+      _isApplyingFilter = true;
+    });
+
+    await dashVM.applyFilters(
+      leadStatus: _appliedLeadStatus,
+      pddDays: _appliedPddDays,
+      dealerId: _appliedDealerId,
+      zsmId: _appliedZsmId,
+      rsmId: _appliedRsmId,
+      asmId: _appliedAsmId,
+      smId: _appliedSmId,
+      agentId: _appliedAgentId,
+      agentRole: _appliedAgentRole,
+      fromDate:
+          _appliedFromDate != null ? dateFmt.format(_appliedFromDate!) : null,
+      toDate: _appliedToDate != null ? dateFmt.format(_appliedToDate!) : null,
+    );
+    if (!mounted) return;
+
+    if ((dashVM.data.recentLeads.isEmpty ||
+            _needsLeadEnrichment(dashVM.data.recentLeads)) &&
+        leadsVM.leads.isEmpty) {
+      await leadsVM.fetchLeads();
+      if (!mounted) return;
+      _leadsInitialized = true;
+    }
+
+    setState(() {
+      _isApplyingFilter = false;
+    });
+  }
+
+  Future<void> _resetDashboardFilter() async {
+    if (_isApplyingFilter) return;
+    final dashVM = context.read<AdminDashboardViewModel>();
+    setState(() {
+      _selectedLeadStatus = null;
+      _selectedPddDays = null;
+      _selectedDealerId = null;
+      _selectedZsmId = null;
+      _selectedRsmId = null;
+      _selectedAsmId = null;
+      _selectedSmId = null;
+      _selectedAgentId = null;
+      _selectedAgentRole = null;
+      _fromDate = null;
+      _toDate = null;
+      _appliedLeadStatus = null;
+      _appliedPddDays = null;
+      _appliedDealerId = null;
+      _appliedZsmId = null;
+      _appliedRsmId = null;
+      _appliedAsmId = null;
+      _appliedSmId = null;
+      _appliedAgentId = null;
+      _appliedAgentRole = null;
+      _appliedFromDate = null;
+      _appliedToDate = null;
+      _isApplyingFilter = true;
+    });
+    await dashVM.resetFilters();
+    if (!mounted) return;
+    setState(() {
+      _isApplyingFilter = false;
+    });
+  }
+
+  DateTime? _parseLeadDate(String? raw) {
+    if (raw == null) return null;
+    final cleaned = raw.trim();
+    if (cleaned.isEmpty || cleaned.toLowerCase() == 'null') return null;
+
+    final iso = DateTime.tryParse(cleaned);
+    if (iso != null) return iso.toLocal();
+
+    const formats = [
+      'dd MMM yyyy, hh:mm a',
+      'dd MMM yyyy',
+      'dd-MM-yyyy',
+      'yyyy-MM-dd HH:mm:ss',
+      'yyyy-MM-dd',
+    ];
+    for (final pattern in formats) {
+      try {
+        return DateFormat(pattern).parse(cleaned);
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  bool _matchesAppliedFilters(CrmLeadModel lead) {
+    if (!_hasActiveFilters) return true;
+
+    if (_appliedLeadStatus != null && _appliedLeadStatus!.isNotEmpty) {
+      final target = _appliedLeadStatus!.toUpperCase();
+      final rs = lead.rawStatus.trim().toUpperCase();
+      final normStatus =
+          lead.status.trim().toUpperCase().replaceAll(' ', '_');
+      if (rs != target && normStatus != target) {
+        return false;
+      }
+    }
+
+    if (_appliedFromDate != null || _appliedToDate != null) {
+      final leadDate = _parseLeadDate(lead.createdAt);
+      if (leadDate == null) return false;
+      if (_appliedFromDate != null) {
+        final start = DateTime(
+          _appliedFromDate!.year,
+          _appliedFromDate!.month,
+          _appliedFromDate!.day,
+        );
+        if (leadDate.isBefore(start)) return false;
+      }
+      if (_appliedToDate != null) {
+        final end = DateTime(
+          _appliedToDate!.year,
+          _appliedToDate!.month,
+          _appliedToDate!.day,
+          23,
+          59,
+          59,
+        );
+        if (leadDate.isAfter(end)) return false;
+      }
+    }
+
+    if (_appliedPddDays != null && _appliedPddDays!.isNotEmpty) {
+      final rs = lead.rawStatus.trim().toUpperCase();
+      final s = lead.status.trim().toLowerCase();
+      if (rs != 'PDD_PENDING' && !s.contains('pdd pending')) {
+        return false;
+      }
+      final refDate = _parseLeadDate(lead.disbursedDate) ??
+          _parseLeadDate(lead.updatedAt) ??
+          _parseLeadDate(lead.createdAt);
+      if (refDate != null) {
+        final days = DateTime.now().difference(refDate).inDays;
+        final bucket = _appliedPddDays!.trim();
+        final rangeMatch = RegExp(r'^(\d+)\s*-\s*(\d+)$').firstMatch(bucket);
+        final plusMatch = RegExp(r'^(\d+)\+$').firstMatch(bucket);
+        if (rangeMatch != null) {
+          final minDays = int.parse(rangeMatch.group(1)!);
+          final maxDays = int.parse(rangeMatch.group(2)!);
+          if (days < minDays || days > maxDays) return false;
+        } else if (plusMatch != null) {
+          final minDays = int.parse(plusMatch.group(1)!);
+          if (days < minDays) return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  Widget _buildFilterFieldLabel({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, size: 13, color: iconColor),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _isDarkMode ? Colors.white70 : const Color(0xFF475569),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDashboardFilterCard(AdminDashboardViewModel dashVM) {
+    final borderColor =
+        _isDarkMode ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
+    final fieldBg =
+        _isDarkMode ? const Color(0xFF0F172A) : const Color(0xFFFFFFFF);
+    final textColor = _isDarkMode ? Colors.white : const Color(0xFF0F172A);
+    final hintColor =
+        _isDarkMode ? Colors.white54 : const Color(0xFF64748B);
+
+    List<Map<String, String>> buildItems(
+      String allLabel,
+      Map<String, String> options,
+    ) =>
+        [
+          {'value': '', 'label': allLabel},
+          for (final entry in options.entries)
+            {'value': entry.key, 'label': entry.value},
+        ];
+
+    Widget buildDropdown({
+      required String value,
+      required List<Map<String, String>> items,
+      required ValueChanged<String?> onChanged,
+    }) {
+      final safeValue = items.any((opt) => opt['value'] == value) ? value : '';
+      final selectedOption = items.firstWhere(
+        (opt) => opt['value'] == safeValue,
+        orElse: () => items.first,
+      );
+      final menuBg = _isDarkMode ? const Color(0xFF1E293B) : Colors.white;
+      final selectedBg = _isDarkMode
+          ? const Color(0xFF0284C7).withValues(alpha: 0.18)
+          : const Color(0xFFE0F2FE);
+
+      return LayoutBuilder(
+        builder: (ctx, boxConstraints) {
+          return PopupMenuButton<String>(
+            initialValue: safeValue,
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 4),
+            color: menuBg,
+            surfaceTintColor: Colors.transparent,
+            elevation: 6,
+            constraints: BoxConstraints(
+              minWidth: boxConstraints.maxWidth,
+              maxWidth: boxConstraints.maxWidth + 28,
+              maxHeight: 260,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: borderColor),
+            ),
+            onSelected: onChanged,
+            itemBuilder: (_) {
+              return items.map((opt) {
+                final optVal = opt['value'] ?? '';
+                final isSelected = optVal == safeValue;
+                return PopupMenuItem<String>(
+                  value: optVal,
+                  height: 36,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  child: Container(
+                    width: double.infinity,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: isSelected ? selectedBg : Colors.transparent,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            opt['label'] ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 11.5,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: isSelected
+                                  ? (_isDarkMode
+                                      ? const Color(0xFF38BDF8)
+                                      : const Color(0xFF0284C7))
+                                  : textColor,
+                            ),
+                          ),
+                        ),
+                        if (isSelected) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.check_rounded,
+                            size: 14,
+                            color: _isDarkMode
+                                ? const Color(0xFF38BDF8)
+                                : const Color(0xFF0284C7),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              }).toList();
+            },
+            child: Container(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: fieldBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: borderColor),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      selectedOption['label'] ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: hintColor,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    Widget buildDateBox({
+      required DateTime? date,
+      required VoidCallback onTap,
+    }) {
+      final formatted =
+          date != null ? DateFormat('dd-MM-yyyy').format(date) : 'dd-mm-yyyy';
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: fieldBg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  formatted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: date != null ? textColor : hintColor,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 14,
+                color: hintColor,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget buildDropdownField({
+      required IconData icon,
+      required Color iconColor,
+      required String label,
+      required String allLabel,
+      required String? selectedValue,
+      required Map<String, String> options,
+      required ValueChanged<String?> onSelected,
+    }) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildFilterFieldLabel(
+            icon: icon,
+            iconColor: iconColor,
+            label: label,
+          ),
+          const SizedBox(height: 5),
+          buildDropdown(
+            value: selectedValue ?? '',
+            items: buildItems(allLabel, options),
+            onChanged: (val) {
+              setState(() {
+                onSelected((val == null || val.isEmpty) ? null : val);
+              });
+            },
+          ),
+        ],
+      );
+    }
+
+    Widget buildDateField({
+      required String label,
+      required DateTime? date,
+      required VoidCallback onTap,
+    }) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildFilterFieldLabel(
+            icon: Icons.date_range_outlined,
+            iconColor: const Color(0xFF10B981),
+            label: label,
+          ),
+          const SizedBox(height: 5),
+          buildDateBox(date: date, onTap: onTap),
+        ],
+      );
+    }
+
+    final List<Widget> filterFields = [
+      if (dashVM.leadStatusOptions.isNotEmpty)
+        buildDropdownField(
+          icon: Icons.sell_outlined,
+          iconColor: const Color(0xFF10B981),
+          label: 'Lead Status',
+          allLabel: 'All Statuses',
+          selectedValue: _selectedLeadStatus,
+          options: dashVM.leadStatusOptions,
+          onSelected: (v) => _selectedLeadStatus = v,
+        ),
+      if (dashVM.pddDaysOptions.isNotEmpty)
+        buildDropdownField(
+          icon: Icons.hourglass_empty_rounded,
+          iconColor: const Color(0xFFF59E0B),
+          label: 'PDD Pending',
+          allLabel: 'All PDD Days',
+          selectedValue: _selectedPddDays,
+          options: dashVM.pddDaysOptions,
+          onSelected: (v) => _selectedPddDays = v,
+        ),
+      if (dashVM.zsmOptions.isNotEmpty)
+        buildDropdownField(
+          icon: Icons.account_tree_outlined,
+          iconColor: const Color(0xFF0284C7),
+          label: 'ZSM',
+          allLabel: 'All ZSM',
+          selectedValue: _selectedZsmId,
+          options: dashVM.zsmOptions,
+          onSelected: (v) => _selectedZsmId = v,
+        ),
+      if (dashVM.rsmOptions.isNotEmpty)
+        buildDropdownField(
+          icon: Icons.account_tree_outlined,
+          iconColor: const Color(0xFF0284C7),
+          label: 'RSM',
+          allLabel: 'All RSM',
+          selectedValue: _selectedRsmId,
+          options: dashVM.rsmOptions,
+          onSelected: (v) => _selectedRsmId = v,
+        ),
+      if (dashVM.asmOptions.isNotEmpty)
+        buildDropdownField(
+          icon: Icons.supervisor_account_outlined,
+          iconColor: const Color(0xFF0284C7),
+          label: 'ASM',
+          allLabel: 'All ASM',
+          selectedValue: _selectedAsmId,
+          options: dashVM.asmOptions,
+          onSelected: (v) => _selectedAsmId = v,
+        ),
+      if (dashVM.smOptions.isNotEmpty)
+        buildDropdownField(
+          icon: Icons.person_outline_rounded,
+          iconColor: const Color(0xFF0284C7),
+          label: 'SM',
+          allLabel: 'All SM',
+          selectedValue: _selectedSmId,
+          options: dashVM.smOptions,
+          onSelected: (v) => _selectedSmId = v,
+        ),
+      if (dashVM.agentsOptions.isNotEmpty)
+        buildDropdownField(
+          icon: Icons.badge_outlined,
+          iconColor: const Color(0xFF6366F1),
+          label: 'Agent',
+          allLabel: 'All Agents',
+          selectedValue: _selectedAgentId,
+          options: dashVM.agentsOptions,
+          onSelected: (v) => _selectedAgentId = v,
+        ),
+      if (dashVM.agentRoleOptions.isNotEmpty)
+        buildDropdownField(
+          icon: Icons.work_outline_rounded,
+          iconColor: const Color(0xFF8B5CF6),
+          label: 'Agent Role',
+          allLabel: 'All Roles',
+          selectedValue: _selectedAgentRole,
+          options: dashVM.agentRoleOptions,
+          onSelected: (v) => _selectedAgentRole = v,
+        ),
+      if (dashVM.dealersOptions.isNotEmpty)
+        buildDropdownField(
+          icon: Icons.storefront_outlined,
+          iconColor: const Color(0xFF0EA5E9),
+          label: 'Dealer',
+          allLabel: 'All Dealers',
+          selectedValue: _selectedDealerId,
+          options: dashVM.dealersOptions,
+          onSelected: (v) => _selectedDealerId = v,
+        ),
+    ];
+
+    if (!dashVM.hasFilterOptions && filterFields.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    filterFields.addAll([
+      buildDateField(
+        label: 'From Date',
+        date: _fromDate,
+        onTap: () => _pickDashboardFilterDate(isFrom: true),
+      ),
+      buildDateField(
+        label: 'To Date',
+        date: _toDate,
+        onTap: () => _pickDashboardFilterDate(isFrom: false),
+      ),
+    ]);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color:
+              _isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: () {
+              setState(() {
+                _isFiltersExpanded = !_isFiltersExpanded;
+              });
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.filter_alt_outlined,
+                    size: 16,
+                    color: _isDarkMode
+                        ? const Color(0xFF38BDF8)
+                        : const Color(0xFF003366),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Filters',
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
+                  if (_hasActiveFilters) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF003366).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Active',
+                        style: GoogleFonts.poppins(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: _isDarkMode
+                              ? const Color(0xFF38BDF8)
+                              : const Color(0xFF003366),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  AnimatedRotation(
+                    turns: _isFiltersExpanded ? 0.5 : 0.0,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeInOut,
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 20,
+                      color: hintColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: _isFiltersExpanded
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 10),
+                      for (int i = 0; i < filterFields.length; i += 2) ...[
+                        if (i > 0) const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(child: filterFields[i]),
+                            const SizedBox(width: 10),
+                            if (i + 1 < filterFields.length)
+                              Expanded(child: filterFields[i + 1])
+                            else
+                              const Expanded(child: SizedBox()),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 36,
+                              child: ElevatedButton.icon(
+                                onPressed: _isApplyingFilter
+                                    ? null
+                                    : _applyDashboardFilter,
+                                icon: _isApplyingFilter
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.filter_alt_outlined,
+                                        size: 15,
+                                        color: Colors.white,
+                                      ),
+                                label: Text(
+                                  'Filter',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF003366),
+                                  disabledBackgroundColor:
+                                      const Color(0xFF003366)
+                                          .withValues(alpha: 0.6),
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: SizedBox(
+                              height: 36,
+                              child: OutlinedButton.icon(
+                                onPressed: _isApplyingFilter
+                                    ? null
+                                    : _resetDashboardFilter,
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  size: 15,
+                                  color: hintColor,
+                                ),
+                                label: Text(
+                                  'Reset',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: hintColor,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: fieldBg,
+                                  side: BorderSide(color: borderColor),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
       ),
     );
   }
@@ -251,72 +1180,15 @@ class _AdministratorDashboardScreenState
     return "Live Count";
   }
 
-  VoidCallback? _mapCardOnTap(String key) {
-    final k = key.toLowerCase();
-    if (k.contains('owner_car') || k.contains('owner_listed')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const OwnerListedCarsScreen()),
-          );
-    }
-    if (k.contains('inventory')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const MyInventoryScreen()),
-          );
-    }
-    if (k.contains('car')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CarsScreen()),
-          );
-    }
-    if (k.contains('insurance')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const InsuranceLeadsScreen()),
-          );
-    }
-    if (k.contains('contact')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ContactScreen()),
-          );
-    }
-    if (k.contains('login')) return () => _navigateToLeads("LOGIN");
-    if (k.contains('approved')) return () => _navigateToLeads("APPROVED");
-    if (k.contains('disbursed')) return () => _navigateToLeads("DISBURSED");
-    if (k.contains('lead') || k.contains('rto') || k.contains('pdd')) {
-      return () => _navigateToLeads("ALL");
-    }
-    if (k.contains('admin')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AdministratorsScreen()),
-          );
-    }
-    if (k.contains('user')) {
-      return () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const UsersScreen()),
-          );
-    }
-    return null;
-  }
-
   Widget _buildStatBox({
     required String title,
     required String count,
     required String subtitle,
     required IconData icon,
     required Color color,
-    VoidCallback? onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(12),
+    return Container(
+      padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -391,7 +1263,6 @@ class _AdministratorDashboardScreenState
               ),
             ),
           ],
-        ),
       ),
     );
   }
@@ -413,13 +1284,96 @@ class _AdministratorDashboardScreenState
     return const Color(0xFF6366F1);
   }
 
-  String _formatLeadAmount(double? amount) {
-    if (amount == null || amount <= 0) return '--';
+  String _formatLeadAmount(double? amount, {bool decimals = false}) {
+    if (amount == null || amount <= 0) return 'N/A';
     return NumberFormat.currency(
       locale: 'en_IN',
       symbol: '₹',
-      decimalDigits: 0,
+      decimalDigits: decimals ? 2 : 0,
     ).format(amount);
+  }
+
+  String _formatRelativeOrDate(String? raw) {
+    if (raw == null) return 'N/A';
+    final cleaned = raw.trim();
+    if (cleaned.isEmpty || cleaned.toLowerCase() == 'null') return 'N/A';
+    final dt = _parseLeadDate(cleaned);
+    if (dt == null) return cleaned;
+    final diff = DateTime.now().difference(dt);
+    if (diff.isNegative) {
+      return DateFormat('dd MMM yyyy').format(dt);
+    }
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    if (diff.inDays == 1) return '1 day ago';
+    if (diff.inDays < 30) return '${diff.inDays} days ago';
+    return DateFormat('dd MMM yyyy').format(dt);
+  }
+
+  String? _disbursedAgoLabel(CrmLeadModel lead) {
+    final direct = lead.disbursedDaysAgo?.trim();
+    if (direct != null && direct.isNotEmpty && direct.toLowerCase() != 'null') {
+      final numericDays = int.tryParse(direct);
+      if (numericDays != null) {
+        if (numericDays <= 0) return 'Disbursed Today';
+        if (numericDays == 1) return 'Disbursed 1 Day Ago';
+        return 'Disbursed $numericDays Days Ago';
+      }
+      return direct.toLowerCase().startsWith('disbursed')
+          ? direct
+          : 'Disbursed $direct';
+    }
+    final rawDate = lead.disbursedDate?.trim();
+    if (rawDate == null || rawDate.isEmpty || rawDate.toLowerCase() == 'null') {
+      return null;
+    }
+    final dt = _parseLeadDate(rawDate);
+    if (dt == null) return 'Disbursed: $rawDate';
+    final days = DateTime.now().difference(dt).inDays;
+    if (days <= 0) return 'Disbursed Today';
+    if (days == 1) return 'Disbursed 1 Day Ago';
+    return 'Disbursed $days Days Ago';
+  }
+
+  Widget _buildLeadChip({
+    required String label,
+    required Color bg,
+    required Color border,
+    required Color fg,
+    IconData? icon,
+    FontWeight fontWeight = FontWeight.w600,
+    int maxLines = 2,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 11.5, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: maxLines,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(
+                fontSize: 10,
+                fontWeight: fontWeight,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   String _pickTimelineField(Map<String, dynamic> item, List<String> keys) {
@@ -684,10 +1638,13 @@ class _AdministratorDashboardScreenState
     );
   }
 
-  Widget _buildDashboardLeadCard(LeadsViewModel leadsVM, CrmLeadModel lead) {
+  Widget _buildDashboardLeadCard(
+      LeadsViewModel leadsVM, CrmLeadModel lead, int index) {
     final statusCol = _leadStatusColor(lead.status);
     final code = (lead.leadCode != null && lead.leadCode!.isNotEmpty)
-        ? "#${lead.leadCode}"
+        ? (lead.leadCode!.startsWith('#')
+            ? lead.leadCode!
+            : "#${lead.leadCode}")
         : "#${lead.id}";
     final customerName =
         lead.name.trim().isNotEmpty ? lead.name.trim() : 'Customer';
@@ -697,21 +1654,103 @@ class _AdministratorDashboardScreenState
       if (lead.regNo != null && lead.regNo!.trim().isNotEmpty)
         lead.regNo!.trim(),
     ].join(' • ');
-    final assignedLabel =
+
+    final smText =
+        (lead.sourcingManager != null && lead.sourcingManager!.trim().isNotEmpty)
+            ? lead.sourcingManager!.trim()
+            : null;
+    final assignedText =
         (lead.assignedTo != null && lead.assignedTo!.trim().isNotEmpty)
             ? lead.assignedTo!.trim()
-            : 'Not Assigned';
+            : null;
+    final dealerText =
+        (lead.dealerName != null && lead.dealerName!.trim().isNotEmpty)
+            ? lead.dealerName!.trim()
+            : 'N/A';
+    final cityText = (lead.city != null && lead.city!.trim().isNotEmpty)
+        ? lead.city!.trim()
+        : null;
+    final loanTypeDisplay = (lead.loanSubType != null &&
+            lead.loanSubType!.trim().isNotEmpty &&
+            !lead.type.toLowerCase().contains(lead.loanSubType!.toLowerCase()))
+        ? '${lead.type} - ${lead.loanSubType!.trim()}'
+        : lead.type;
+    final bankDisplay = (lead.bankName != null &&
+            lead.bankName!.trim().isNotEmpty)
+        ? ((lead.bankBranch != null &&
+                lead.bankBranch!.trim().isNotEmpty &&
+                !lead.bankName!
+                    .toLowerCase()
+                    .contains(lead.bankBranch!.trim().toLowerCase()))
+            ? 'Bank: ${lead.bankName!.trim()} (${lead.bankBranch!.trim()})'
+            : 'Bank: ${lead.bankName!.trim()}')
+        : null;
+    final secondaryProfileTag =
+        (lead.incomeSource != null && lead.incomeSource!.trim().isNotEmpty)
+            ? lead.incomeSource!.trim()
+            : ((lead.leadMovedBy != null && lead.leadMovedBy!.trim().isNotEmpty)
+                ? lead.leadMovedBy!.trim()
+                : null);
+    final sourceLabel = lead.leadSource.trim().isNotEmpty
+        ? '${lead.leadSource[0].toUpperCase()}${lead.leadSource.substring(1)}'
+        : 'N/A';
+    final hasDisbursement = (lead.disbursedAmount ?? 0) > 0;
+    final upperRawStatus = lead.rawStatus.toUpperCase();
+    final lowerStatus = lead.status.toLowerCase();
+    final isRtoRelevant = upperRawStatus.contains('RTO') ||
+        upperRawStatus.contains('DISBURSED') ||
+        upperRawStatus.contains('PDD') ||
+        upperRawStatus.contains('PAYMENT') ||
+        lowerStatus.contains('rto') ||
+        lowerStatus.contains('disbursed') ||
+        lowerStatus.contains('pdd') ||
+        lowerStatus.contains('payment') ||
+        (lead.rtoAgent?.isNotEmpty ?? false) ||
+        (lead.rtoManager?.isNotEmpty ?? false) ||
+        (lead.rtoDocsStatus?.isNotEmpty ?? false);
+    final disbursedAgo = _disbursedAgoLabel(lead);
+    final lastRemark = (lead.remarks != null && lead.remarks!.trim().isNotEmpty)
+        ? lead.remarks!.trim()
+        : 'N/A';
+    final nextCall =
+        (lead.nextCallDate != null && lead.nextCallDate!.trim().isNotEmpty)
+            ? lead.nextCallDate!.trim()
+            : 'N/A';
+    final updatedLabel = _formatRelativeOrDate(
+        (lead.updatedAt != null && lead.updatedAt!.trim().isNotEmpty)
+            ? lead.updatedAt
+            : lead.createdAt);
+    final cardKey = lead.id.trim().isNotEmpty
+        ? lead.id.trim()
+        : ((lead.leadCode != null && lead.leadCode!.trim().isNotEmpty)
+            ? lead.leadCode!.trim()
+            : 'idx_$index');
+    final isExpanded = _expandedLeadKeys.contains(cardKey);
+    final hasExtraDetails = isRtoRelevant ||
+        (lead.rtoManager?.isNotEmpty ?? false) ||
+        (lead.rtoDocsStatus?.isNotEmpty ?? false) ||
+        (lead.bankName?.isNotEmpty ?? false) ||
+        (lead.accountsStatus?.isNotEmpty ?? false) ||
+        disbursedAgo != null ||
+        lastRemark != 'N/A' ||
+        nextCall != 'N/A' ||
+        updatedLabel != 'N/A';
+
+    final mutedColor =
+        _isDarkMode ? Colors.white70 : const Color(0xFF475569);
+    final bodyColor =
+        _isDarkMode ? Colors.white : const Color(0xFF1E293B);
+    final subBoxBg =
+        _isDarkMode ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+    final subBoxBorder =
+        _isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: _isDarkMode
-              ? const Color(0xFF334155)
-              : const Color(0xFFE2E8F0),
-        ),
+        border: Border.all(color: subBoxBorder),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: _isDarkMode ? 0.18 : 0.03),
@@ -725,8 +1764,28 @@ class _AdministratorDashboardScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 1. Header: #Index + #Code • Name + Status Pill
             Row(
               children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: _isDarkMode
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    "$index",
+                    style: GoogleFonts.poppins(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: mutedColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 Expanded(
                   child: RichText(
                     maxLines: 1,
@@ -781,126 +1840,583 @@ class _AdministratorDashboardScreenState
                 ),
               ],
             ),
+
+            // Phone + Verified/Unverified indicator + Location (aligned cleanly)
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(Icons.phone_outlined,
+                    size: 13.5, color: Color(0xFF0284C7)),
+                const SizedBox(width: 5),
+                Text(
+                  lead.phone.isNotEmpty ? lead.phone : 'N/A',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: bodyColor,
+                  ),
+                ),
+                if (lead.isPhoneVerified != null) ...[
+                  const SizedBox(width: 5),
+                  Container(
+                    width: 15,
+                    height: 15,
+                    decoration: BoxDecoration(
+                      color: lead.isPhoneVerified!
+                          ? const Color(0xFFDCFCE7)
+                          : const Color(0xFFFEE2E2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      lead.isPhoneVerified! ? Icons.check : Icons.close,
+                      size: 10,
+                      color: lead.isPhoneVerified!
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFFEF4444),
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                Icon(Icons.location_on_outlined, size: 13.5, color: mutedColor),
+                const SizedBox(width: 3),
+                Flexible(
+                  child: Text(
+                    cityText ?? 'N/A',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: bodyColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            // 2. Car Pill (if available)
             if (carInfo.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: subBoxBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: subBoxBorder),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.directions_car_outlined,
+                        size: 14, color: Color(0xFF10B981)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        carInfo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: _isDarkMode
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            // 3. Staff, Dealer & Employment Profile
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (smText != null)
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(Icons.person_outline, size: 13.5, color: mutedColor),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            "SM: $smText",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: bodyColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (smText != null) const SizedBox(width: 10),
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: smText != null
+                        ? MainAxisAlignment.end
+                        : MainAxisAlignment.start,
+                    children: [
+                      Icon(Icons.storefront_outlined,
+                          size: 13.5, color: mutedColor),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          "Dealer: $dealerText",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: bodyColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (assignedText != null && assignedText != smText) ...[
+              const SizedBox(height: 4),
               Row(
                 children: [
-                  const Icon(Icons.directions_car_outlined,
-                      size: 13, color: Color(0xFF64748B)),
-                  const SizedBox(width: 5),
+                  Icon(Icons.badge_outlined, size: 13.5, color: mutedColor),
+                  const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      carInfo,
+                      "Assigned: $assignedText",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: _isDarkMode
-                            ? Colors.white70
-                            : const Color(0xFF334155),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: bodyColor,
                       ),
                     ),
                   ),
                 ],
               ),
             ],
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: _isDarkMode
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: _isDarkMode
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0),
-                ),
-              ),
-              child: Row(
+
+            if ((lead.employmentType?.isNotEmpty ?? false) ||
+                secondaryProfileTag != null) ...[
+              const SizedBox(height: 7),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          lead.type,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0284C7),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          (lead.disbursedAmount != null &&
-                                  lead.disbursedAmount! > 0)
-                              ? "Disb: ${_formatLeadAmount(lead.disbursedAmount)}"
-                              : "Req: ${_formatLeadAmount(lead.amount)}",
-                          style: GoogleFonts.poppins(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: _isDarkMode
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
-                          ),
-                        ),
-                      ],
-                    ),
+                  _buildLeadChip(
+                    icon: Icons.work_outline,
+                    label: (lead.employmentType != null &&
+                            lead.employmentType!.isNotEmpty)
+                        ? lead.employmentType!
+                        : 'N/A',
+                    bg: subBoxBg,
+                    border: subBoxBorder,
+                    fg: bodyColor,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          "Assigned: $assignedLabel",
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                            fontSize: 10.5,
-                            color: const Color(0xFF64748B),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          lead.createdAt,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                            fontSize: 10,
-                            color: const Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ],
-                    ),
+                  _buildLeadChip(
+                    label: secondaryProfileTag ?? 'N/A',
+                    bg: subBoxBg,
+                    border: subBoxBorder,
+                    fg: bodyColor,
                   ),
                 ],
               ),
+            ],
+
+            // 4. Case Type, Loan Type, Source & Financials Box
+            const SizedBox(height: 9),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: subBoxBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: subBoxBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (lead.caseType != null && lead.caseType!.isNotEmpty)
+                        _buildLeadChip(
+                          icon: Icons.all_inclusive_rounded,
+                          label: lead.caseType!,
+                          bg: _isDarkMode
+                              ? const Color(0xFF065F46).withValues(alpha: 0.25)
+                              : const Color(0xFFECFDF5),
+                          border: const Color(0xFFA7F3D0),
+                          fg: const Color(0xFF059669),
+                        ),
+                      _buildLeadChip(
+                        label: loanTypeDisplay,
+                        bg: _isDarkMode
+                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                            : const Color(0xFFEFF6FF),
+                        border: _isDarkMode
+                            ? const Color(0xFF1D4ED8)
+                            : const Color(0xFFBFDBFE),
+                        fg: const Color(0xFF0284C7),
+                      ),
+                      _buildLeadChip(
+                        label: sourceLabel,
+                        bg: _isDarkMode
+                            ? const Color(0xFF1E293B)
+                            : Colors.white,
+                        border: subBoxBorder,
+                        fg: bodyColor,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: _isDarkMode
+                                ? const Color(0xFF1E293B)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: subBoxBorder),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "INCOME",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.4,
+                                  color: mutedColor,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                _formatLeadAmount(lead.monthlyIncome),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _isDarkMode
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: _isDarkMode
+                                ? const Color(0xFF1E293B)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: subBoxBorder),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "REQ LOAN",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.4,
+                                  color: mutedColor,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                _formatLeadAmount(lead.amount),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF059669),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (hasDisbursement) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _isDarkMode
+                            ? const Color(0xFF10B981).withValues(alpha: 0.14)
+                            : const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _isDarkMode
+                              ? const Color(0xFF10B981).withValues(alpha: 0.35)
+                              : const Color(0xFFA7F3D0),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            "DISBURSEMENT AMOUNT",
+                            style: GoogleFonts.poppins(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF059669),
+                            ),
+                          ),
+                          Text(
+                            _formatLeadAmount(lead.disbursedAmount,
+                                decimals: true),
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF059669),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
+
+            // 5 & 6. Remaining Details (Shown only when user taps "View More")
+            if (isExpanded) ...[
+              if (isRtoRelevant ||
+                  (lead.rtoManager?.isNotEmpty ?? false) ||
+                  (lead.rtoDocsStatus?.isNotEmpty ?? false) ||
+                  (lead.bankName?.isNotEmpty ?? false) ||
+                  (lead.accountsStatus?.isNotEmpty ?? false) ||
+                  disbursedAgo != null) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (isRtoRelevant)
+                      _buildLeadChip(
+                        icon: (lead.rtoAgent != null &&
+                                lead.rtoAgent!.trim().isNotEmpty)
+                            ? Icons.verified_user_outlined
+                            : Icons.warning_amber_rounded,
+                        label: (lead.rtoAgent != null &&
+                                lead.rtoAgent!.trim().isNotEmpty)
+                            ? "RTO Agent: ${lead.rtoAgent}"
+                            : "RTO Agent: Not Assigned",
+                        bg: (lead.rtoAgent != null &&
+                                lead.rtoAgent!.trim().isNotEmpty)
+                            ? (_isDarkMode
+                                ? const Color(0xFF065F46).withValues(alpha: 0.3)
+                                : const Color(0xFFF0FDF4))
+                            : (_isDarkMode
+                                ? const Color(0xFF78350F).withValues(alpha: 0.3)
+                                : const Color(0xFFFFFBEB)),
+                        border: (lead.rtoAgent != null &&
+                                lead.rtoAgent!.trim().isNotEmpty)
+                            ? const Color(0xFFBBF7D0)
+                            : const Color(0xFFFDE68A),
+                        fg: (lead.rtoAgent != null &&
+                                lead.rtoAgent!.trim().isNotEmpty)
+                            ? const Color(0xFF059669)
+                            : const Color(0xFFD97706),
+                      ),
+                    if (lead.rtoManager != null && lead.rtoManager!.isNotEmpty)
+                      _buildLeadChip(
+                        icon: Icons.manage_accounts_outlined,
+                        label: lead.rtoManager!.toLowerCase().startsWith('mgr')
+                            ? lead.rtoManager!
+                            : "Mgr: ${lead.rtoManager}",
+                        bg: subBoxBg,
+                        border: subBoxBorder,
+                        fg: bodyColor,
+                      ),
+                    if (bankDisplay != null)
+                      _buildLeadChip(
+                        icon: Icons.account_balance_outlined,
+                        label: bankDisplay,
+                        bg: _isDarkMode
+                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                            : const Color(0xFFEFF6FF),
+                        border: _isDarkMode
+                            ? const Color(0xFF1D4ED8)
+                            : const Color(0xFFBFDBFE),
+                        fg: const Color(0xFF1D4ED8),
+                      ),
+                    if (lead.rtoDocsStatus != null &&
+                        lead.rtoDocsStatus!.isNotEmpty)
+                      _buildLeadChip(
+                        icon: Icons.description_outlined,
+                        label: lead.rtoDocsStatus!
+                                .toLowerCase()
+                                .startsWith('rto doc')
+                            ? lead.rtoDocsStatus!
+                            : "RTO Docs: ${lead.rtoDocsStatus}",
+                        bg: _isDarkMode
+                            ? const Color(0xFF065F46).withValues(alpha: 0.3)
+                            : const Color(0xFFECFDF5),
+                        border: const Color(0xFFA7F3D0),
+                        fg: const Color(0xFF059669),
+                      ),
+                    if (lead.accountsStatus != null &&
+                        lead.accountsStatus!.isNotEmpty)
+                      _buildLeadChip(
+                        icon: Icons.pending_outlined,
+                        label: lead.accountsStatus!,
+                        bg: _isDarkMode
+                            ? const Color(0xFF312E81).withValues(alpha: 0.35)
+                            : const Color(0xFFEEF2FF),
+                        border: const Color(0xFFC7D2FE),
+                        fg: const Color(0xFF4F46E5),
+                      ),
+                    if (disbursedAgo != null)
+                      _buildLeadChip(
+                        icon: Icons.event_available_outlined,
+                        label: disbursedAgo,
+                        bg: _isDarkMode
+                            ? const Color(0xFF065F46).withValues(alpha: 0.3)
+                            : const Color(0xFFECFDF5),
+                        border: const Color(0xFFA7F3D0),
+                        fg: const Color(0xFF059669),
+                      ),
+                  ],
+                ),
+              ],
+
+              // Call Logs & Updated Time Strip
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: subBoxBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: subBoxBorder),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Last: $lastRemark",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: bodyColor,
+                            ),
+                          ),
+                          Text(
+                            "Next: $nextCall",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: nextCall != 'N/A'
+                                  ? const Color(0xFF059669)
+                                  : bodyColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      updatedLabel,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: mutedColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            // 7. Bottom Row: View More Toggle + Action Buttons
+            const SizedBox(height: 10),
             Row(
               children: [
-                const Icon(Icons.phone_outlined,
-                    size: 13, color: Color(0xFF64748B)),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    lead.phone.isNotEmpty ? lead.phone : '--',
-                    style: GoogleFonts.poppins(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: _isDarkMode
-                          ? Colors.white70
-                          : const Color(0xFF334155),
+                if (hasExtraDetails)
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        if (isExpanded) {
+                          _expandedLeadKeys.remove(cardKey);
+                        } else {
+                          _expandedLeadKeys.add(cardKey);
+                        }
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _isDarkMode
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: subBoxBorder),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isExpanded ? "View Less" : "View More",
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF0284C7),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            isExpanded
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: const Color(0xFF0284C7),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                const Spacer(),
                 InkWell(
                   onTap: lead.phone.isNotEmpty
                       ? () => leadsVM.makePhoneCall(lead.phone)
@@ -918,8 +2434,8 @@ class _AdministratorDashboardScreenState
                       Icons.call_outlined,
                       size: 16,
                       color: _isDarkMode
-                          ? Colors.white70
-                          : const Color(0xFF94A3B8),
+                          ? Colors.white
+                          : const Color(0xFF475569),
                     ),
                   ),
                 ),
@@ -928,7 +2444,7 @@ class _AdministratorDashboardScreenState
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => EditLoanLeadScreen(lead: lead),
+                      builder: (_) => LeadDocumentsScreen(lead: lead),
                     ),
                   ),
                   borderRadius: BorderRadius.circular(8),
@@ -947,7 +2463,12 @@ class _AdministratorDashboardScreenState
                 ),
                 const SizedBox(width: 6),
                 InkWell(
-                  onTap: () => _showLeadHistoryDialog(lead),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => LeadTimelineScreen(lead: lead),
+                    ),
+                  ),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     padding: const EdgeInsets.all(7),
@@ -983,9 +2504,27 @@ class _AdministratorDashboardScreenState
     final leadsVM = context.watch<LeadsViewModel>();
     final stats = dashVM.data;
     final currentDate = DateFormat('EEEE, d MMM y').format(DateTime.now());
-    final List<CrmLeadModel> dashboardLeads = stats.recentLeads.isNotEmpty
-        ? stats.recentLeads
+    final Map<String, CrmLeadModel> detailedLeadLookup = {};
+    for (final item in leadsVM.leads) {
+      if (item.id.trim().isNotEmpty) {
+        detailedLeadLookup['id:${item.id.trim()}'] = item;
+      }
+      if (item.leadCode != null && item.leadCode!.trim().isNotEmpty) {
+        detailedLeadLookup['code:${item.leadCode!.trim()}'] = item;
+      }
+    }
+    final List<CrmLeadModel> rawDashboardLeads = stats.recentLeads.isNotEmpty
+        ? stats.recentLeads.map((lead) {
+            final match = detailedLeadLookup['id:${lead.id.trim()}'] ??
+                (lead.leadCode != null
+                    ? detailedLeadLookup['code:${lead.leadCode!.trim()}']
+                    : null);
+            return match != null ? lead.mergeWith(match) : lead;
+          }).toList()
         : (_leadsInitialized ? leadsVM.leads : const <CrmLeadModel>[]);
+    final List<CrmLeadModel> dashboardLeads = _hasActiveFilters
+        ? rawDashboardLeads.where(_matchesAppliedFilters).toList()
+        : rawDashboardLeads;
     final List<CrmLeadModel> visibleDashboardLeads =
         dashboardLeads.take(25).toList();
 
@@ -1036,6 +2575,20 @@ class _AdministratorDashboardScreenState
 
     final bool canAccessAnyLead = canAccessLoans || canAccessLAP;
     final bool canAccessAnyCar = canAccessCars || canAccessOwnerCars;
+    final bool isDealerRole =
+        activeStaffRole.toLowerCase().contains('dealer') ||
+            (stats.dashboardTitle?.toLowerCase().contains('dealer') ?? false);
+    final bool hasLeadMetrics = canAccessAnyLead ||
+        rawDashboardLeads.isNotEmpty ||
+        stats.cards.any((c) {
+          final k = c.key.toLowerCase();
+          return k.contains('lead') ||
+              k.contains('rto') ||
+              k.contains('pdd') ||
+              k.contains('login') ||
+              k.contains('disbursed');
+        });
+    final bool showDashboardFilters = !isDealerRole && hasLeadMetrics;
 
     // Build Overview Stat Boxes dynamically from backend `cards` if available
     final List<Widget> allowedStatBoxes = [];
@@ -1048,7 +2601,6 @@ class _AdministratorDashboardScreenState
             subtitle: _mapCardSubtitle(card),
             icon: _mapCardIcon(card.icon, card.key),
             color: _mapCardColor(card.color),
-            onTap: _mapCardOnTap(card.key),
           ),
         );
       }
@@ -1061,10 +2613,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Full Fleet",
             icon: Icons.directions_car_rounded,
             color: const Color(0xFF0284C7),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CarsScreen()),
-            ),
           ),
         );
         allowedStatBoxes.add(
@@ -1074,10 +2622,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Ready for Sale",
             icon: Icons.check_circle_outline_rounded,
             color: const Color(0xFF10B981),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CarsScreen()),
-            ),
           ),
         );
       }
@@ -1089,10 +2633,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Stock Control",
             icon: Icons.warehouse_rounded,
             color: const Color(0xFF8B5CF6),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const MyInventoryScreen()),
-            ),
           ),
         );
       }
@@ -1104,7 +2644,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Logged Files",
             icon: Icons.assignment_turned_in_rounded,
             color: const Color(0xFFF59E0B),
-            onTap: () => _navigateToLeads("ALL"),
           ),
         );
       }
@@ -1116,10 +2655,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Active Leads",
             icon: Icons.shield_outlined,
             color: const Color(0xFF06B6D4),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const InsuranceLeadsScreen()),
-            ),
           ),
         );
       }
@@ -1131,10 +2666,6 @@ class _AdministratorDashboardScreenState
             subtitle: "Content Hub",
             icon: Icons.article_outlined,
             color: const Color(0xFF8B5CF6),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const BlogsScreen()),
-            ),
           ),
         );
       }
@@ -1196,6 +2727,8 @@ class _AdministratorDashboardScreenState
                   adminVM.exitAutoLogin();
                   Navigator.pop(context);
                 } else {
+                  adminVM.exitAutoLogin();
+                  dashVM.resetForNewSession();
                   await authVM.logout();
                   if (context.mounted) {
                     Navigator.pushAndRemoveUntil(
@@ -1433,18 +2966,30 @@ class _AdministratorDashboardScreenState
                             Expanded(
                               child: ElevatedButton.icon(
                                 onPressed: () => _navigateToLeads("ALL"),
-                                icon: const Icon(Icons.assignment_outlined,
-                                    size: 15, color: Color(0xFF003366)),
+                                icon: Icon(
+                                  Icons.assignment_outlined,
+                                  size: 15,
+                                  color: _isDarkMode
+                                      ? const Color(0xFF22C55E)
+                                      : const Color(0xFF003366),
+                                ),
                                 label: Text(
                                   "My Leads Hub",
                                   style: GoogleFonts.poppins(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF003366),
+                                    color: _isDarkMode
+                                        ? const Color(0xFF22C55E)
+                                        : const Color(0xFF003366),
                                   ),
                                 ),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white,
+                                  backgroundColor: _isDarkMode
+                                      ? const Color(0xFF2B2D30)
+                                      : Colors.white,
+                                  foregroundColor: _isDarkMode
+                                      ? const Color(0xFF22C55E)
+                                      : const Color(0xFF003366),
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 9),
                                   minimumSize: const Size(0, 38),
@@ -1471,19 +3016,34 @@ class _AdministratorDashboardScreenState
                                             : const OwnerListedCarsScreen()),
                                   );
                                 },
-                                icon: const Icon(Icons.directions_car_outlined,
-                                    size: 15, color: Colors.white),
+                                icon: Icon(
+                                  Icons.directions_car_outlined,
+                                  size: 15,
+                                  color: _isDarkMode
+                                      ? const Color(0xFF22C55E)
+                                      : Colors.white,
+                                ),
                                 label: Text(
                                   "View Cars",
                                   style: GoogleFonts.poppins(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                                    color: _isDarkMode
+                                        ? const Color(0xFF22C55E)
+                                        : Colors.white,
                                   ),
                                 ),
                                 style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(
-                                      color: Colors.white38, width: 1.2),
+                                  backgroundColor: _isDarkMode
+                                      ? const Color(0xFF2B2D30)
+                                      : Colors.transparent,
+                                  foregroundColor: _isDarkMode
+                                      ? const Color(0xFF22C55E)
+                                      : Colors.white,
+                                  side: _isDarkMode
+                                      ? BorderSide.none
+                                      : const BorderSide(
+                                          color: Colors.white38, width: 1.2),
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 9),
                                   minimumSize: const Size(0, 38),
@@ -1501,7 +3061,13 @@ class _AdministratorDashboardScreenState
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              if (showDashboardFilters) ...[
+                const SizedBox(height: 12),
+                // Dashboard Filters Card
+                _buildDashboardFilterCard(dashVM),
+                const SizedBox(height: 16),
+              ] else
+                const SizedBox(height: 16),
 
               // 3. Operational Performance Overview (Only allowed metrics)
               if (allowedStatBoxes.isNotEmpty) ...[
@@ -1573,6 +3139,8 @@ class _AdministratorDashboardScreenState
 
               // 4. Leads List Section (from /admin/dashboard leads or /admin/leads)
               if (_isLoadingDashboardLeads ||
+                  _isApplyingFilter ||
+                  _hasActiveFilters ||
                   visibleDashboardLeads.isNotEmpty) ...[
                 Text(
                   "Leads List (${dashboardLeads.length})",
@@ -1587,7 +3155,8 @@ class _AdministratorDashboardScreenState
                   ),
                 ),
                 const SizedBox(height: 10),
-                if (_isLoadingDashboardLeads && visibleDashboardLeads.isEmpty)
+                if ((_isLoadingDashboardLeads || _isApplyingFilter) &&
+                    visibleDashboardLeads.isEmpty)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 28),
@@ -1609,9 +3178,38 @@ class _AdministratorDashboardScreenState
                       ),
                     ),
                   )
+                else if (visibleDashboardLeads.isEmpty && _hasActiveFilters)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 20, horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: _isDarkMode
+                          ? const Color(0xFF1E293B)
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: _isDarkMode
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Center(
+                      child: Text(
+                        "No leads match the selected filters.",
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: _isDarkMode
+                              ? Colors.white60
+                              : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  )
                 else ...[
-                  ...visibleDashboardLeads
-                      .map((lead) => _buildDashboardLeadCard(leadsVM, lead)),
+                  ...visibleDashboardLeads.asMap().entries.map((entry) =>
+                      _buildDashboardLeadCard(
+                          leadsVM, entry.value, entry.key + 1)),
                   if (dashboardLeads.length > visibleDashboardLeads.length)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),

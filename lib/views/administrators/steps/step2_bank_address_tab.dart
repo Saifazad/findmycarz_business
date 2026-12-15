@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../models/administrator_meta_model.dart';
 import '../components/admin_card_wrapper.dart';
 
@@ -36,31 +37,31 @@ class Step2BankAddressTab extends StatelessWidget {
     required this.addressController,
   });
 
-  InputDecoration _inputDecoration(String hint, IconData icon) {
+  InputDecoration _inputDecoration(
+      BuildContext context, String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
-      hintStyle:
-          GoogleFonts.poppins(fontSize: 12, color: const Color(0xFF94A3B8)),
-      prefixIcon: Icon(icon, color: const Color(0xFF003366), size: 18),
+      hintStyle: GoogleFonts.poppins(fontSize: 12, color: context.textMuted),
+      prefixIcon: Icon(icon, color: context.accentBlue, size: 18),
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: context.inputBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: context.borderColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: context.borderColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
+        borderSide: BorderSide(color: context.accentBlue, width: 1.5),
       ),
     );
   }
 
-  Widget _buildFieldLabel(String label) {
+  Widget _buildFieldLabel(BuildContext context, String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
@@ -68,7 +69,7 @@ class Step2BankAddressTab extends StatelessWidget {
         style: GoogleFonts.poppins(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: const Color(0xFF334155),
+          color: context.textSecondary,
         ),
       ),
     );
@@ -88,13 +89,15 @@ class Step2BankAddressTab extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildFieldLabel("IFSC Code"),
+                  _buildFieldLabel(context, "IFSC Code"),
                   if (ifscVerified)
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
+                          color: context.isDark
+                              ? const Color(0xFF064E3B).withValues(alpha: 0.45)
+                              : const Color(0xFFECFDF5),
                           borderRadius: BorderRadius.circular(4)),
                       child: Row(
                         children: [
@@ -106,7 +109,9 @@ class Step2BankAddressTab extends StatelessWidget {
                             style: GoogleFonts.poppins(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF065F46),
+                              color: context.isDark
+                                  ? const Color(0xFF6EE7B7)
+                                  : const Color(0xFF065F46),
                             ),
                           ),
                         ],
@@ -118,28 +123,30 @@ class Step2BankAddressTab extends StatelessWidget {
                 controller: ifscController,
                 textCapitalization: TextCapitalization.characters,
                 onChanged: onIfscChanged,
-                decoration: _inputDecoration("E.G. SBIN0001234", Icons.tag),
+                decoration:
+                    _inputDecoration(context, "E.G. SBIN0001234", Icons.tag),
               ),
               const SizedBox(height: 12),
-              _buildFieldLabel("Bank Name"),
+              _buildFieldLabel(context, "Bank Name"),
               TextFormField(
                 controller: bankNameController,
                 decoration: _inputDecoration(
-                    "Bank Name", Icons.account_balance_outlined),
+                    context, "Bank Name", Icons.account_balance_outlined),
               ),
               const SizedBox(height: 12),
-              _buildFieldLabel("Branch Name"),
+              _buildFieldLabel(context, "Branch Name"),
               TextFormField(
                 controller: branchController,
-                decoration: _inputDecoration(
-                    "Branch Name", Icons.store_mall_directory_outlined),
+                decoration: _inputDecoration(context, "Branch Name",
+                    Icons.store_mall_directory_outlined),
               ),
               const SizedBox(height: 12),
-              _buildFieldLabel("Account Number"),
+              _buildFieldLabel(context, "Account Number"),
               TextFormField(
                 controller: accountNumberController,
                 keyboardType: TextInputType.number,
-                decoration: _inputDecoration("Account Number", Icons.numbers),
+                decoration:
+                    _inputDecoration(context, "Account Number", Icons.numbers),
               ),
             ],
           ),
@@ -150,24 +157,24 @@ class Step2BankAddressTab extends StatelessWidget {
             title: "Address Details",
             subtitle: "State, city and street address",
             children: [
-              _buildFieldLabel("Pincode"),
+              _buildFieldLabel(context, "Pincode"),
               TextFormField(
                 controller: pincodeController,
                 keyboardType: TextInputType.number,
                 onChanged: onPincodeChanged,
-                decoration:
-                    _inputDecoration("e.g. 110001", Icons.pin_drop_outlined),
+                decoration: _inputDecoration(
+                    context, "e.g. 110001", Icons.pin_drop_outlined),
               ),
               const SizedBox(height: 12),
-              _buildFieldLabel("State"),
+              _buildFieldLabel(context, "State"),
               DropdownButtonFormField<int?>(
                 initialValue: (selectedState != null &&
                         states.any((s) => s.id == selectedState!.id))
                     ? selectedState!.id
                     : null,
                 isExpanded: true,
-                decoration:
-                    _inputDecoration("Select State", Icons.map_outlined),
+                decoration: _inputDecoration(
+                    context, "Select State", Icons.map_outlined),
                 items: [
                   const DropdownMenuItem<int?>(
                     value: null,
@@ -197,19 +204,19 @@ class Step2BankAddressTab extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 12),
-              _buildFieldLabel("City / District"),
+              _buildFieldLabel(context, "City / District"),
               TextFormField(
                 controller: cityController,
-                decoration: _inputDecoration(
-                    "Select or type City", Icons.location_city_outlined),
+                decoration: _inputDecoration(context, "Select or type City",
+                    Icons.location_city_outlined),
               ),
               const SizedBox(height: 12),
-              _buildFieldLabel("Full Address"),
+              _buildFieldLabel(context, "Full Address"),
               TextFormField(
                 controller: addressController,
                 maxLines: 2,
-                decoration:
-                    _inputDecoration("Enter full address", Icons.home_outlined),
+                decoration: _inputDecoration(
+                    context, "Enter full address", Icons.home_outlined),
               ),
             ],
           ),

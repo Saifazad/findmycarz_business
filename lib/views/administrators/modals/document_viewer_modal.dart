@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/theme/app_colors.dart';
 
 class DocumentViewerModal {
   static void viewDocument({
@@ -90,9 +91,9 @@ class DocumentViewerModal {
       isScrollControlled: true,
       builder: (ctx) {
         return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: ctx.cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
           child: Column(
@@ -104,11 +105,11 @@ class DocumentViewerModal {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF003366).withValues(alpha: 0.1),
+                      color: ctx.accentBlue.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.picture_as_pdf_rounded,
-                        color: Color(0xFF003366), size: 26),
+                    child: Icon(Icons.picture_as_pdf_rounded,
+                        color: ctx.accentBlue, size: 26),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -120,14 +121,14 @@ class DocumentViewerModal {
                           style: GoogleFonts.poppins(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
+                            color: ctx.textPrimary,
                           ),
                         ),
                         Text(
                           fileName,
                           style: GoogleFonts.poppins(
                             fontSize: 12,
-                            color: const Color(0xFF64748B),
+                            color: ctx.textMuted,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -136,7 +137,7 @@ class DocumentViewerModal {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Color(0xFF94A3B8)),
+                    icon: Icon(Icons.close, color: ctx.textMuted),
                     onPressed: () => Navigator.pop(ctx),
                   ),
                 ],
@@ -149,24 +150,24 @@ class DocumentViewerModal {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
-                tileColor: const Color(0xFFF1F5F9),
-                leading: const Icon(Icons.chrome_reader_mode_rounded,
-                    color: Color(0xFF003366), size: 24),
+                tileColor: ctx.surfaceBg,
+                leading: Icon(Icons.chrome_reader_mode_rounded,
+                    color: ctx.accentBlue, size: 24),
                 title: Text(
                   "View Online (Instant)",
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF0F172A),
+                    color: ctx.textPrimary,
                   ),
                 ),
                 subtitle: Text(
                   "Render PDF in browser instantly with Google Docs Viewer",
                   style: GoogleFonts.poppins(
-                      fontSize: 11, color: const Color(0xFF64748B)),
+                      fontSize: 11, color: ctx.textMuted),
                 ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded,
-                    size: 14, color: Color(0xFF94A3B8)),
+                trailing: Icon(Icons.arrow_forward_ios_rounded,
+                    size: 14, color: ctx.textMuted),
                 onTap: () {
                   Navigator.pop(ctx);
                   final gDocsUrl =
@@ -183,7 +184,7 @@ class DocumentViewerModal {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
-                tileColor: const Color(0xFFF8FAFC),
+                tileColor: ctx.inputBg,
                 leading: const Icon(Icons.open_in_browser_rounded,
                     color: Color(0xFF2563EB), size: 24),
                 title: Text(
@@ -191,16 +192,16 @@ class DocumentViewerModal {
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF0F172A),
+                    color: ctx.textPrimary,
                   ),
                 ),
                 subtitle: Text(
                   "Open in default browser or download original file",
                   style: GoogleFonts.poppins(
-                      fontSize: 11, color: const Color(0xFF64748B)),
+                      fontSize: 11, color: ctx.textMuted),
                 ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded,
-                    size: 14, color: Color(0xFF94A3B8)),
+                trailing: Icon(Icons.arrow_forward_ios_rounded,
+                    size: 14, color: ctx.textMuted),
                 onTap: () {
                   Navigator.pop(ctx);
                   openUrl(context, targetUrl,
@@ -214,14 +215,14 @@ class DocumentViewerModal {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
-                leading: const Icon(Icons.copy_rounded,
-                    color: Color(0xFF64748B), size: 22),
+                leading: Icon(Icons.copy_rounded,
+                    color: ctx.textMuted, size: 22),
                 title: Text(
                   "Copy Document Link",
                   style: GoogleFonts.poppins(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF334155),
+                    color: ctx.textSecondary,
                   ),
                 ),
                 onTap: () {
@@ -255,7 +256,7 @@ class DocumentViewerModal {
               const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: ctx.cardBg,
               borderRadius: BorderRadius.circular(16),
             ),
             clipBehavior: Clip.antiAlias,
@@ -328,7 +329,7 @@ class DocumentViewerModal {
               const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: ctx.cardBg,
               borderRadius: BorderRadius.circular(16),
             ),
             clipBehavior: Clip.antiAlias,
@@ -372,12 +373,12 @@ class DocumentViewerModal {
                     child: CachedNetworkImage(
                       imageUrl: url,
                       fit: BoxFit.contain,
-                      placeholder: (context, _) => const SizedBox(
+                      placeholder: (context, _) => SizedBox(
                         height: 250,
                         child: Center(
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Color(0xFF003366),
+                            color: ctx.accentBlue,
                           ),
                         ),
                       ),
@@ -407,14 +408,14 @@ class DocumentViewerModal {
                     children: [
                       TextButton.icon(
                         onPressed: () => openUrl(context, url),
-                        icon: const Icon(Icons.open_in_browser,
-                            size: 16, color: Color(0xFF003366)),
+                        icon: Icon(Icons.open_in_browser,
+                            size: 16, color: ctx.accentBlue),
                         label: Text(
                           "Open in Browser",
                           style: GoogleFonts.poppins(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF003366),
+                            color: ctx.accentBlue,
                           ),
                         ),
                       ),

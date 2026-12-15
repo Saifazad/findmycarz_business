@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/constants/api_config.dart';
@@ -6,6 +8,28 @@ import '../core/network/dio_client.dart';
 import '../models/contact_enquiry_model.dart';
 import '../models/crm_lead_model.dart';
 import '../models/insurance_lead_model.dart';
+
+class FilteredLeadsResponse {
+  final List<CrmLeadModel> leads;
+  final int totalLeads;
+  final int newLeads;
+  final int inPipeline;
+  final double disbursedAmount;
+  final String? disbursedFormatted;
+  final int runningCases;
+  final int unassignedCases;
+
+  const FilteredLeadsResponse({
+    required this.leads,
+    this.totalLeads = 0,
+    this.newLeads = 0,
+    this.inPipeline = 0,
+    this.disbursedAmount = 0,
+    this.disbursedFormatted,
+    this.runningCases = 0,
+    this.unassignedCases = 0,
+  });
+}
 
 class LeadsViewModel extends ChangeNotifier {
   final DioClient _dioClient = DioClient();
@@ -127,15 +151,16 @@ class LeadsViewModel extends ChangeNotifier {
                   0;
               final summaryRto =
                   summary['rto'] is Map ? summary['rto'] as Map : const {};
-              _summaryRunningCases = int.tryParse((rtoAgentStats?['total_running'] ??
-                              summary['running_cases'] ??
-                              summary['all_running_cases'] ??
-                              summary['rto_running'] ??
-                              summary['running_rto'] ??
-                              summary['running'] ??
-                              summaryRto['running'])
-                          ?.toString() ??
-                      '0') ??
+              _summaryRunningCases = int.tryParse(
+                      (rtoAgentStats?['total_running'] ??
+                                  summary['running_cases'] ??
+                                  summary['all_running_cases'] ??
+                                  summary['rto_running'] ??
+                                  summary['running_rto'] ??
+                                  summary['running'] ??
+                                  summaryRto['running'])
+                              ?.toString() ??
+                          '0') ??
                   0;
               _summaryUnassignedRunning = int.tryParse(
                       (rtoAgentStats?['unassigned'] ??
@@ -187,6 +212,208 @@ class LeadsViewModel extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<List<CrmLeadModel>> fetchFilteredLeads({
+    String? type,
+    String? status,
+    String? source,
+  }) async {
+    final res = await fetchFilteredLeadsWithStats(
+      type: type,
+      status: status,
+      source: source,
+    );
+    return res.leads;
+  }
+
+  /// Fetch leads and API summary/RTO stats directly from
+  /// GET /leads?status=...&source=...&types=... (and /leads/stats fallback)
+  /// without mutating the hub's cached [_leads] list.
+  Future<FilteredLeadsResponse> fetchFilteredLeadsWithStats({
+    String? type,
+    String? status,
+    String? source,
+  }) async {
+    final results = <CrmLeadModel>[];
+    int currentPage = 1;
+    int lastPage = 1;
+    final resolvedTypes =
+        (type != null && type.trim().isNotEmpty) ? type.trim() : 'all';
+
+    int totalLeads = 0;
+    int newLeads = 0;
+    int inPipeline = 0;
+    double disbursedAmount = 0;
+    String? disbursedFormatted;
+    int runningCases = 0;
+    int unassignedCases = 0;
+    bool hasRtoStatsFromLeads = false;
+
+    int parseInt(dynamic v) => int.tryParse(v?.toString() ?? '') ?? 0;
+    double parseDouble(dynamic v) => double.tryParse(v?.toString() ?? '') ?? 0;
+
+    do {
+      final queryParams = <String, dynamic>{
+        'status': status?.trim() ?? '',
+        'source': source?.trim() ?? '',
+        'types': resolvedTypes,
+        if (currentPage > 1) 'page': currentPage,
+        'per_page': 100,
+      };
+
+      final response = await _dioClient.get(
+        ApiConfig.crmLeads,
+        queryParameters: queryParams,
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final body = response.data;
+        if (body is Map) {
+          if (currentPage == 1) {
+            final summary = body['summary'];
+            if (summary is Map) {
+              totalLeads = parseInt(summary['total_leads'] ?? summary['total']);
+              newLeads = parseInt(summary['new_leads'] ?? summary['new']);
+              inPipeline = parseInt(summary['in_process'] ??
+                  summary['in_pipeline'] ??
+                  summary['in_pipeline_leads'] ??
+                  summary['pipeline']);
+              disbursedAmount = parseDouble(summary['total_disbursed_amount'] ??
+                  summary['disbursed_amount'] ??
+                  summary['disbursed']);
+              final fmt = summary['total_disbursed_amount_formatted']
+                  ?.toString()
+                  .trim();
+              if (fmt != null &&
+                  fmt.isNotEmpty &&
+                  fmt.toLowerCase() != 'null') {
+                disbursedFormatted = fmt;
+              }
+            }
+            final rtoStats = body['rto_agent_stats'] is Map
+                ? body['rto_agent_stats'] as Map
+                : (summary is Map && summary['rto_agent_stats'] is Map
+                    ? summary['rto_agent_stats'] as Map
+                    : null);
+            if (rtoStats != null) {
+              hasRtoStatsFromLeads = true;
+              runningCases = parseInt(rtoStats['total_running'] ??
+                  rtoStats['running_cases'] ??
+                  rtoStats['running']);
+              unassignedCases = parseInt(
+                  rtoStats['unassigned'] ?? rtoStats['unassigned_cases']);
+            }
+          }
+          final pagination = body['pagination'];
+          if (pagination is Map) {
+            lastPage =
+                int.tryParse(pagination['last_page']?.toString() ?? '1') ?? 1;
+          }
+        }
+        final rawList = body is Map
+            ? (body['data'] ?? body['leads'] ?? const [])
+            : (body is List ? body : const []);
+        if (rawList is List) {
+          for (final item in rawList) {
+            if (item is Map) {
+              results.add(
+                CrmLeadModel.fromJson(Map<String, dynamic>.from(item)),
+              );
+            }
+          }
+        }
+      }
+      currentPage++;
+    } while (currentPage <= lastPage);
+
+    // Fetch /leads/stats for overall category/all summary & RTO counts
+    try {
+      final statsRes = await _dioClient.get(
+        ApiConfig.crmLeadsStats,
+        queryParameters: resolvedTypes.toLowerCase() != 'all'
+            ? {'type': resolvedTypes}
+            : null,
+      );
+      if (statsRes.statusCode == 200 && statsRes.data is Map) {
+        final body = Map<String, dynamic>.from(statsRes.data as Map);
+        final statsMap = body['data'] is Map
+            ? Map<String, dynamic>.from(body['data'] as Map)
+            : (body['stats'] is Map
+                ? Map<String, dynamic>.from(body['stats'] as Map)
+                : body);
+        final sTotal = parseInt(statsMap['total_leads'] ?? statsMap['total']);
+        if (sTotal > 0 || totalLeads == 0) totalLeads = sTotal;
+
+        final sNew = parseInt(statsMap['new_leads'] ?? statsMap['new']);
+        if (sNew > 0 || newLeads == 0) newLeads = sNew;
+
+        final sPipe = parseInt(statsMap['in_process'] ??
+            statsMap['in_pipeline'] ??
+            statsMap['in_process_leads'] ??
+            statsMap['pipeline']);
+        if (sPipe > 0 || inPipeline == 0) inPipeline = sPipe;
+
+        final sDisb = parseDouble(statsMap['total_disbursed_amount'] ??
+            statsMap['disbursed_amount'] ??
+            statsMap['disbursed']);
+        if (sDisb > 0 || disbursedAmount == 0) {
+          disbursedAmount = sDisb;
+          final fmt =
+              statsMap['total_disbursed_amount_formatted']?.toString().trim();
+          if (fmt != null && fmt.isNotEmpty && fmt.toLowerCase() != 'null') {
+            disbursedFormatted = fmt;
+          }
+        }
+        final rtoStats = statsMap['rto_agent_stats'] is Map
+            ? statsMap['rto_agent_stats'] as Map
+            : (body['rto_agent_stats'] is Map
+                ? body['rto_agent_stats'] as Map
+                : null);
+        if (!hasRtoStatsFromLeads && rtoStats != null) {
+          runningCases = parseInt(rtoStats['total_running'] ??
+              rtoStats['running_cases'] ??
+              rtoStats['running']);
+          unassignedCases =
+              parseInt(rtoStats['unassigned'] ?? rtoStats['unassigned_cases']);
+        }
+      }
+    } catch (_) {}
+
+    return FilteredLeadsResponse(
+      leads: results,
+      totalLeads: totalLeads,
+      newLeads: newLeads,
+      inPipeline: inPipeline,
+      disbursedAmount: disbursedAmount,
+      disbursedFormatted: disbursedFormatted,
+      runningCases: runningCases,
+      unassignedCases: unassignedCases,
+    );
+  }
+
+  /// Mark a loan lead dashboard card as seen via
+  /// POST /fmc@1357admin/leads/loan/update-card-seen
+  Future<void> markCardSeen({
+    required String card,
+    String? type,
+  }) async {
+    final cleanCard = card.trim();
+    if (cleanCard.isEmpty) return;
+    try {
+      await _dioClient.post(
+        ApiConfig.leadUpdateCardSeen,
+        data: {
+          'card': cleanCard,
+          'card_key': cleanCard,
+          'status': cleanCard,
+          if (type != null &&
+              type.trim().isNotEmpty &&
+              type.toLowerCase() != 'all')
+            'type': type.trim(),
+        },
+      );
+    } catch (_) {}
   }
 
   Future<void> _fetchLeadsStatsInternal({String? type}) async {
@@ -372,6 +599,28 @@ class LeadsViewModel extends ChangeNotifier {
     return [];
   }
 
+  /// Delete a single insurance lead via DELETE /leads/insurance/{id}
+  Future<void> deleteInsuranceLead(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) {
+      throw Exception('Invalid lead ID');
+    }
+    final response =
+        await _dioClient.delete('${ApiConfig.insuranceLeads}/$cleanId');
+    _validateDeleteContactResponse(response, 'Failed to delete insurance lead');
+  }
+
+  /// Delete multiple insurance leads via POST /leads/insurance/delete-multiple
+  Future<void> deleteMultipleInsuranceLeads(List<String> ids) async {
+    final cleanIds = _normalizeDeleteIds(ids, 'No leads selected');
+    final response = await _dioClient.post(
+      '${ApiConfig.insuranceLeads}/delete-multiple',
+      data: {'ids': cleanIds},
+    );
+    _validateDeleteContactResponse(
+        response, 'Failed to delete selected insurance leads');
+  }
+
   /// Delete a contact enquiry via DELETE /leads/contact/{id}
   Future<void> deleteContactEnquiry(String id) async {
     final cleanId = id.trim();
@@ -389,14 +638,7 @@ class LeadsViewModel extends ChangeNotifier {
 
   /// Delete multiple contact enquiries via POST /leads/contact/delete-multiple
   Future<void> deleteMultipleContactEnquiries(List<String> ids) async {
-    final cleanIds = ids
-        .map((id) => id.trim())
-        .where((id) => id.isNotEmpty)
-        .map((id) => int.tryParse(id) ?? id)
-        .toList();
-    if (cleanIds.isEmpty) {
-      throw Exception('No enquiries selected');
-    }
+    final cleanIds = _normalizeDeleteIds(ids, 'No enquiries selected');
     final response = await _dioClient.post(
       '${ApiConfig.contactLeads}/delete-multiple',
       data: {'ids': cleanIds},
@@ -407,6 +649,18 @@ class LeadsViewModel extends ChangeNotifier {
       _contactTotal = (_contactTotal - cleanIds.length).clamp(0, _contactTotal);
       notifyListeners();
     }
+  }
+
+  List<dynamic> _normalizeDeleteIds(List<String> ids, String emptyError) {
+    final cleanIds = ids
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .map((id) => int.tryParse(id) ?? id)
+        .toList();
+    if (cleanIds.isEmpty) {
+      throw Exception(emptyError);
+    }
+    return cleanIds;
   }
 
   void _validateDeleteContactResponse(dynamic response, String fallbackError) {
@@ -542,9 +796,8 @@ class LeadsViewModel extends ChangeNotifier {
 
       // 3. Fallback to cached meta cities filtered by state_id if available
       if (_ajaxCities.isEmpty && _metaCities.isNotEmpty) {
-        _ajaxCities = _metaCities
-            .where((c) => (c['state_id'] ?? '') == cleanId)
-            .toList();
+        _ajaxCities =
+            _metaCities.where((c) => (c['state_id'] ?? '') == cleanId).toList();
       }
     } finally {
       _isLoadingCities = false;
@@ -633,46 +886,314 @@ class LeadsViewModel extends ChangeNotifier {
     return parsed;
   }
 
-  /// Fetch lead timeline from GET /leads/{id}/timeline
-  Future<List<Map<String, dynamic>>> fetchLeadTimeline(String leadId) async {
+  /// Fetch full timeline payload + events list from GET /leads/{id}/timeline
+  Future<Map<String, dynamic>> fetchLeadTimelineRaw(String leadId) async {
     final cleanId = leadId.trim();
-    if (cleanId.isEmpty) return const [];
+    if (cleanId.isEmpty) {
+      return const {
+        'raw': <String, dynamic>{},
+        'events': <Map<String, dynamic>>[]
+      };
+    }
     final response =
         await _dioClient.get('${ApiConfig.crmLeads}/$cleanId/timeline');
     if (response.statusCode == 200 && response.data != null) {
       final body = response.data;
       dynamic rawList;
+      Map<String, dynamic> rawMap = {};
       if (body is List) {
         rawList = body;
       } else if (body is Map) {
-        final map = Map<String, dynamic>.from(body);
-        final nested = map['data'];
+        rawMap = Map<String, dynamic>.from(body);
+        final nested = rawMap['data'];
         if (nested is List) {
           rawList = nested;
         } else if (nested is Map) {
-          rawList = nested['timeline'] ??
-              nested['logs'] ??
-              nested['history'] ??
-              nested['events'] ??
-              nested['activities'] ??
-              nested['data'];
+          final nestedMap = Map<String, dynamic>.from(nested);
+          rawList = nestedMap['timeline'] ??
+              nestedMap['logs'] ??
+              nestedMap['history'] ??
+              nestedMap['events'] ??
+              nestedMap['activities'] ??
+              nestedMap['data'];
         } else {
-          rawList = map['timeline'] ??
-              map['logs'] ??
-              map['history'] ??
-              map['events'] ??
-              map['activities'] ??
-              map['results'];
+          rawList = rawMap['timeline'] ??
+              rawMap['logs'] ??
+              rawMap['history'] ??
+              rawMap['events'] ??
+              rawMap['activities'] ??
+              rawMap['results'];
         }
       }
-      if (rawList is List) {
-        return rawList
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-      }
+      final events = rawList is List
+          ? rawList
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList()
+          : <Map<String, dynamic>>[];
+      return {'raw': rawMap, 'events': events};
+    }
+    return const {
+      'raw': <String, dynamic>{},
+      'events': <Map<String, dynamic>>[]
+    };
+  }
+
+  /// Fetch lead timeline from GET /leads/{id}/timeline
+  Future<List<Map<String, dynamic>>> fetchLeadTimeline(String leadId) async {
+    final res = await fetchLeadTimelineRaw(leadId);
+    final events = res['events'];
+    if (events is List<Map<String, dynamic>>) {
+      return events;
     }
     return const [];
+  }
+
+  /// Fetch lead documents from GET /administrators/leads/loan/{id}/documents
+  Future<Map<String, dynamic>> fetchLeadDocuments(String leadId) async {
+    final cleanId = leadId.trim().replaceFirst('#', '');
+    if (cleanId.isEmpty) {
+      return const {
+        'lead': <String, dynamic>{},
+        'documents': <Map<String, String>>[],
+      };
+    }
+
+    final response = await _dioClient.get(ApiConfig.leadDocuments(cleanId));
+    if (response.statusCode != 200 || response.data == null) {
+      throw Exception('Failed to load lead documents (${response.statusCode})');
+    }
+
+    final decoded = _decodeIfJsonString(response.data);
+    final docs = <Map<String, String>>[];
+    Map<String, dynamic> leadMeta = {};
+
+    String normalizeUrl(String raw) {
+      final t = raw.trim();
+      if (t.isEmpty || t.toLowerCase() == 'null') return '';
+      if (t.startsWith('http://') || t.startsWith('https://')) return t;
+      if (t.startsWith('/')) return 'https://awsdemo.co.in$t';
+      return '${ApiConfig.siteUrl}/$t';
+    }
+
+    String beautifyDocKey(String rawKey) {
+      return rawKey
+          .replaceAll('_', ' ')
+          .replaceAll('-', ' ')
+          .split(' ')
+          .where((p) => p.isNotEmpty)
+          .map((p) =>
+              '${p[0].toUpperCase()}${p.length > 1 ? p.substring(1) : ''}')
+          .join(' ');
+    }
+
+    void addDocItem({
+      required String title,
+      required String url,
+      String date = '',
+      String downloadUrl = '',
+      String type = '',
+    }) {
+      final cleanUrl = normalizeUrl(url);
+      final cleanDownload =
+          downloadUrl.trim().isNotEmpty ? normalizeUrl(downloadUrl) : cleanUrl;
+      if (cleanUrl.isEmpty && cleanDownload.isEmpty) return;
+      final resolvedUrl = cleanUrl.isNotEmpty ? cleanUrl : cleanDownload;
+      final cleanTitle = title.trim().isNotEmpty
+          ? title.trim()
+          : Uri.decodeComponent(resolvedUrl.split('/').last.split('?').first);
+      docs.add({
+        'title': cleanTitle,
+        'url': resolvedUrl,
+        'download_url': cleanDownload.isNotEmpty ? cleanDownload : resolvedUrl,
+        'created_at': date.trim(),
+        'type': type.trim(),
+      });
+    }
+
+    void parseDocEntry(dynamic entry, {String? fallbackTitle}) {
+      if (entry is String) {
+        addDocItem(title: fallbackTitle ?? '', url: entry);
+        return;
+      }
+      if (entry is! Map) return;
+      final map = Map<String, dynamic>.from(entry);
+      final url = (map['url'] ??
+              map['file_url'] ??
+              map['document_url'] ??
+              map['doc_url'] ??
+              map['path'] ??
+              map['file_path'] ??
+              map['image_url'] ??
+              map['src'] ??
+              map['link'] ??
+              '')
+          .toString();
+      final downloadUrl = (map['download_url'] ?? map['download'] ?? '').toString();
+      final title = (map['title'] ??
+              map['label'] ??
+              map['document_name'] ??
+              map['doc_name'] ??
+              map['name'] ??
+              map['doc_type'] ??
+              map['type'] ??
+              fallbackTitle ??
+              '')
+          .toString();
+      final date = (map['created_at_formatted'] ??
+              map['uploaded_at_formatted'] ??
+              map['uploaded_at'] ??
+              map['created_at'] ??
+              map['updated_at'] ??
+              map['date'] ??
+              '')
+          .toString();
+      final type = (map['file_type'] ?? map['mime_type'] ?? map['ext'] ?? '')
+          .toString();
+      addDocItem(
+        title: title,
+        url: url,
+        date: date,
+        downloadUrl: downloadUrl,
+        type: type,
+      );
+    }
+
+    if (decoded is List) {
+      for (final item in decoded) {
+        parseDocEntry(item);
+      }
+    } else if (decoded is Map) {
+      final root = Map<String, dynamic>.from(decoded);
+      final dataNode = root['data'];
+      final dataMap = dataNode is Map ? Map<String, dynamic>.from(dataNode) : null;
+
+      final leadCandidate = root['lead'] ?? dataMap?['lead'];
+      if (leadCandidate is Map) {
+        leadMeta = Map<String, dynamic>.from(leadCandidate);
+      } else if (dataMap != null &&
+          (dataMap['lead_id'] != null ||
+              dataMap['lead_uid'] != null ||
+              dataMap['applicant_name'] != null ||
+              dataMap['full_name'] != null)) {
+        leadMeta = dataMap;
+      } else {
+        leadMeta = root;
+      }
+
+      final dynamic rawDocs = dataNode is List
+          ? dataNode
+          : (root['documents'] ??
+              root['docs'] ??
+              root['files'] ??
+              root['attachments'] ??
+              dataMap?['documents'] ??
+              dataMap?['docs'] ??
+              dataMap?['files'] ??
+              dataMap?['attachments']);
+
+      if (rawDocs is List) {
+        for (final item in rawDocs) {
+          parseDocEntry(item);
+        }
+      } else if (rawDocs is Map) {
+        final docMap = Map<String, dynamic>.from(rawDocs);
+        docMap.forEach((k, v) {
+          parseDocEntry(v, fallbackTitle: beautifyDocKey(k));
+        });
+      }
+    } else if (decoded is String && decoded.contains('<')) {
+      // Fallback if web route returns rendered HTML modal markup
+      final linkMatches = RegExp(
+        r'''(?:href|src)=["']([^"']+(?:storage|uploads|loan_docs|documents|\.pdf|\.jpg|\.jpeg|\.png|\.webp)[^"']*)["']''',
+        caseSensitive: false,
+      ).allMatches(decoded);
+      final seenUrls = <String>{};
+      for (final m in linkMatches) {
+        final rawUrl = (m.group(1) ?? '').trim();
+        final fullUrl = normalizeUrl(rawUrl);
+        if (fullUrl.isEmpty || seenUrls.contains(fullUrl)) continue;
+        seenUrls.add(fullUrl);
+        addDocItem(title: '', url: fullUrl);
+      }
+    }
+
+    return {
+      'lead': leadMeta,
+      'documents': docs,
+    };
+  }
+
+  /// Export RTO leads CSV via GET /api/admin/leads/export-rto
+  Future<String?> exportRtoLeads({String? status}) async {
+    final cleanStatus = status?.trim();
+    final response = await _dioClient.get(
+      ApiConfig.leadsExportRto,
+      queryParameters: (cleanStatus != null && cleanStatus.isNotEmpty)
+          ? {'status': cleanStatus}
+          : null,
+      options: Options(responseType: ResponseType.bytes),
+    );
+
+    if (response.statusCode != 200 || response.data == null) {
+      throw Exception('Export failed (${response.statusCode})');
+    }
+
+    final bytes = response.data is List<int>
+        ? response.data as List<int>
+        : <int>[];
+    final contentType =
+        (response.headers.value('content-type') ?? '').toLowerCase();
+
+    if (contentType.contains('json') ||
+        (bytes.isNotEmpty && (bytes.first == 123 || bytes.first == 91))) {
+      final text = utf8.decode(bytes, allowMalformed: true);
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        final map = Map<String, dynamic>.from(decoded);
+        final dataMap = map['data'] is Map
+            ? Map<String, dynamic>.from(map['data'] as Map)
+            : null;
+        final rawUrl = (map['download_url'] ??
+                map['export_url'] ??
+                map['file_url'] ??
+                map['url'] ??
+                dataMap?['download_url'] ??
+                dataMap?['export_url'] ??
+                dataMap?['file_url'] ??
+                dataMap?['url'] ??
+                '')
+            .toString()
+            .trim();
+        if (rawUrl.isNotEmpty) {
+          if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+            return rawUrl;
+          }
+          if (rawUrl.startsWith('/')) {
+            return 'https://awsdemo.co.in$rawUrl';
+          }
+          return '${ApiConfig.siteUrl}/$rawUrl';
+        }
+        final msg = (map['message'] ?? 'Export failed').toString();
+        throw Exception(msg);
+      }
+    }
+
+    final ext = contentType.contains('csv') ? 'csv' : 'xlsx';
+    final fileName =
+        'leads_rto_export_${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final downloadsDir = Directory('/storage/emulated/0/Download');
+    File outFile;
+    try {
+      if (await downloadsDir.exists()) {
+        outFile = File('${downloadsDir.path}/$fileName');
+        await outFile.writeAsBytes(bytes, flush: true);
+        return 'file://${outFile.path}';
+      }
+    } catch (_) {}
+    outFile = File('${Directory.systemTemp.path}/$fileName');
+    await outFile.writeAsBytes(bytes, flush: true);
+    return 'file://${outFile.path}';
   }
 
   Future<bool> updateLeadStatus(

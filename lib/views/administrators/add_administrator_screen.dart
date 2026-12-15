@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/administrator_meta_model.dart';
 import '../../models/administrator_model.dart';
 import '../../models/crm_role_model.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/app_date_picker_theme.dart';
 
 // Modularized Components, Modals & Steps
@@ -191,20 +193,20 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final vm = context.read<AdministratorsViewModel>();
-      if (vm.metaOptions == null) {
-        vm.fetchMetaOptions();
-      }
-      if (vm.administrators.isEmpty) {
-        vm.fetchAdministrators();
-      }
-      if (vm.roles.isEmpty) {
-        vm.fetchRoles();
-      }
-      if (widget.initialAdmin != null) {
-        _loadExistingAdministratorDetails(widget.initialAdmin!.id);
-      }
+      _refreshFormData();
     });
+  }
+
+  Future<void> _refreshFormData() async {
+    final vm = context.read<AdministratorsViewModel>();
+    await Future.wait(<Future<void>>[
+      vm.fetchMetaOptions(),
+      vm.fetchAdministrators(),
+      vm.fetchRoles(),
+    ]);
+    if (mounted && widget.initialAdmin != null) {
+      await _loadExistingAdministratorDetails(widget.initialAdmin!.id);
+    }
   }
 
   void _parseAndSetModularAccess(dynamic modularAccessData) {
@@ -427,7 +429,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
     if (mounted) setState(() {});
   }
 
-  void _loadExistingAdministratorDetails(int id) async {
+  Future<void> _loadExistingAdministratorDetails(int id) async {
     final vm = context.read<AdministratorsViewModel>();
 
     // Ensure meta options and roles are loaded so modules can be mapped
@@ -1313,6 +1315,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeViewModel>();
     final vm = context.watch<AdministratorsViewModel>();
     final meta = vm.metaOptions;
     final admins = vm.administrators;
@@ -1328,7 +1331,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: context.scaffoldBg,
         appBar: AppBar(
           title: Text(
             widget.initialAdmin != null
@@ -1337,12 +1340,12 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
             style: GoogleFonts.poppins(
               fontWeight: FontWeight.w700,
               fontSize: 17,
-              color: const Color(0xFF0F172A),
+              color: context.textPrimary,
             ),
           ),
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                size: 18, color: Color(0xFF0F172A)),
+            icon: Icon(Icons.arrow_back_ios_new_rounded,
+                size: 18, color: context.textPrimary),
             onPressed: () {
               if (_currentStep > 0) {
                 _goToStep(_currentStep - 1);
@@ -1351,14 +1354,14 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
               }
             },
           ),
-          backgroundColor: Colors.white,
+          backgroundColor: context.appBarBg,
           elevation: 0.5,
           actions: [
             Container(
               margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF003366).withValues(alpha: 0.08),
+                color: context.accentBlue.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
@@ -1366,7 +1369,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
                 style: GoogleFonts.poppins(
                   fontWeight: FontWeight.w700,
                   fontSize: 11,
-                  color: const Color(0xFF003366),
+                  color: context.accentBlue,
                 ),
               ),
             ),
@@ -1398,7 +1401,11 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
 
             // 📄 Step-by-Step Page View
             Expanded(
-              child: PageView(
+              child: RefreshIndicator(
+                color: const Color(0xFF003366),
+                notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+                onRefresh: _refreshFormData,
+                child: PageView(
                 controller: _pageController,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
@@ -1540,6 +1547,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
                   ),
                 ],
               ),
+            ),
             ),
           ],
         ),

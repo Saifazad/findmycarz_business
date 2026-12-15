@@ -25,7 +25,6 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
 
   final TextEditingController _searchController = TextEditingController();
   final List<InsuranceLead> _leads = [];
-  final Set<String> _expandedMessageLeadIds = {};
 
   late final PagingController<int, InsuranceLead> _pagingController =
       PagingController(
@@ -161,41 +160,73 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
   }
 
   void _deleteSelected() {
-    final count = _selectedCount;
+    final selectedIds = _leads
+        .where((l) => l.isSelected)
+        .map((l) => l.dbId.trim().isNotEmpty ? l.dbId.trim() : l.id.trim())
+        .toList();
+    final count = selectedIds.length;
     if (count == 0) return;
 
-    _showConfirmDeleteDialog(() {
-      setState(() {
-        _leads.removeWhere((l) => l.isSelected);
-        _selectAll = false;
-      });
-      _pagingController.refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("$count lead(s) deleted successfully!"),
-          backgroundColor: const Color(0xFFDC2626),
-        ),
-      );
+    _showConfirmDeleteDialog(() async {
+      try {
+        await context
+            .read<LeadsViewModel>()
+            .deleteMultipleInsuranceLeads(selectedIds);
+        if (!mounted) return;
+        setState(() {
+          _leads.removeWhere((l) => l.isSelected);
+          _selectAll = false;
+        });
+        _pagingController.refresh();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("$count lead(s) deleted successfully!"),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     });
   }
 
   void _deleteLead(InsuranceLead lead) {
-    _showConfirmDeleteDialog(() {
-      setState(() {
-        _leads.removeWhere((l) => l.id == lead.id);
-        if (_leads.isEmpty) {
-          _selectAll = false;
-        } else {
-          _selectAll = _leads.every((l) => l.isSelected);
-        }
-      });
-      _pagingController.refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Lead ${lead.id} deleted successfully!"),
-          backgroundColor: const Color(0xFFDC2626),
-        ),
-      );
+    _showConfirmDeleteDialog(() async {
+      final apiId =
+          lead.dbId.trim().isNotEmpty ? lead.dbId.trim() : lead.id.trim();
+      try {
+        await context.read<LeadsViewModel>().deleteInsuranceLead(apiId);
+        if (!mounted) return;
+        setState(() {
+          _leads.removeWhere((l) => l.id == lead.id);
+          if (_leads.isEmpty) {
+            _selectAll = false;
+          } else {
+            _selectAll = _leads.every((l) => l.isSelected);
+          }
+        });
+        _pagingController.refresh();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Lead ${lead.id} deleted successfully!"),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     });
   }
 
@@ -986,9 +1017,9 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
         border: Border.all(color: softBorder),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: _isDarkMode ? 0.22 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -1083,132 +1114,88 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Row 2: CUSTOMER INQUIRY Box (with View message toggle)
-          Builder(
-            builder: (context) {
-              final key = lead.dbId.isNotEmpty ? lead.dbId : lead.id;
-              final isExpanded = _expandedMessageLeadIds.contains(key);
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: softCardBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          // Row 2: CUSTOMER INQUIRY Box (Always visible — no toggle)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: softCardBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: softBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.chat_outlined,
-                          size: 13.5,
-                          color: Color(0xFF0F766E),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          "CUSTOMER INQUIRY",
-                          style: GoogleFonts.poppins(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F766E),
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                        const Spacer(),
-                        InkWell(
-                          onTap: () {
-                            setState(() {
-                              if (isExpanded) {
-                                _expandedMessageLeadIds.remove(key);
-                              } else {
-                                _expandedMessageLeadIds.add(key);
-                              }
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(7),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: _isDarkMode
-                                  ? const Color(0xFF1E293B)
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(color: softBorder),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  isExpanded
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  size: 13.5,
-                                  color: _isDarkMode
-                                      ? Colors.white
-                                      : const Color(0xFF0F172A),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  isExpanded ? "Hide message" : "View message",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: _isDarkMode
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                    const Icon(
+                      Icons.chat_outlined,
+                      size: 13.5,
+                      color: Color(0xFF0F766E),
                     ),
-                    if (isExpanded) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        lead.ownerName,
-                        style: GoogleFonts.poppins(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
+                    const SizedBox(width: 6),
+                    Text(
+                      "CUSTOMER INQUIRY",
+                      style: GoogleFonts.poppins(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0F766E),
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (lead.id.isNotEmpty)
+                      Container(
+                        constraints: const BoxConstraints(maxWidth: 130),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
                           color: _isDarkMode
-                              ? Colors.white
-                              : const Color(0xFF0F172A),
+                              ? const Color(0xFF1E293B)
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: softBorder),
+                        ),
+                        child: Text(
+                          lead.id,
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: _isDarkMode
+                                ? Colors.grey.shade300
+                                : const Color(0xFF475569),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (lead.id.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: _isDarkMode
-                                ? const Color(0xFF1E293B)
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: softBorder),
-                          ),
-                          child: Text(
-                            lead.id,
-                            style: GoogleFonts.poppins(
-                              fontSize: 11.5,
-                              color: _isDarkMode
-                                  ? Colors.grey.shade300
-                                  : const Color(0xFF475569),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ],
                   ],
                 ),
-              );
-            },
+                const SizedBox(height: 6),
+                Text(
+                  lead.ownerName,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: _isDarkMode ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                if (lead.description.trim().isNotEmpty &&
+                    lead.description.trim() != '--') ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    lead.description,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      height: 1.35,
+                      color: _isDarkMode
+                          ? Colors.grey.shade300
+                          : const Color(0xFF475569),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: 8),
 
@@ -1264,84 +1251,83 @@ class _InsuranceLeadsScreenState extends State<InsuranceLeadsScreen> {
           ),
           const SizedBox(height: 8),
 
-          // Row 4: Phone Box
+          // Row 4: Contact Info (Phone & Email grouped cleanly)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
             decoration: BoxDecoration(
               color: softCardBg,
               borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: softBorder),
             ),
-            child: Row(
+            child: Column(
               children: [
-                Icon(
-                  Icons.phone_outlined,
-                  size: 16,
-                  color: _isDarkMode
-                      ? Colors.grey.shade400
-                      : const Color(0xFF475569),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    lead.phone.isNotEmpty ? lead.phone : '--',
-                    style: GoogleFonts.poppins(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color:
-                          _isDarkMode ? Colors.white : const Color(0xFF0F172A),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Row 5: Email Box
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            decoration: BoxDecoration(
-              color: softCardBg,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.mail_outline,
-                  size: 16,
-                  color: _isDarkMode
-                      ? Colors.grey.shade400
-                      : const Color(0xFF475569),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    lead.email,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
+                Row(
+                  children: [
+                    Icon(
+                      Icons.phone_outlined,
+                      size: 15,
                       color: _isDarkMode
-                          ? Colors.grey.shade300
-                          : const Color(0xFF334155),
+                          ? const Color(0xFF60A5FA)
+                          : const Color(0xFF0284C7),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        lead.phone.isNotEmpty ? lead.phone : '--',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: _isDarkMode
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Divider(height: 1, thickness: 1, color: softBorder),
+                ),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.mail_outline,
+                      size: 15,
+                      color: _isDarkMode
+                          ? Colors.grey.shade400
+                          : const Color(0xFF475569),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        lead.email,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: _isDarkMode
+                              ? Colors.grey.shade300
+                              : const Color(0xFF334155),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 10),
 
-          // Row 6: Submitted Date (Left) + Eye & Delete Buttons (Right)
+          // Row 5: Submitted Date (Left) + Eye & Delete Buttons (Right)
           Row(
             children: [
               Icon(
                 Icons.access_time,
-                size: 15,
+                size: 14.5,
                 color: _isDarkMode
                     ? Colors.grey.shade400
                     : const Color(0xFF64748B),

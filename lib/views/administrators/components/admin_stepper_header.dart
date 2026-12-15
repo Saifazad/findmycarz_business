@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_colors.dart';
 
 class AdminStepperHeader extends StatelessWidget {
   final int currentStep;
@@ -37,10 +38,10 @@ class AdminStepperHeader extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: context.appBarBg,
         border: Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+          bottom: BorderSide(color: context.borderColor, width: 1),
         ),
       ),
       child: Column(
@@ -53,7 +54,7 @@ class AdminStepperHeader extends StatelessWidget {
                 style: GoogleFonts.poppins(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
               ),
               Text(
@@ -93,13 +94,13 @@ class AdminStepperHeader extends StatelessWidget {
                                     ? const Color(0xFF10B981)
                                     : isCurrent
                                         ? const Color(0xFF003366)
-                                        : const Color(0xFFF1F5F9),
+                                        : context.surfaceBg,
                                 border: Border.all(
                                   color: isCurrent
-                                      ? const Color(0xFF003366)
+                                      ? context.accentBlue
                                       : isCompleted
                                           ? const Color(0xFF10B981)
-                                          : const Color(0xFFCBD5E1),
+                                          : context.borderColor,
                                   width: isCurrent ? 2 : 1,
                                 ),
                                 boxShadow: isCurrent
@@ -124,7 +125,7 @@ class AdminStepperHeader extends StatelessWidget {
                                         fontWeight: FontWeight.w700,
                                         color: isCurrent
                                             ? Colors.white
-                                            : const Color(0xFF64748B),
+                                            : context.textMuted,
                                       ),
                                     ),
                             ),
@@ -137,10 +138,10 @@ class AdminStepperHeader extends StatelessWidget {
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: isCurrent
-                                    ? const Color(0xFF003366)
+                                    ? context.accentBlue
                                     : isCompleted
                                         ? const Color(0xFF10B981)
-                                        : const Color(0xFF94A3B8),
+                                        : context.textMuted,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -156,7 +157,7 @@ class AdminStepperHeader extends StatelessWidget {
                         margin: const EdgeInsets.only(bottom: 16),
                         color: isCompleted
                             ? const Color(0xFF10B981)
-                            : const Color(0xFFE2E8F0),
+                            : context.borderColor,
                       ),
                   ],
                 ),

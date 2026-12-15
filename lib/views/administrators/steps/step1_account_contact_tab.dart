@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../models/administrator_meta_model.dart';
 import '../../../models/administrator_model.dart';
 import '../components/admin_card_wrapper.dart';
@@ -67,33 +68,33 @@ class Step1AccountContactTab extends StatelessWidget {
     required this.onStatusChanged,
   });
 
-  InputDecoration _inputDecoration(String hint, IconData icon,
+  InputDecoration _inputDecoration(
+      BuildContext context, String hint, IconData icon,
       {Widget? suffixIcon}) {
     return InputDecoration(
       hintText: hint,
-      hintStyle:
-          GoogleFonts.poppins(fontSize: 12, color: const Color(0xFF94A3B8)),
-      prefixIcon: Icon(icon, color: const Color(0xFF003366), size: 18),
+      hintStyle: GoogleFonts.poppins(fontSize: 12, color: context.textMuted),
+      prefixIcon: Icon(icon, color: context.accentBlue, size: 18),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: context.inputBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: context.borderColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: context.borderColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
+        borderSide: BorderSide(color: context.accentBlue, width: 1.5),
       ),
     );
   }
 
-  Widget _buildFieldLabel(String label) {
+  Widget _buildFieldLabel(BuildContext context, String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
@@ -101,7 +102,7 @@ class Step1AccountContactTab extends StatelessWidget {
         style: GoogleFonts.poppins(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: const Color(0xFF334155),
+          color: context.textSecondary,
         ),
       ),
     );
@@ -135,18 +136,18 @@ class Step1AccountContactTab extends StatelessWidget {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: context.surfaceBg,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                          color: const Color(0xFF003366), width: 1.5),
+                      border:
+                          Border.all(color: context.accentBlue, width: 1.5),
                     ),
                     child: profilePhotoPath != null
                         ? ClipOval(
                             child: Image.asset(profilePhotoPath!,
                                 fit: BoxFit.cover),
                           )
-                        : const Icon(Icons.add_a_photo_outlined,
-                            size: 30, color: Color(0xFF003366)),
+                        : Icon(Icons.add_a_photo_outlined,
+                            size: 30, color: context.accentBlue),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -159,7 +160,7 @@ class Step1AccountContactTab extends StatelessWidget {
                     style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0055AA)),
+                        color: context.accentBlue),
                   ),
                 ),
               ],
@@ -172,47 +173,46 @@ class Step1AccountContactTab extends StatelessWidget {
             title: "Account & Contact",
             subtitle: "Personal information & login credentials",
             children: [
-              _buildFieldLabel("Full Name *"),
+              _buildFieldLabel(context, "Full Name *"),
               TextFormField(
                 controller: nameController,
-                decoration:
-                    _inputDecoration("Enter full name", Icons.person_outline),
+                decoration: _inputDecoration(
+                    context, "Enter full name", Icons.person_outline),
               ),
               const SizedBox(height: 12),
 
-              _buildFieldLabel("Username *"),
+              _buildFieldLabel(context, "Username *"),
               TextFormField(
                 controller: usernameController,
-                decoration:
-                    _inputDecoration("Enter username", Icons.alternate_email),
+                decoration: _inputDecoration(
+                    context, "Enter username", Icons.alternate_email),
               ),
               const SizedBox(height: 12),
 
-              _buildFieldLabel("Email Address *"),
+              _buildFieldLabel(context, "Email Address *"),
               TextFormField(
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration:
-                    _inputDecoration("Enter email", Icons.email_outlined),
+                decoration: _inputDecoration(
+                    context, "Enter email", Icons.email_outlined),
               ),
               const SizedBox(height: 12),
 
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildFieldLabel("Password *"),
+                  _buildFieldLabel(context, "Password *"),
                   InkWell(
                     onTap: onGeneratePassword,
                     child: Row(
                       children: [
-                        const Icon(Icons.bolt,
-                            size: 14, color: Color(0xFF003366)),
+                        Icon(Icons.bolt, size: 14, color: context.accentBlue),
                         Text(
                           "Auto Generate",
                           style: GoogleFonts.poppins(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF003366),
+                            color: context.accentBlue,
                           ),
                         ),
                       ],
@@ -224,6 +224,7 @@ class Step1AccountContactTab extends StatelessWidget {
                 controller: passwordController,
                 obscureText: obscurePassword,
                 decoration: _inputDecoration(
+                  context,
                   "Enter password",
                   Icons.lock_outline,
                   suffixIcon: IconButton(
@@ -258,7 +259,7 @@ class Step1AccountContactTab extends StatelessWidget {
                           : "Medium",
                       style: GoogleFonts.poppins(
                           fontSize: 10,
-                          color: const Color(0xFF64748B),
+                          color: context.textMuted,
                           fontWeight: FontWeight.w600),
                     ),
                   ],
@@ -266,35 +267,35 @@ class Step1AccountContactTab extends StatelessWidget {
               ],
               const SizedBox(height: 12),
 
-              _buildFieldLabel("Phone *"),
+              _buildFieldLabel(context, "Phone *"),
               TextFormField(
                 controller: phoneController,
                 keyboardType: TextInputType.phone,
-                decoration:
-                    _inputDecoration("Enter phone", Icons.phone_outlined),
+                decoration: _inputDecoration(
+                    context, "Enter phone", Icons.phone_outlined),
               ),
               const SizedBox(height: 12),
 
-              _buildFieldLabel("Alternate Number"),
+              _buildFieldLabel(context, "Alternate Number"),
               TextFormField(
                 controller: altPhoneController,
                 keyboardType: TextInputType.phone,
-                decoration:
-                    _inputDecoration("Enter alt phone", Icons.phone_iphone),
+                decoration: _inputDecoration(
+                    context, "Enter alt phone", Icons.phone_iphone),
               ),
               const SizedBox(height: 12),
 
-              _buildFieldLabel("Date of Birth (dd/mm/yyyy)"),
+              _buildFieldLabel(context, "Date of Birth (dd/mm/yyyy)"),
               TextFormField(
                 controller: dobController,
                 readOnly: true,
                 onTap: onPickDate,
                 decoration: _inputDecoration(
-                    "dd/mm/yyyy", Icons.calendar_today_outlined),
+                    context, "dd/mm/yyyy", Icons.calendar_today_outlined),
               ),
               const SizedBox(height: 12),
 
-              _buildFieldLabel("Gender *"),
+              _buildFieldLabel(context, "Gender *"),
               Row(
                 children: ["Male", "Female", "Other"].map((g) {
                   final isSel = selectedGender == g;
@@ -309,7 +310,7 @@ class Step1AccountContactTab extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: isSel
                                 ? const Color(0xFF003366)
-                                : const Color(0xFFF1F5F9),
+                                : context.surfaceBg,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           alignment: Alignment.center,
@@ -319,9 +320,8 @@ class Step1AccountContactTab extends StatelessWidget {
                               fontSize: 12,
                               fontWeight:
                                   isSel ? FontWeight.bold : FontWeight.w500,
-                              color: isSel
-                                  ? Colors.white
-                                  : const Color(0xFF475569),
+                              color:
+                                  isSel ? Colors.white : context.textSecondary,
                             ),
                           ),
                         ),
@@ -332,20 +332,22 @@ class Step1AccountContactTab extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
-              _buildFieldLabel("Job Location"),
+              _buildFieldLabel(context, "Job Location"),
               TextFormField(
                 controller: jobLocationController,
-                decoration: _inputDecoration("Select or type job location",
+                decoration: _inputDecoration(
+                    context,
+                    "Select or type job location",
                     Icons.location_city_outlined),
               ),
               const SizedBox(height: 12),
 
-              _buildFieldLabel("Parent Administrator (Reporting Manager)"),
+              _buildFieldLabel(context, "Parent Administrator (Reporting Manager)"),
               DropdownButtonFormField<int?>(
                 initialValue: selectedParent?.id,
                 isExpanded: true,
                 decoration: _inputDecoration(
-                    "Select Parent", Icons.account_tree_outlined),
+                    context, "Select Parent", Icons.account_tree_outlined),
                 items: [
                   const DropdownMenuItem<int?>(
                     value: null,
@@ -391,7 +393,7 @@ class Step1AccountContactTab extends StatelessWidget {
                       size: 13,
                       color: potentialManagers.isNotEmpty
                           ? const Color(0xFF10B981)
-                          : const Color(0xFF64748B),
+                          : context.textMuted,
                     ),
                     const SizedBox(width: 5),
                     Text(
@@ -401,7 +403,7 @@ class Step1AccountContactTab extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         color: potentialManagers.isNotEmpty
                             ? const Color(0xFF10B981)
-                            : const Color(0xFF64748B),
+                            : context.textMuted,
                       ),
                     ),
                   ],
@@ -410,7 +412,7 @@ class Step1AccountContactTab extends StatelessWidget {
                 Text(
                   "Select a Role first to filter potential managers",
                   style: GoogleFonts.poppins(
-                      fontSize: 11, color: const Color(0xFF94A3B8)),
+                      fontSize: 11, color: context.textMuted),
                 ),
             ],
           ),
@@ -421,7 +423,7 @@ class Step1AccountContactTab extends StatelessWidget {
             title: "Role / Type & Publishing",
             subtitle: "Designation, status and lead count limits",
             children: [
-              _buildFieldLabel("Role / Type *"),
+              _buildFieldLabel(context, "Role / Type *"),
               InkWell(
                 onTap: onRoleFieldTap,
                 borderRadius: BorderRadius.circular(10),
@@ -429,14 +431,14 @@ class Step1AccountContactTab extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: context.inputBg,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.borderColor),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.shield_outlined,
-                          size: 18, color: Color(0xFF003366)),
+                      Icon(Icons.shield_outlined,
+                          size: 18, color: context.accentBlue),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -449,32 +451,32 @@ class Step1AccountContactTab extends StatelessWidget {
                                 ? FontWeight.bold
                                 : FontWeight.normal,
                             color: selectedRole != null
-                                ? const Color(0xFF0F172A)
-                                : const Color(0xFF94A3B8),
+                                ? context.textPrimary
+                                : context.textMuted,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const Icon(Icons.arrow_drop_down,
-                          color: Color(0xFF64748B)),
+                      Icon(Icons.arrow_drop_down,
+                          color: context.textMuted),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 14),
 
-              _buildFieldLabel("Max Leads Count"),
+              _buildFieldLabel(context, "Max Leads Count"),
               TextFormField(
                 controller: maxLeadsController,
                 keyboardType: TextInputType.number,
-                decoration: _inputDecoration(
+                decoration: _inputDecoration(context,
                     "e.g. 50 (blank = unlimited)", Icons.visibility_outlined),
               ),
               const SizedBox(height: 4),
               Text(
                 "Maximum leads this member can view in lead lists. Leave empty for unlimited.",
                 style: GoogleFonts.poppins(
-                    fontSize: 10, color: const Color(0xFF94A3B8)),
+                    fontSize: 10, color: context.textMuted),
               ),
               const SizedBox(height: 14),
 

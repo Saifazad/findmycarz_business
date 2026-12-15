@@ -28,6 +28,16 @@ class AdminDashboardModel {
   final List<CrmLeadModel> recentLeads;
   final List<RecentCarItem> recentCars;
   final Map<String, String> availableMonths;
+  final bool hasFilterOptions;
+  final Map<String, String> leadStatusOptions;
+  final Map<String, String> pddDaysOptions;
+  final Map<String, String> dealersOptions;
+  final Map<String, String> zsmOptions;
+  final Map<String, String> rsmOptions;
+  final Map<String, String> asmOptions;
+  final Map<String, String> smOptions;
+  final Map<String, String> agentsOptions;
+  final Map<String, String> agentRoleOptions;
   final String? dashboardTitle;
   final List<DashboardCardItem> cards;
 
@@ -57,6 +67,16 @@ class AdminDashboardModel {
     List<CrmLeadModel>? recentLeads,
     List<RecentCarItem>? recentCars,
     Map<String, String>? availableMonths,
+    this.hasFilterOptions = false,
+    Map<String, String>? leadStatusOptions,
+    Map<String, String>? pddDaysOptions,
+    Map<String, String>? dealersOptions,
+    Map<String, String>? zsmOptions,
+    Map<String, String>? rsmOptions,
+    Map<String, String>? asmOptions,
+    Map<String, String>? smOptions,
+    Map<String, String>? agentsOptions,
+    Map<String, String>? agentRoleOptions,
     this.dashboardTitle,
     List<DashboardCardItem>? cards,
   })  : usedCarLoans = usedCarLoans ??
@@ -78,6 +98,15 @@ class AdminDashboardModel {
         recentLeads = recentLeads ?? const [],
         recentCars = recentCars ?? const [],
         availableMonths = availableMonths ?? const {},
+        leadStatusOptions = leadStatusOptions ?? const {},
+        pddDaysOptions = pddDaysOptions ?? const {},
+        dealersOptions = dealersOptions ?? const {},
+        zsmOptions = zsmOptions ?? const {},
+        rsmOptions = rsmOptions ?? const {},
+        asmOptions = asmOptions ?? const {},
+        smOptions = smOptions ?? const {},
+        agentsOptions = agentsOptions ?? const {},
+        agentRoleOptions = agentRoleOptions ?? const {},
         cards = cards ?? const [];
 
   factory AdminDashboardModel.fromJson(Map<String, dynamic> json) {
@@ -119,6 +148,83 @@ class AdminDashboardModel {
         }
       });
     }
+
+    // Parse filter_options (role-based maps & hierarchy lists)
+    Map<String, String> parseStringMap(dynamic raw) {
+      final map = <String, String>{};
+      if (raw is Map) {
+        raw.forEach((k, v) {
+          final key = k.toString().trim();
+          final val = v?.toString().trim() ?? '';
+          if (key.isNotEmpty && val.isNotEmpty) {
+            map[key] = val;
+          }
+        });
+      }
+      return map;
+    }
+
+    Map<String, String> parseOptionCollection(dynamic raw) {
+      if (raw is Map) return parseStringMap(raw);
+      final map = <String, String>{};
+      if (raw is List) {
+        for (final item in raw) {
+          if (item is Map) {
+            final idVal =
+                (item['id'] ?? item['value'] ?? item['code'] ?? item['key'])
+                    ?.toString()
+                    .trim();
+            final labelVal = (item['full_name'] ??
+                    item['name'] ??
+                    item['company_name'] ??
+                    item['dealership_name'] ??
+                    item['role_name'] ??
+                    item['title'] ??
+                    item['label'] ??
+                    item['username'])
+                ?.toString()
+                .trim();
+            final key = (idVal != null && idVal.isNotEmpty) ? idVal : labelVal;
+            final label =
+                (labelVal != null && labelVal.isNotEmpty) ? labelVal : key;
+            if (key != null &&
+                key.isNotEmpty &&
+                label != null &&
+                label.isNotEmpty) {
+              map[key] = label;
+            }
+          } else if (item != null) {
+            final s = item.toString().trim();
+            if (s.isNotEmpty && s.toLowerCase() != 'null') {
+              map[s] = s;
+            }
+          }
+        }
+      }
+      return map;
+    }
+
+    final rawFilterOptions = rootData['filter_options'] is Map
+        ? rootData['filter_options'] as Map
+        : (json['filter_options'] is Map ? json['filter_options'] as Map : null);
+    final parsedLeadStatusOptions =
+        parseStringMap(rawFilterOptions?['lead_statuses']);
+    final parsedPddDaysOptions =
+        parseStringMap(rawFilterOptions?['pdd_days_options']);
+    final parsedDealersOptions =
+        parseOptionCollection(rawFilterOptions?['dealers_list']);
+    final parsedZsmOptions =
+        parseOptionCollection(rawFilterOptions?['zsm_list']);
+    final parsedRsmOptions =
+        parseOptionCollection(rawFilterOptions?['rsm_list']);
+    final parsedAsmOptions =
+        parseOptionCollection(rawFilterOptions?['asm_list']);
+    final parsedSmOptions =
+        parseOptionCollection(rawFilterOptions?['sm_list']);
+    final parsedAgentsOptions =
+        parseOptionCollection(rawFilterOptions?['agents_list']);
+    final parsedAgentRoleOptions =
+        parseOptionCollection(rawFilterOptions?['agent_roles']);
 
     // Parse dynamic dashboard_title & cards if present
     final rawTitle = rootData['dashboard_title']?.toString().trim();
@@ -174,6 +280,16 @@ class AdminDashboardModel {
       recentLeads: parsedLeads,
       recentCars: parsedCars,
       availableMonths: parsedMonths,
+      hasFilterOptions: rawFilterOptions != null,
+      leadStatusOptions: parsedLeadStatusOptions,
+      pddDaysOptions: parsedPddDaysOptions,
+      dealersOptions: parsedDealersOptions,
+      zsmOptions: parsedZsmOptions,
+      rsmOptions: parsedRsmOptions,
+      asmOptions: parsedAsmOptions,
+      smOptions: parsedSmOptions,
+      agentsOptions: parsedAgentsOptions,
+      agentRoleOptions: parsedAgentRoleOptions,
       dashboardTitle: parsedDashboardTitle,
       cards: parsedCards,
     );

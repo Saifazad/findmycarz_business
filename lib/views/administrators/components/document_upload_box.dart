@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_colors.dart';
 import '../modals/document_viewer_modal.dart';
 
 class DocumentUploadBox extends StatelessWidget {
@@ -28,11 +29,15 @@ class DocumentUploadBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isUploaded ? const Color(0xFFECFDF5) : const Color(0xFFF8FAFC),
+        color: isUploaded
+            ? (context.isDark
+                ? const Color(0xFF064E3B).withValues(alpha: 0.35)
+                : const Color(0xFFECFDF5))
+            : context.inputBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color:
-              isUploaded ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+              isUploaded ? const Color(0xFF10B981) : context.borderColor,
           width: isUploaded ? 1.5 : 1.0,
         ),
       ),
@@ -69,8 +74,10 @@ class DocumentUploadBox extends StatelessWidget {
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
                         color: isUploaded
-                            ? const Color(0xFF065F46)
-                            : const Color(0xFF1E293B),
+                            ? (context.isDark
+                                ? const Color(0xFF6EE7B7)
+                                : const Color(0xFF065F46))
+                            : context.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -79,8 +86,10 @@ class DocumentUploadBox extends StatelessWidget {
                       style: GoogleFonts.poppins(
                         fontSize: 11,
                         color: isUploaded
-                            ? const Color(0xFF047857)
-                            : const Color(0xFF94A3B8),
+                            ? (context.isDark
+                                ? const Color(0xFF34D399)
+                                : const Color(0xFF047857))
+                            : context.textMuted,
                         fontWeight:
                             isUploaded ? FontWeight.w500 : FontWeight.normal,
                       ),
@@ -94,7 +103,12 @@ class DocumentUploadBox extends StatelessWidget {
           ),
           if (isUploaded) ...[
             const SizedBox(height: 12),
-            const Divider(height: 1, color: Color(0xFFD1FAE5)),
+            Divider(
+              height: 1,
+              color: context.isDark
+                  ? const Color(0xFF065F46)
+                  : const Color(0xFFD1FAE5),
+            ),
             const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -108,14 +122,14 @@ class DocumentUploadBox extends StatelessWidget {
                       localPath: localPath,
                       label: label,
                     ),
-                    icon: const Icon(Icons.open_in_new_rounded,
-                        size: 16, color: Color(0xFF003366)),
+                    icon: Icon(Icons.open_in_new_rounded,
+                        size: 16, color: context.accentBlue),
                     label: Text(
                       "View File 📄",
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF003366),
+                        color: context.accentBlue,
                       ),
                     ),
                   ),

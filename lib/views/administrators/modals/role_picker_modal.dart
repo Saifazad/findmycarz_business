@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../models/administrator_meta_model.dart';
 import '../../../models/crm_role_model.dart';
 import '../../../viewmodels/administrators_viewmodel.dart';
@@ -19,9 +20,9 @@ class RolePickerModal {
       builder: (bctx) {
         return Container(
           height: MediaQuery.of(context).size.height * 0.65,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: bctx.cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(
             children: [
@@ -30,22 +31,22 @@ class RolePickerModal {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: bctx.borderColor,
                     borderRadius: BorderRadius.circular(2)),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Row(
                   children: [
-                    const Icon(Icons.account_tree_outlined,
-                        color: Color(0xFF003366), size: 20),
+                    Icon(Icons.account_tree_outlined,
+                        color: bctx.accentBlue, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       "Select Controller / Parent Role",
                       style: GoogleFonts.poppins(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A)),
+                          color: bctx.textPrimary),
                     ),
                   ],
                 ),
@@ -65,8 +66,8 @@ class RolePickerModal {
                             ? Icons.check_circle_rounded
                             : Icons.circle_outlined,
                         color: currentParentId == null || currentParentId == 0
-                            ? const Color(0xFF003366)
-                            : const Color(0xFFCBD5E1),
+                            ? bctx.accentBlue
+                            : bctx.borderColor,
                         size: 20,
                       ),
                       title: Text(
@@ -79,13 +80,13 @@ class RolePickerModal {
                                   : FontWeight.w500,
                           color:
                               (currentParentId == null || currentParentId == 0)
-                                  ? const Color(0xFF003366)
-                                  : const Color(0xFF0F172A),
+                                  ? bctx.accentBlue
+                                  : bctx.textPrimary,
                         ),
                       ),
                       subtitle: Text("Top-level / Root controller",
                           style: GoogleFonts.poppins(
-                              fontSize: 11, color: const Color(0xFF64748B))),
+                              fontSize: 11, color: bctx.textMuted)),
                       onTap: () {
                         onSelected(null, "Controller");
                         Navigator.pop(bctx);
@@ -102,8 +103,8 @@ class RolePickerModal {
                               ? Icons.check_circle_rounded
                               : Icons.circle_outlined,
                           color: isSelected
-                              ? const Color(0xFF003366)
-                              : const Color(0xFFCBD5E1),
+                              ? bctx.accentBlue
+                              : bctx.borderColor,
                           size: 20,
                         ),
                         title: Text(
@@ -113,15 +114,15 @@ class RolePickerModal {
                             fontWeight:
                                 isSelected ? FontWeight.w700 : FontWeight.w500,
                             color: isSelected
-                                ? const Color(0xFF003366)
-                                : const Color(0xFF0F172A),
+                                ? bctx.accentBlue
+                                : bctx.textPrimary,
                           ),
                         ),
                         subtitle: role.code.isNotEmpty
                             ? Text(role.code,
                                 style: GoogleFonts.poppins(
                                     fontSize: 11,
-                                    color: const Color(0xFF64748B)))
+                                    color: bctx.textMuted))
                             : null,
                         onTap: () {
                           onSelected(role.id, role.name);
@@ -173,9 +174,10 @@ class RolePickerModal {
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.85,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              decoration: BoxDecoration(
+                color: modalContext.cardBg,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(20)),
               ),
               child: Column(
                 children: [
@@ -185,7 +187,7 @@ class RolePickerModal {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
+                        color: modalContext.borderColor,
                         borderRadius: BorderRadius.circular(2)),
                   ),
 
@@ -200,7 +202,7 @@ class RolePickerModal {
                           style: GoogleFonts.poppins(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: modalContext.textPrimary,
                           ),
                         ),
                         Container(
@@ -208,7 +210,7 @@ class RolePickerModal {
                               horizontal: 10, vertical: 3),
                           decoration: BoxDecoration(
                             color:
-                                const Color(0xFF003366).withValues(alpha: 0.08),
+                                modalContext.accentBlue.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -216,7 +218,7 @@ class RolePickerModal {
                             style: GoogleFonts.poppins(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF003366),
+                              color: modalContext.accentBlue,
                             ),
                           ),
                         ),
@@ -229,18 +231,26 @@ class RolePickerModal {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: TextField(
                       onChanged: (v) => setModalState(() => query = v),
+                      style: GoogleFonts.poppins(
+                          fontSize: 13, color: modalContext.textPrimary),
                       decoration: InputDecoration(
                         hintText: "Search roles...",
+                        hintStyle: GoogleFonts.poppins(
+                            fontSize: 13, color: modalContext.textMuted),
                         prefixIcon:
-                            const Icon(Icons.search, color: Color(0xFF003366)),
+                            Icon(Icons.search, color: modalContext.accentBlue),
                         filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
+                        fillColor: modalContext.inputBg,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 10),
                         border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                             borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0))),
+                                BorderSide(color: modalContext.borderColor)),
+                        enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide:
+                                BorderSide(color: modalContext.borderColor)),
                       ),
                     ),
                   ),
@@ -282,8 +292,8 @@ class RolePickerModal {
                                       ? Icons.radio_button_checked
                                       : Icons.radio_button_off,
                                   color: isSel
-                                      ? const Color(0xFF003366)
-                                      : const Color(0xFFCBD5E1),
+                                      ? modalContext.accentBlue
+                                      : modalContext.borderColor,
                                   size: 20,
                                 ),
                                 title: Row(
@@ -297,8 +307,8 @@ class RolePickerModal {
                                               ? FontWeight.w700
                                               : FontWeight.w500,
                                           color: isSel
-                                              ? const Color(0xFF003366)
-                                              : const Color(0xFF0F172A),
+                                              ? modalContext.accentBlue
+                                              : modalContext.textPrimary,
                                         ),
                                       ),
                                     ),
@@ -392,13 +402,14 @@ class RolePickerModal {
                         MediaQuery.of(modalContext).viewInsets.bottom + 16),
                     decoration: BoxDecoration(
                       color: (isAddingRole || editingRole != null)
-                          ? const Color(0xFFF8FAFC)
-                          : Colors.white,
-                      border: const Border(
-                          top: BorderSide(color: Color(0xFFE2E8F0))),
+                          ? modalContext.surfaceBg
+                          : modalContext.cardBg,
+                      border: Border(
+                          top: BorderSide(color: modalContext.borderColor)),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
+                          color: Colors.black.withValues(
+                              alpha: modalContext.isDark ? 0.2 : 0.04),
                           blurRadius: 6,
                           offset: const Offset(0, -2),
                         ),
@@ -421,7 +432,7 @@ class RolePickerModal {
                                       style: GoogleFonts.poppins(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF0F172A),
+                                        color: modalContext.textPrimary,
                                       ),
                                     ),
                                     InkWell(
@@ -432,8 +443,9 @@ class RolePickerModal {
                                           roleNameCtrl.clear();
                                         });
                                       },
-                                      child: const Icon(Icons.close_rounded,
-                                          size: 18, color: Color(0xFF94A3B8)),
+                                      child: Icon(Icons.close_rounded,
+                                          size: 18,
+                                          color: modalContext.textMuted),
                                     ),
                                   ],
                                 ),
@@ -458,7 +470,7 @@ class RolePickerModal {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 14, vertical: 12),
                                     decoration: BoxDecoration(
-                                      color: Colors.white,
+                                      color: modalContext.inputBg,
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                           color: const Color(0xFF10B981),
@@ -473,12 +485,12 @@ class RolePickerModal {
                                           style: GoogleFonts.poppins(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF0F172A),
+                                            color: modalContext.textPrimary,
                                           ),
                                         ),
-                                        const Icon(
+                                        Icon(
                                             Icons.keyboard_arrow_down_rounded,
-                                            color: Color(0xFF64748B)),
+                                            color: modalContext.textMuted),
                                       ],
                                     ),
                                   ),
@@ -488,27 +500,30 @@ class RolePickerModal {
                                 // 2. Role Name TextField
                                 TextField(
                                   controller: roleNameCtrl,
+                                  style: GoogleFonts.poppins(
+                                      fontSize: 13,
+                                      color: modalContext.textPrimary),
                                   decoration: InputDecoration(
                                     hintText: "Role Name",
                                     hintStyle: GoogleFonts.poppins(
-                                        color: const Color(0xFF94A3B8),
+                                        color: modalContext.textMuted,
                                         fontSize: 13),
                                     filled: true,
-                                    fillColor: Colors.white,
+                                    fillColor: modalContext.inputBg,
                                     contentPadding: const EdgeInsets.symmetric(
                                         horizontal: 14, vertical: 12),
                                     border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(8),
-                                        borderSide: const BorderSide(
-                                            color: Color(0xFFCBD5E1))),
+                                        borderSide: BorderSide(
+                                            color: modalContext.borderColor)),
                                     enabledBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(8),
-                                        borderSide: const BorderSide(
-                                            color: Color(0xFFCBD5E1))),
+                                        borderSide: BorderSide(
+                                            color: modalContext.borderColor)),
                                     focusedBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(8),
-                                        borderSide: const BorderSide(
-                                            color: Color(0xFF003366),
+                                        borderSide: BorderSide(
+                                            color: modalContext.accentBlue,
                                             width: 1.5)),
                                   ),
                                 ),
@@ -520,7 +535,7 @@ class RolePickerModal {
                                   style: GoogleFonts.poppins(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF475569),
+                                    color: modalContext.textSecondary,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
@@ -705,7 +720,7 @@ class RolePickerModal {
                                       child: Text(
                                         "Cancel",
                                         style: GoogleFonts.poppins(
-                                          color: const Color(0xFF64748B),
+                                          color: modalContext.textMuted,
                                           fontWeight: FontWeight.w500,
                                           fontSize: 13,
                                         ),
@@ -786,7 +801,7 @@ class RolePickerModal {
           content: Text(
             "Role '${role.name}' has ${role.administratorsCount} active staff member(s) assigned. You must re-assign them to another role before deleting.",
             style: GoogleFonts.poppins(
-                fontSize: 13, color: const Color(0xFF475569)),
+                fontSize: 13, color: ctx.textSecondary),
           ),
           actions: [
             ElevatedButton(
@@ -812,7 +827,7 @@ class RolePickerModal {
         content: Text(
           "Are you sure you want to permanently delete '${role.name}' (${role.code})?",
           style:
-              GoogleFonts.poppins(fontSize: 13, color: const Color(0xFF475569)),
+              GoogleFonts.poppins(fontSize: 13, color: ctx.textSecondary),
         ),
         actions: [
           TextButton(

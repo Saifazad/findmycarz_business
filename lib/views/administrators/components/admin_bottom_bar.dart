@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_colors.dart';
 
 class AdminBottomBar extends StatelessWidget {
   final int currentStep;
@@ -22,10 +23,10 @@ class AdminBottomBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appBarBg,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.25 : 0.05),
             blurRadius: 10,
             offset: const Offset(0, -4),
           ),
@@ -39,18 +40,18 @@ class AdminBottomBar extends StatelessWidget {
                 flex: 1,
                 child: OutlinedButton.icon(
                   onPressed: isSubmitting ? null : onBack,
-                  icon: const Icon(Icons.arrow_back_rounded,
-                      size: 16, color: Color(0xFF003366)),
+                  icon: Icon(Icons.arrow_back_rounded,
+                      size: 16, color: context.accentBlue),
                   label: Text(
                     "Back",
                     style: GoogleFonts.poppins(
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
-                      color: const Color(0xFF003366),
+                      color: context.accentBlue,
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    side: BorderSide(color: context.borderColor),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10)),
                     padding: const EdgeInsets.symmetric(vertical: 13),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_colors.dart';
 
 class AdminMiniProfileHeader extends StatelessWidget {
   final String name;
@@ -28,12 +29,12 @@ class AdminMiniProfileHeader extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -64,7 +65,7 @@ class AdminMiniProfileHeader extends StatelessWidget {
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                    color: context.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -73,7 +74,7 @@ class AdminMiniProfileHeader extends StatelessWidget {
                   "${trimmedUsername.isNotEmpty ? '@$trimmedUsername • ' : ''}$roleName",
                   style: GoogleFonts.poppins(
                     fontSize: 10,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
