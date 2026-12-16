@@ -13,6 +13,7 @@ import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/admin_profile_avatar.dart';
 import '../leads/leads_list_screen.dart';
+import '../leads/edit_loan_lead_screen.dart';
 import '../leads/lead_documents_screen.dart';
 import '../leads/lead_timeline_screen.dart';
 import '../cars/cars_screen.dart';
@@ -1924,7 +1925,7 @@ class _AdministratorDashboardScreenState
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        carInfo,
+                        carInfo.toUpperCase(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.poppins(
@@ -2426,6 +2427,7 @@ class _AdministratorDashboardScreenState
                     ),
                   ),
                 const Spacer(),
+                if (context.read<AuthViewModel>().hasActionAccess('leads', 'view')) ...[
                 InkWell(
                   onTap: lead.phone.isNotEmpty
                       ? () => leadsVM.makePhoneCall(lead.phone)
@@ -2496,6 +2498,55 @@ class _AdministratorDashboardScreenState
                     ),
                   ),
                 ),
+                ],
+                if ((context.read<AuthViewModel>().hasActionAccess('leads', 'edit') ||
+                        context.read<AdminDashboardViewModel>().data.canEditLead) &&
+                    (lead.canEdit ?? true)) ...[
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => EditLoanLeadScreen(lead: lead),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEFCE8),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.edit_outlined,
+                        size: 16,
+                        color: Color(0xFFD97706),
+                      ),
+                    ),
+                  ),
+                ],
+                if (context.read<AuthViewModel>().hasActionAccess('leads', 'delete') &&
+                    (lead.canDelete ?? false)) ...[
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () {},
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.delete_outline,
+                        size: 16,
+                        color: Color(0xFFEF4444),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ],
@@ -2720,7 +2771,7 @@ class _AdministratorDashboardScreenState
           ),
         );
       }
-    } else {
+    } else if (false) {
       if (canAccessCars) {
         allowedStatBoxes.add(
           _buildStatBox(
@@ -2841,6 +2892,7 @@ class _AdministratorDashboardScreenState
               } else if (value == 'logout') {
                 if (isImpersonating) {
                   adminVM.exitAutoLogin();
+                  dashVM.resetForNewSession();
                   Navigator.pop(context);
                 } else {
                   adminVM.exitAutoLogin();
@@ -3068,58 +3120,21 @@ class _AdministratorDashboardScreenState
                           ? "Staff ID: $activeStaffCode • Reporting Manager: $activeManager"
                           : "Reporting Manager: $activeManager",
                       style: GoogleFonts.poppins(
-                        fontSize: 10.5,
+                        fontSize: 11,
+                        height: 1.45,
                         color: Colors.white70,
                       ),
                     ),
 
                     // Quick Action Buttons (Only if permitted)
-                    if (canAccessAnyLead || canAccessAnyCar) ...[
+                    if (canAccessAnyCar ||
+                        (widget.impersonatedAdmin?.role?.name ?? '')
+                                .trim()
+                                .toUpperCase() ==
+                            'MD') ...[
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          if (canAccessAnyLead)
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () => _navigateToLeads("ALL"),
-                                icon: Icon(
-                                  Icons.assignment_outlined,
-                                  size: 15,
-                                  color: _isDarkMode
-                                      ? const Color(0xFF22C55E)
-                                      : const Color(0xFF003366),
-                                ),
-                                label: Text(
-                                  "My Leads Hub",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: _isDarkMode
-                                        ? const Color(0xFF22C55E)
-                                        : const Color(0xFF003366),
-                                  ),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: _isDarkMode
-                                      ? const Color(0xFF2B2D30)
-                                      : Colors.white,
-                                  foregroundColor: _isDarkMode
-                                      ? const Color(0xFF22C55E)
-                                      : const Color(0xFF003366),
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 9),
-                                  minimumSize: const Size(0, 38),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  elevation: 0,
-                                ),
-                              ),
-                            ),
-                          if (canAccessAnyLead && canAccessAnyCar)
-                            const SizedBox(width: 10),
                           if ((widget.impersonatedAdmin?.role?.name ?? '')
                                   .trim()
                                   .toUpperCase() ==
@@ -3211,10 +3226,9 @@ class _AdministratorDashboardScreenState
                         ),
                       ),
                     ),
-                    if (canAccessLoans) const SizedBox(width: 8),
-                    if (canAccessLoans)
-                      InkWell(
-                        onTap: () => _navigateToLeads("ALL"),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () => _navigateToLeads("ALL"),
                         child: Row(
                           children: [
                             Text(

@@ -295,7 +295,7 @@ String _resolveOwnerName(Map<String, dynamic> json) {
 bool _isPlaceholderPhone(String val) {
   final digits = val.replaceAll(RegExp(r'\D'), '');
   if (digits.length < 6) return true;
-  return RegExp(r'^0+$').hasMatch(digits);
+  return false;
 }
 
 String _resolveOwnerPhone(Map<String, dynamic> json) {

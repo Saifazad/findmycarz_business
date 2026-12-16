@@ -361,10 +361,15 @@ class _LeadTimelineScreenState extends State<LeadTimelineScreen> {
     final registeredText =
         registeredAt.isNotEmpty ? registeredAt : lead.createdAt;
 
-    final statusLabel =
-        _pickStr(leadMap, ['status_label', 'lead_status', 'status']);
+    final statusLabel = _pickStr(leadMap, [
+      'current_status_label',
+      'current_status',
+      'status_label',
+      'lead_status',
+      'status',
+    ]);
     final currentStatus =
-        (statusLabel.isNotEmpty ? statusLabel : lead.status).toUpperCase();
+        statusLabel.isNotEmpty ? statusLabel.toUpperCase() : 'N/A';
 
     final applicantName =
         _pickStr(leadMap, ['applicant_name', 'full_name', 'name']);

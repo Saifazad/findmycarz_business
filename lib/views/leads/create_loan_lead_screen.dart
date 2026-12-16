@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -767,6 +768,10 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             controller: _phoneCtrl,
             hintText: "9876543210",
             keyboardType: TextInputType.phone,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(10),
+            ],
             validator: (val) {
               if (val == null || val.trim().isEmpty) return "Phone number is required";
               final clean = val.replaceAll(RegExp(r'[^0-9]'), '');
@@ -1498,6 +1503,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     TextInputType keyboardType = TextInputType.text,
     TextCapitalization textCapitalization = TextCapitalization.none,
     int maxLines = 1,
+    List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -1534,6 +1540,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           keyboardType: keyboardType,
           textCapitalization: textCapitalization,
           maxLines: maxLines,
+          inputFormatters: inputFormatters,
           validator: validator,
           style: GoogleFonts.poppins(
             fontSize: 13,

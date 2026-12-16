@@ -15,6 +15,7 @@ class AdminDashboardModel {
   final int rtoProcessCount;
   final int rtoDoneCount;
   final int pddPendingCount;
+  final bool canEditLead;
 
   final LoanCategoryStats usedCarLoans;
   final LoanCategoryStats newCarLoans;
@@ -56,6 +57,7 @@ class AdminDashboardModel {
     this.rtoProcessCount = 0,
     this.rtoDoneCount = 0,
     this.pddPendingCount = 0,
+    this.canEditLead = false,
     LoanCategoryStats? usedCarLoans,
     LoanCategoryStats? newCarLoans,
     LoanCategoryStats? btTopupLoans,
@@ -269,6 +271,8 @@ class AdminDashboardModel {
       rtoDoneCount: _parseInt(stats['rto_done_count'] ?? stats['rto_done'], 0),
       pddPendingCount: _parseInt(
           stats['pdd_pending_count'] ?? stats['pdd_pending'], 0),
+      canEditLead: (json['user_role_flags'] is Map &&
+          json['user_role_flags']['can_edit_lead'] == true),
       usedCarLoans: LoanCategoryStats.fromJson(loansData['USED_CAR_LOAN'] ?? loansData['used_car_loan']),
       newCarLoans: LoanCategoryStats.fromJson(loansData['NEW_CAR_LOAN'] ?? loansData['new_car_loan']),
       btTopupLoans: LoanCategoryStats.fromJson(loansData['BT_TOPUP_LOAN'] ?? loansData['bt_topup_loan']),

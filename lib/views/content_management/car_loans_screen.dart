@@ -221,7 +221,7 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
         elevation: 0.5,
         leading: CustomBackButton(isDarkMode: _isDarkMode),
         title: Text(
-          "Car Loans",
+          "Manage Car Loans",
           style: GoogleFonts.poppins(
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -334,32 +334,6 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      height: 38,
-                      child: ElevatedButton.icon(
-                        onPressed: _openAddLoanScreen,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        icon: const Icon(Icons.add,
-                            size: 16, color: Colors.white),
-                        label: Text(
-                          "Add New",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ],
@@ -443,6 +417,19 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
             ),
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: const Color(0xFF003366),
+        icon: const Icon(Icons.add, color: Colors.white),
+        label: Text(
+          "Add new loan content",
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+            color: Colors.white,
+          ),
+        ),
+        onPressed: _openAddLoanScreen,
       ),
     );
   }

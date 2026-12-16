@@ -213,6 +213,26 @@ class AuthViewModel extends ChangeNotifier {
     return checkStaffPermission(_modularAccess, moduleKey);
   }
 
+  bool hasActionAccess(String moduleKey, String action) {
+    if (isSuperAdmin) return true;
+    if (!hasModuleAccess(moduleKey)) return false;
+    final raw = _modularAccess;
+    if (raw is Map) {
+      final entry = raw[moduleKey] ?? raw[moduleKey.toLowerCase()];
+      if (entry is Map) {
+        final v = entry[action] ?? entry['can_$action'] ?? entry['has_$action'];
+        if (v != null) {
+          if (v is bool) return v;
+          if (v is num) return v == 1;
+          final s = v.toString().trim().toLowerCase();
+          return s == '1' || s == 'true' || s == 'active';
+        }
+        return false;
+      }
+    }
+    return true;
+  }
+
   static const String _kToken = "business_auth_token";
   static const String _kRole = "business_user_role";
   static const String _kRoleName = "business_user_role_name";
@@ -409,6 +429,11 @@ class AuthViewModel extends ChangeNotifier {
         source['profile_image'];
     if (rawImg != null && rawImg.toString().trim().isNotEmpty) {
       _avatarUrl = rawImg.toString().trim();
+    } else if (source.containsKey('image_url') ||
+        source.containsKey('image') ||
+        source.containsKey('profile_image_url') ||
+        source.containsKey('profile_image')) {
+      _avatarUrl = null;
     }
 
     if (source['role_name'] != null) {
