@@ -679,7 +679,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
             elevation: 0.5,
             leading: CustomBackButton(isDarkMode: _isDarkMode),
             title: Text(
-              "Loan Leads",
+              "Loan Pipeline",
               style: GoogleFonts.poppins(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -815,6 +815,50 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                           ),
                                         ),
                                       ),
+                                      if (context
+                                          .read<AuthViewModel>()
+                                          .hasActionAccess('leads', 'create'))
+                                        InkWell(
+                                          onTap: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const CreateLoanLeadScreen(),
+                                              ),
+                                            );
+                                          },
+                                          borderRadius:
+                                              BorderRadius.circular(9),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 7),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF003366),
+                                              borderRadius:
+                                                  BorderRadius.circular(9),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.add,
+                                                  size: 15,
+                                                  color: Colors.white,
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  "Create Lead",
+                                                  style: GoogleFonts.poppins(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
                                     ],
                                   ),
                                   const SizedBox(height: 10),

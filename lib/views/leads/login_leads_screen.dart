@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/constants/api_config.dart';
+import '../../core/network/dio_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../administrators/modals/document_viewer_modal.dart';
 import '../../models/crm_lead_model.dart';
+import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/leads_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import 'create_loan_lead_screen.dart';
@@ -1137,7 +1140,9 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  "Dealer: $dealerText",
+                  lead.type.toLowerCase().contains('new car')
+                      ? "New Car Dealer: $dealerText"
+                      : "Dealer: $dealerText",
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
                     fontSize: 12,
@@ -1286,22 +1291,25 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   ),
                 ),
                 if (lead.assignedTo != null &&
-                    lead.assignedTo!.trim().isNotEmpty &&
-                    lead.assignedTo!.trim() != officerName)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: context.surfaceBg,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: context.borderColor),
-                    ),
-                    child: Text(
-                      "Assigned: ${lead.assignedTo!.trim()}",
-                      style: GoogleFonts.poppins(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: context.textPrimary,
+                    lead.assignedTo!.trim().isNotEmpty)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _openAssignLeadModal(lead),
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: context.surfaceBg,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: context.borderColor),
+                      ),
+                      child: Text(
+                        "Assigned: ${lead.assignedTo!.trim()}",
+                        style: GoogleFonts.poppins(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: context.textPrimary,
+                        ),
                       ),
                     ),
                   ),
@@ -1325,9 +1333,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                     Flexible(
                       child: Text(
                         regNoText != "N/A"
-                            ? "$carNameText (RC: $regNoText)"
+                            ? "$carNameText\n(RC: $regNoText)"
                             : carNameText,
-                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -1465,6 +1472,130 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
               ],
             ),
           ),
+          if (lead.showRecoveredRemaining ?? lead.type.toLowerCase().contains('new car')) ...[
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+            decoration: BoxDecoration(
+              color: context.isDark
+                  ? const Color(0xFFF59E0B).withValues(alpha: 0.1)
+                  : const Color(0xFFFFFBEB),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: context.isDark
+                    ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
+                    : const Color(0xFFFDE68A),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.account_balance_wallet_outlined,
+                        size: 12, color: context.textSecondary),
+                    const SizedBox(width: 5),
+                    Text(
+                      "Recovered: ${_formatCurrency(lead.recoveredAmount ?? 0, decimals: true)} / ${_formatCurrency(lead.disbursedAmount, decimals: true)}",
+                      style: GoogleFonts.poppins(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: context.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    const Icon(Icons.timelapse_outlined,
+                        size: 12, color: Color(0xFFEF4444)),
+                    const SizedBox(width: 5),
+                    Text(
+                      "Remaining: ${_formatCurrency(lead.remainingRecovery ?? lead.disbursedAmount, decimals: true)}",
+                      style: GoogleFonts.poppins(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFEF4444),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                DocumentViewerModal.openUrl(
+                  context,
+                  ApiConfig.leadDocuments(lead.id),
+                );
+              },
+              icon: const Icon(Icons.description_outlined,
+                  size: 14, color: Color(0xFF10B981)),
+              label: Text(
+                "Show RC / FOP",
+                style: GoogleFonts.poppins(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF10B981),
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                side: const BorderSide(color: Color(0xFFA7F3D0)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+          ),
+          ],
+          if (lead.rtoDocsStatus != null &&
+              lead.rtoDocsStatus!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cancel_outlined,
+                      size: 13, color: Colors.white),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      lead.rtoDocsStatus!.trim(),
+                      style: GoogleFonts.poppins(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (lead.remarks != null &&
+              lead.remarks!.trim().isNotEmpty &&
+              lead.remarks!.trim().toUpperCase() != 'N/A') ...[
+            const SizedBox(height: 6),
+            Text(
+              '"${lead.remarks!.trim()}"',
+              style: GoogleFonts.poppins(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w500,
+                color: context.textSecondary,
+              ),
+            ),
+          ],
           if (_expandedLeadKeys
               .contains(lead.id.isNotEmpty ? lead.id : '${code}_$index')) ...[
             const SizedBox(height: 10),
@@ -1587,62 +1718,81 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                 ),
               ),
               const Spacer(),
-              _buildActionCircle(
-                icon: Icons.call_outlined,
-                bgColor: const Color(0xFFF0F9FF),
-                borderColor: const Color(0xFFBAE6FD),
-                iconColor: const Color(0xFF0284C7),
-                onTap: () => vm.makePhoneCall(lead.phone),
-              ),
-              const SizedBox(width: 8),
-              _buildActionCircle(
-                icon: Icons.menu_book_outlined,
-                bgColor: const Color(0xFF0284C7),
-                borderColor: const Color(0xFF0284C7),
-                iconColor: Colors.white,
-                onTap: () => _showRemarksDialog(lead),
-              ),
-              const SizedBox(width: 8),
-              _buildActionCircle(
-                icon: Icons.access_time,
-                bgColor: const Color(0xFFF5F3FF),
-                borderColor: const Color(0xFFDDD6FE),
-                iconColor: const Color(0xFF7C3AED),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => LeadTimelineScreen(lead: lead),
-                  ),
+              if (context.read<AuthViewModel>().hasActionAccess('leads', 'view')) ...[
+                _buildActionCircle(
+                  icon: Icons.call_outlined,
+                  bgColor: const Color(0xFFF0F9FF),
+                  borderColor: const Color(0xFFBAE6FD),
+                  iconColor: const Color(0xFF0284C7),
+                  onTap: () => vm.makePhoneCall(lead.phone),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _buildActionCircle(
-                icon: Icons.edit_outlined,
-                bgColor: const Color(0xFFFEFCE8),
-                borderColor: const Color(0xFFFDE68A),
-                iconColor: const Color(0xFFD97706),
-                onTap: () async {
-                  final updated = await Navigator.push<bool>(
+                const SizedBox(width: 8),
+                _buildActionCircle(
+                  icon: Icons.menu_book_outlined,
+                  bgColor: const Color(0xFF0284C7),
+                  borderColor: const Color(0xFF0284C7),
+                  iconColor: Colors.white,
+                  onTap: () => _showRemarksDialog(lead),
+                ),
+                if (lead.canViewDocuments ?? true) ...[
+                  const SizedBox(width: 8),
+                  _buildActionCircle(
+                    icon: Icons.description_outlined,
+                    bgColor: const Color(0xFFECFDF5),
+                    borderColor: const Color(0xFFA7F3D0),
+                    iconColor: const Color(0xFF10B981),
+                    onTap: () => DocumentViewerModal.openUrl(
+                      context,
+                      ApiConfig.leadDocuments(lead.id),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 8),
+                _buildActionCircle(
+                  icon: Icons.access_time,
+                  bgColor: const Color(0xFFF5F3FF),
+                  borderColor: const Color(0xFFDDD6FE),
+                  iconColor: const Color(0xFF7C3AED),
+                  onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => EditLoanLeadScreen(lead: lead),
+                      builder: (_) => LeadTimelineScreen(lead: lead),
                     ),
-                  );
-                  if (updated == true && mounted) {
-                    vm.fetchLeads(
-                        type: _apiTypeParam(widget.loanType),
-                        month: widget.month);
-                  }
-                },
-              ),
-              const SizedBox(width: 8),
-              _buildActionCircle(
-                icon: Icons.delete_outline,
-                bgColor: const Color(0xFFFEF2F2),
-                borderColor: const Color(0xFFFECACA),
-                iconColor: const Color(0xFFEF4444),
-                onTap: () => _showActionMessage("Lead $code delete requested"),
-              ),
+                  ),
+                ),
+              ],
+              if (context.read<AuthViewModel>().hasActionAccess('leads', 'edit') && (lead.canEdit == true)) ...[
+                const SizedBox(width: 8),
+                _buildActionCircle(
+                  icon: Icons.edit_outlined,
+                  bgColor: const Color(0xFFFEFCE8),
+                  borderColor: const Color(0xFFFDE68A),
+                  iconColor: const Color(0xFFD97706),
+                  onTap: () async {
+                    final updated = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => EditLoanLeadScreen(lead: lead),
+                      ),
+                    );
+                    if (updated == true && mounted) {
+                      vm.fetchLeads(
+                          type: _apiTypeParam(widget.loanType),
+                          month: widget.month);
+                    }
+                  },
+                ),
+              ],
+              if (context.read<AuthViewModel>().hasActionAccess('leads', 'delete') && (lead.canDelete == true)) ...[
+                const SizedBox(width: 8),
+                _buildActionCircle(
+                  icon: Icons.delete_outline,
+                  bgColor: const Color(0xFFFEF2F2),
+                  borderColor: const Color(0xFFFECACA),
+                  iconColor: const Color(0xFFEF4444),
+                  onTap: () => _showActionMessage("Lead $code delete requested"),
+                ),
+              ],
             ],
           ),
         ],
@@ -1690,6 +1840,270 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
         ),
         child: Icon(icon, size: 15, color: iconColor),
       ),
+    );
+  }
+
+  Future<void> _openAssignLeadModal(CrmLeadModel lead) async {
+    bool isLoading = true;
+    String? errorMsg;
+    List<Map<String, dynamic>> roleTypes = [];
+    List<Map<String, dynamic>> allAdmins = [];
+    String? selectedRoleId;
+    String? selectedAdminId;
+
+    await showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (modalCtx, setModalState) {
+            if (isLoading && errorMsg == null && roleTypes.isEmpty && allAdmins.isEmpty) {
+              Future.microtask(() async {
+                try {
+                  final response = await DioClient().get(
+                    ApiConfig.leadsStaffAdministrators,
+                    queryParameters: {'lead_id': lead.id},
+                  );
+                  final data = response.data is Map ? response.data['data'] ?? response.data : null;
+                  final List<Map<String, dynamic>> parsedRoles = [];
+                  final List<Map<String, dynamic>> parsedAdmins = [];
+
+                  if (data is Map) {
+                    final rawRoles = data['roles'] ?? data['role_types'] ?? [];
+                    if (rawRoles is List) {
+                      for (final r in rawRoles) {
+                        if (r is Map) {
+                          parsedRoles.add(Map<String, dynamic>.from(r));
+                        }
+                      }
+                    }
+                    final rawAdmins = data['administrators'] ?? data['employees'] ?? data['staff'] ?? [];
+                    if (rawAdmins is List) {
+                      for (final a in rawAdmins) {
+                        if (a is Map) {
+                          parsedAdmins.add(Map<String, dynamic>.from(a));
+                        }
+                      }
+                    }
+                    final currentRole = data['current_role_id']?.toString() ?? data['role_id']?.toString();
+                    final currentAdmin = data['current_admin_id']?.toString() ?? data['administrator_id']?.toString() ?? data['assigned_to']?.toString();
+                    selectedRoleId = currentRole;
+                    selectedAdminId = currentAdmin;
+                  } else if (data is List) {
+                    for (final a in data) {
+                      if (a is Map) {
+                        parsedAdmins.add(Map<String, dynamic>.from(a));
+                      }
+                    }
+                  }
+
+                  if (parsedRoles.isEmpty && parsedAdmins.isNotEmpty) {
+                    final seen = <String>{};
+                    for (final a in parsedAdmins) {
+                      final rName = (a['role_name'] ?? a['role'] ?? a['department'] ?? '').toString();
+                      final rId = (a['role_id'] ?? rName).toString();
+                      if (rName.isNotEmpty && seen.add(rId)) {
+                        parsedRoles.add({'id': rId, 'name': rName});
+                      }
+                    }
+                  }
+
+                  if (selectedAdminId == null && parsedAdmins.isNotEmpty) {
+                    final targetName = (lead.assignedTo ?? lead.sourcingManager ?? '').trim().toLowerCase();
+                    if (targetName.isNotEmpty) {
+                      for (final a in parsedAdmins) {
+                        final aName = (a['name'] ?? a['full_name'] ?? '').toString().trim().toLowerCase();
+                        if (aName == targetName) {
+                          selectedAdminId = (a['id'] ?? a['admin_id'] ?? a['name']).toString();
+                          selectedRoleId ??= (a['role_id'] ?? a['role_name'] ?? a['role'] ?? '').toString();
+                          break;
+                        }
+                      }
+                    }
+                  }
+
+                  if (modalCtx.mounted) {
+                    setModalState(() {
+                      roleTypes = parsedRoles;
+                      allAdmins = parsedAdmins;
+                      isLoading = false;
+                    });
+                  }
+                } catch (e) {
+                  if (modalCtx.mounted) {
+                    setModalState(() {
+                      errorMsg = 'Failed to load staff administrators';
+                      isLoading = false;
+                    });
+                  }
+                }
+              });
+            }
+
+            final filteredAdmins = selectedRoleId == null
+                ? allAdmins
+                : allAdmins.where((a) {
+                    final rId = (a['role_id'] ?? a['role_name'] ?? a['role'] ?? '').toString();
+                    return rId == selectedRoleId || rId.isEmpty;
+                  }).toList();
+
+            return Dialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              backgroundColor: context.cardBg,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.person_add_alt_1_outlined, color: Color(0xFF10B981), size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Assign Lead',
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: context.textPrimary,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => Navigator.of(ctx).pop(),
+                          child: Icon(Icons.close, size: 20, color: context.textSecondary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    if (isLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 28),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (errorMsg != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text(
+                          errorMsg!,
+                          style: GoogleFonts.poppins(color: const Color(0xFFEF4444), fontSize: 13),
+                        ),
+                      )
+                    else ...[
+                      Row(
+                        children: [
+                          const Icon(Icons.badge_outlined, size: 15, color: Color(0xFF10B981)),
+                          const SizedBox(width: 6),
+                          Text(
+                            'SELECT ROLE TYPE ',
+                            style: GoogleFonts.poppins(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: context.textSecondary,
+                            ),
+                          ),
+                          const Text('*', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: roleTypes.any((r) => (r['id'] ?? r['name']).toString() == selectedRoleId)
+                            ? selectedRoleId
+                            : null,
+                        hint: Text('Select Role Type', style: GoogleFonts.poppins(fontSize: 13)),
+                        isExpanded: true,
+                        menuMaxHeight: 280,
+                        borderRadius: BorderRadius.circular(12),
+                        dropdownColor: context.cardBg,
+                        elevation: 4,
+                        decoration: InputDecoration(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        items: roleTypes.map((r) {
+                          final id = (r['id'] ?? r['name']).toString();
+                          final name = (r['name'] ?? r['label'] ?? id).toString();
+                          return DropdownMenuItem(value: id, child: Text(name, style: GoogleFonts.poppins(fontSize: 13)));
+                        }).toList(),
+                        onChanged: (val) {
+                          setModalState(() {
+                            selectedRoleId = val;
+                            selectedAdminId = null;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          const Icon(Icons.person_outline, size: 15, color: Color(0xFF10B981)),
+                          const SizedBox(width: 6),
+                          Text(
+                            'SELECT EMPLOYEE / ADMINISTRATOR ',
+                            style: GoogleFonts.poppins(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: context.textSecondary,
+                            ),
+                          ),
+                          const Text('*', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: filteredAdmins.any((a) => (a['id'] ?? a['admin_id'] ?? a['name']).toString() == selectedAdminId)
+                            ? selectedAdminId
+                            : null,
+                        hint: Text('Select Employee / Administrator', style: GoogleFonts.poppins(fontSize: 13)),
+                        isExpanded: true,
+                        menuMaxHeight: 280,
+                        borderRadius: BorderRadius.circular(12),
+                        dropdownColor: context.cardBg,
+                        elevation: 4,
+                        decoration: InputDecoration(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        items: filteredAdmins.map((a) {
+                          final id = (a['id'] ?? a['admin_id'] ?? a['name']).toString();
+                          final name = (a['name'] ?? a['full_name'] ?? id).toString();
+                          return DropdownMenuItem(value: id, child: Text(name, style: GoogleFonts.poppins(fontSize: 13)));
+                        }).toList(),
+                        onChanged: (val) {
+                          setModalState(() => selectedAdminId = val);
+                        },
+                      ),
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 44,
+                        child: ElevatedButton.icon(
+                          onPressed: selectedAdminId == null
+                              ? null
+                              : () {
+                                  Navigator.of(ctx).pop();
+                                },
+                          icon: const Icon(Icons.check_circle_outline, size: 18),
+                          label: Text(
+                            'Assign Now',
+                            style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF06B6D4),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

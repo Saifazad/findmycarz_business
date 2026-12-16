@@ -16,6 +16,13 @@ class CrmLeadModel {
   final double? amount;
   final double? monthlyIncome;
   final double? disbursedAmount;
+  final double? recoveredAmount;
+  final double? remainingRecovery;
+  final bool? canViewDocuments;
+  final bool? canEdit;
+  final bool? canDelete;
+  final bool? showRecoveredRemaining;
+  final bool? showRcFop;
   final String? disbursedDate;
   final String? disbursedDaysAgo;
   final String status; // e.g. "In Bank Login", "Disbursed", "New"
@@ -61,6 +68,13 @@ class CrmLeadModel {
     this.amount,
     this.monthlyIncome,
     this.disbursedAmount,
+    this.recoveredAmount,
+    this.remainingRecovery,
+    this.canViewDocuments,
+    this.canEdit,
+    this.canDelete,
+    this.showRecoveredRemaining,
+    this.showRcFop,
     this.disbursedDate,
     this.disbursedDaysAgo,
     required this.status,
@@ -274,8 +288,22 @@ class CrmLeadModel {
         json['sourcing_manager_name'] ??
         json['sm_name'] ??
         uiMap?['sm_name']);
-    final dealerName = _extractStaffName(json['dealer']) ??
+    final newCarDealer = json['new_car_dealer'] ?? uiMap?['new_car_dealer'];
+    String? newCarDealerName;
+    String? newCarDealerCity;
+    if (newCarDealer is Map) {
+      newCarDealerName = _cleanNullable(newCarDealer['showroom_name'] ?? newCarDealer['name']);
+      newCarDealerCity = _cleanNullable(newCarDealer['city']);
+    }
+    final rawDealerName = newCarDealerName ??
+        _extractStaffName(json['dealer']) ??
         _cleanNullable(json['dealer_name']);
+    final dealerCity = newCarDealerCity ?? _cleanNullable(json['city']);
+    final dealerName = (rawDealerName != null &&
+            dealerCity != null &&
+            !rawDealerName.toLowerCase().contains(dealerCity.toLowerCase()))
+        ? '$rawDealerName ($dealerCity)'
+        : rawDealerName;
     final rtoAgentMap = json['rto_agent'] is Map
         ? json['rto_agent'] as Map<String, dynamic>
         : null;
@@ -577,9 +605,10 @@ class CrmLeadModel {
       phone: phone.toString(),
       email: email?.toString(),
       panNumber: pan?.toString(),
-      city: _extractTextOrMap(customer?['city'] ??
-          customer?['city_name'] ??
+      city: _extractTextOrMap(json['location'] ??
           customer?['location'] ??
+          customer?['city'] ??
+          customer?['city_name'] ??
           customer?['area'] ??
           customer?['village'] ??
           customer?['town'] ??
@@ -587,7 +616,6 @@ class CrmLeadModel {
           json['city'] ??
           json['city_name'] ??
           json['customer_city'] ??
-          json['location'] ??
           json['area'] ??
           json['village'] ??
           json['town'] ??
@@ -603,6 +631,17 @@ class CrmLeadModel {
       amount: amount,
       monthlyIncome: monthlyIncome,
       disbursedAmount: disbursedAmount,
+      recoveredAmount: double.tryParse(
+          (uiMap?['recovered_amount'] ?? json['recovered_amount'] ?? '')
+              .toString()),
+      remainingRecovery: double.tryParse(
+          (uiMap?['remaining_recovery'] ?? json['remaining_recovery'] ?? '')
+              .toString()),
+      canViewDocuments: _parseNullableBool(uiMap?['can_view_documents'] ?? json['can_view_documents']),
+      canEdit: _parseNullableBool(uiMap?['can_edit'] ?? json['can_edit']),
+      canDelete: _parseNullableBool(uiMap?['can_delete'] ?? json['can_delete']),
+      showRecoveredRemaining: _parseNullableBool(uiMap?['show_recovered_remaining'] ?? json['show_recovered_remaining']),
+      showRcFop: _parseNullableBool(uiMap?['show_rc_fop'] ?? json['show_rc_fop']),
       disbursedDate: disbursedDate,
       disbursedDaysAgo: disbursedDaysAgo,
       status: statusLabel.isNotEmpty ? statusLabel : _beautifyStatus(rawStatus),
@@ -712,6 +751,13 @@ class CrmLeadModel {
       amount: amount,
       monthlyIncome: monthlyIncome,
       disbursedAmount: disbursedAmount,
+      recoveredAmount: recoveredAmount,
+      remainingRecovery: remainingRecovery,
+      canViewDocuments: canViewDocuments,
+      canEdit: canEdit,
+      canDelete: canDelete,
+      showRecoveredRemaining: showRecoveredRemaining,
+      showRcFop: showRcFop,
       disbursedDate: disbursedDate,
       disbursedDaysAgo: disbursedDaysAgo,
       status: status ?? this.status,

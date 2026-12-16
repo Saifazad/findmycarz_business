@@ -13,6 +13,7 @@ import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/admin_profile_avatar.dart';
 import '../leads/leads_list_screen.dart';
+import '../leads/edit_loan_lead_screen.dart';
 import '../leads/lead_documents_screen.dart';
 import '../leads/lead_timeline_screen.dart';
 import '../cars/cars_screen.dart';
@@ -2426,6 +2427,7 @@ class _AdministratorDashboardScreenState
                     ),
                   ),
                 const Spacer(),
+                if (context.read<AuthViewModel>().hasActionAccess('leads', 'view')) ...[
                 InkWell(
                   onTap: lead.phone.isNotEmpty
                       ? () => leadsVM.makePhoneCall(lead.phone)
@@ -2496,6 +2498,55 @@ class _AdministratorDashboardScreenState
                     ),
                   ),
                 ),
+                ],
+                if ((context.read<AuthViewModel>().hasActionAccess('leads', 'edit') ||
+                        context.read<AdminDashboardViewModel>().data.canEditLead) &&
+                    (lead.canEdit ?? true)) ...[
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => EditLoanLeadScreen(lead: lead),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEFCE8),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.edit_outlined,
+                        size: 16,
+                        color: Color(0xFFD97706),
+                      ),
+                    ),
+                  ),
+                ],
+                if (context.read<AuthViewModel>().hasActionAccess('leads', 'delete') &&
+                    (lead.canDelete ?? false)) ...[
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () {},
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.delete_outline,
+                        size: 16,
+                        color: Color(0xFFEF4444),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ],
@@ -2720,7 +2771,7 @@ class _AdministratorDashboardScreenState
           ),
         );
       }
-    } else {
+    } else if (false) {
       if (canAccessCars) {
         allowedStatBoxes.add(
           _buildStatBox(

@@ -147,20 +147,20 @@ class RolePickerModal {
     required void Function(MetaRoleOption role) onRoleSelected,
     required void Function(int roleId)? onRoleDeleted,
   }) {
+    String query = "";
+    bool isAddingRole = false;
+    MetaRoleOption? editingRole;
+    final roleNameCtrl = TextEditingController();
+    int? selectedParentId;
+    String selectedParentName = "Controller";
+    bool allowedInLeads = false;
+    bool isSubmitting = false;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        String query = "";
-        bool isAddingRole = false;
-        MetaRoleOption? editingRole;
-        final roleNameCtrl = TextEditingController();
-        int? selectedParentId;
-        String selectedParentName = "Controller";
-        bool allowedInLeads = false;
-        bool isSubmitting = false;
-
         return StatefulBuilder(
           builder: (modalContext, setModalState) {
             final vm = modalContext.watch<AdministratorsViewModel>();
