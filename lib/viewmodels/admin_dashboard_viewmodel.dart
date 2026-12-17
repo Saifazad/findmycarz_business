@@ -9,43 +9,137 @@ class AdminDashboardViewModel extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   AdminDashboardModel _data = AdminDashboardModel();
+  DateTime? _lastFetched;
 
   // Active Filters
   String? _selectedLeadStatus;
+  String? _selectedPddDays;
+  String? _selectedDealerId;
+  String? _selectedZsmId;
+  String? _selectedRsmId;
+  String? _selectedAsmId;
+  String? _selectedAgentRole;
   String? _fromDate;
   String? _toDate;
   String? _selectedMonth;
+  String? get selectedMonth => _selectedMonth;
   int? _selectedSmId;
   int? _selectedAgentId;
+  bool _cachedHasFilterOptions = false;
+  Map<String, String> _cachedLeadStatusOptions = const {};
+  Map<String, String> _cachedPddDaysOptions = const {};
+  Map<String, String> _cachedDealersOptions = const {};
+  Map<String, String> _cachedZsmOptions = const {};
+  Map<String, String> _cachedRsmOptions = const {};
+  Map<String, String> _cachedAsmOptions = const {};
+  Map<String, String> _cachedSmOptions = const {};
+  Map<String, String> _cachedAgentsOptions = const {};
+  Map<String, String> _cachedAgentRoleOptions = const {};
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   AdminDashboardModel get data => _data;
   String? get selectedLeadStatus => _selectedLeadStatus;
+  bool get hasData => _data.totalCars > 0 || _data.cards.isNotEmpty || _data.recentLeads.isNotEmpty;
+
+  bool get hasFilterOptions =>
+      _data.hasFilterOptions ||
+      _cachedHasFilterOptions ||
+      leadStatusOptions.isNotEmpty ||
+      pddDaysOptions.isNotEmpty;
+
+  Map<String, String> get leadStatusOptions =>
+      _data.leadStatusOptions.isNotEmpty ? _data.leadStatusOptions : _cachedLeadStatusOptions;
+  Map<String, String> get pddDaysOptions =>
+      _data.pddDaysOptions.isNotEmpty ? _data.pddDaysOptions : _cachedPddDaysOptions;
+  Map<String, String> get dealersOptions =>
+      _data.dealersOptions.isNotEmpty ? _data.dealersOptions : _cachedDealersOptions;
+  Map<String, String> get zsmOptions =>
+      _data.zsmOptions.isNotEmpty ? _data.zsmOptions : _cachedZsmOptions;
+  Map<String, String> get rsmOptions =>
+      _data.rsmOptions.isNotEmpty ? _data.rsmOptions : _cachedRsmOptions;
+  Map<String, String> get asmOptions =>
+      _data.asmOptions.isNotEmpty ? _data.asmOptions : _cachedAsmOptions;
+  Map<String, String> get smOptions =>
+      _data.smOptions.isNotEmpty ? _data.smOptions : _cachedSmOptions;
+  Map<String, String> get agentsOptions =>
+      _data.agentsOptions.isNotEmpty ? _data.agentsOptions : _cachedAgentsOptions;
+  Map<String, String> get agentRoleOptions =>
+      _data.agentRoleOptions.isNotEmpty ? _data.agentRoleOptions : _cachedAgentRoleOptions;
+
+  String? _selectedDepartment;
 
   Future<void> fetchDashboardStats({
     String? leadStatus,
+    String? pddDays,
     String? fromDate,
     String? toDate,
     int? smId,
     int? agentId,
+    String? department,
+    bool forceRefresh = false,
   }) async {
+    final bool hasNewFilters = leadStatus != null ||
+        fromDate != null ||
+        toDate != null ||
+        smId != null ||
+        agentId != null ||
+        department != null;
+
+    // Cache Guard: Avoid redundant network requests if fetched recently and no new filters applied
+    if (!forceRefresh &&
+        !hasNewFilters &&
+        _lastFetched != null &&
+        hasData &&
+        DateTime.now().difference(_lastFetched!) < const Duration(seconds: 45)) {
+      return;
+    }
+
     _isLoading = true;
     _errorMessage = null;
     if (leadStatus != null) _selectedLeadStatus = leadStatus;
+    if (pddDays != null) _selectedPddDays = pddDays;
     if (fromDate != null) _fromDate = fromDate;
     if (toDate != null) _toDate = toDate;
     if (smId != null) _selectedSmId = smId;
     if (agentId != null) _selectedAgentId = agentId;
+    if (department != null) {
+      _selectedDepartment = department.isEmpty ? null : department;
+    }
     notifyListeners();
 
     try {
       final queryParams = <String, dynamic>{};
+      if (_selectedDepartment != null && _selectedDepartment!.isNotEmpty) {
+        queryParams['department'] = _selectedDepartment;
+      }
       if (_selectedLeadStatus != null && _selectedLeadStatus!.isNotEmpty) {
         queryParams['lead_status'] = _selectedLeadStatus;
       }
-      if (_fromDate != null) queryParams['from_date'] = _fromDate;
-      if (_toDate != null) queryParams['to_date'] = _toDate;
+      if (_selectedPddDays != null && _selectedPddDays!.isNotEmpty) {
+        queryParams['pdd_days'] = _selectedPddDays;
+      }
+      if (_selectedDealerId != null && _selectedDealerId!.isNotEmpty) {
+        queryParams['dealer_id'] = _selectedDealerId;
+      }
+      if (_selectedZsmId != null && _selectedZsmId!.isNotEmpty) {
+        queryParams['zsm_id'] = _selectedZsmId;
+      }
+      if (_selectedRsmId != null && _selectedRsmId!.isNotEmpty) {
+        queryParams['rsm_id'] = _selectedRsmId;
+      }
+      if (_selectedAsmId != null && _selectedAsmId!.isNotEmpty) {
+        queryParams['asm_id'] = _selectedAsmId;
+      }
+      if (_selectedAgentRole != null && _selectedAgentRole!.isNotEmpty) {
+        queryParams['agent_role'] = _selectedAgentRole;
+      }
+      if (_fromDate != null && _fromDate!.isNotEmpty) {
+        queryParams['from_date'] = _fromDate;
+      }
+      if (_toDate != null && _toDate!.isNotEmpty) {
+        queryParams['to_date'] = _toDate;
+      }
       if (_selectedMonth != null && _selectedMonth!.isNotEmpty) {
         queryParams['loan_month'] = _selectedMonth;
       }
@@ -59,10 +153,13 @@ class AdminDashboardViewModel extends ChangeNotifier {
 
       if (response.statusCode == 200 && response.data != null) {
         _data = AdminDashboardModel.fromJson(response.data);
+        _lastFetched = DateTime.now();
       }
     } catch (e) {
       _errorMessage = e.toString().replaceFirst("Exception: ", "");
-      _data = AdminDashboardModel();
+      if (!hasData) {
+        _data = AdminDashboardModel();
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -71,18 +168,84 @@ class AdminDashboardViewModel extends ChangeNotifier {
 
   void setLeadStatusFilter(String? status) {
     _selectedLeadStatus = status == "All" ? null : status;
-    fetchDashboardStats();
+    fetchDashboardStats(forceRefresh: true);
   }
 
   void setDateRangeFilter(String? fromDate, String? toDate) {
     _fromDate = fromDate;
     _toDate = toDate;
-    fetchDashboardStats();
+    fetchDashboardStats(forceRefresh: true);
   }
 
   void setMonthFilter(String? monthKey) {
     final clean = monthKey?.trim();
     _selectedMonth = (clean == null || clean.isEmpty) ? null : clean;
-    fetchDashboardStats();
+    fetchDashboardStats(forceRefresh: true);
+  }
+
+  Future<void> applyFilters({
+    String? leadStatus,
+    String? pddDays,
+    String? dealerId,
+    String? zsmId,
+    String? rsmId,
+    String? asmId,
+    String? smId,
+    String? agentId,
+    String? agentRole,
+    String? fromDate,
+    String? toDate,
+  }) async {
+    _selectedLeadStatus =
+        (leadStatus == null || leadStatus.isEmpty) ? null : leadStatus;
+    _selectedPddDays =
+        (pddDays == null || pddDays.isEmpty) ? null : pddDays;
+    _selectedDealerId =
+        (dealerId == null || dealerId.isEmpty) ? null : dealerId;
+    _selectedZsmId = (zsmId == null || zsmId.isEmpty) ? null : zsmId;
+    _selectedRsmId = (rsmId == null || rsmId.isEmpty) ? null : rsmId;
+    _selectedAsmId = (asmId == null || asmId.isEmpty) ? null : asmId;
+    _selectedSmId = (smId != null && smId.isNotEmpty) ? int.tryParse(smId) : null;
+    _selectedAgentId =
+        (agentId != null && agentId.isNotEmpty) ? int.tryParse(agentId) : null;
+    _selectedAgentRole =
+        (agentRole == null || agentRole.isEmpty) ? null : agentRole;
+    _fromDate = (fromDate == null || fromDate.isEmpty) ? null : fromDate;
+    _toDate = (toDate == null || toDate.isEmpty) ? null : toDate;
+    await fetchDashboardStats();
+  }
+
+  Future<void> resetFilters() async {
+    _selectedLeadStatus = null;
+    _selectedPddDays = null;
+    _selectedDealerId = null;
+    _selectedZsmId = null;
+    _selectedRsmId = null;
+    _selectedAsmId = null;
+    _selectedSmId = null;
+    _selectedAgentId = null;
+    _selectedAgentRole = null;
+    _fromDate = null;
+    _toDate = null;
+    await fetchDashboardStats();
+  }
+
+  void resetForNewSession() {
+    _data = AdminDashboardModel();
+    _lastFetched = null;
+    _errorMessage = null;
+    _selectedLeadStatus = null;
+    _selectedPddDays = null;
+    _selectedDealerId = null;
+    _selectedZsmId = null;
+    _selectedRsmId = null;
+    _selectedAsmId = null;
+    _selectedAgentRole = null;
+    _fromDate = null;
+    _toDate = null;
+    _selectedMonth = null;
+    _selectedSmId = null;
+    _selectedAgentId = null;
+    notifyListeners();
   }
 }

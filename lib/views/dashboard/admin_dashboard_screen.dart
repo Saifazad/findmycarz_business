@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../viewmodels/admin_dashboard_viewmodel.dart';
+import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
 import '../widgets/admin_profile_avatar.dart';
@@ -33,7 +34,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AdminDashboardViewModel>().fetchDashboardStats();
+      final dashVM = context.read<AdminDashboardViewModel>();
+      dashVM.resetForNewSession();
+      dashVM.fetchDashboardStats();
     });
   }
 
@@ -47,12 +50,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _navigateToLeadCards(String initialType, {bool loggedInOnly = false}) {
+    final selectedMonth = context.read<AdminDashboardViewModel>().selectedMonth;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => LoginLeadsScreen(
           loanType: initialType,
           loggedInOnly: loggedInOnly,
+          month: selectedMonth,
         ),
       ),
     );
@@ -73,95 +78,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       MaterialPageRoute(
         builder: (_) => const ContactScreen(),
       ),
-    );
-  }
-
-  void _showEnquiriesSupportSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Enquiries & Support",
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: _isDarkMode ? Colors.white : Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF06B6D4).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.shield_outlined,
-                        color: Color(0xFF06B6D4), size: 20),
-                  ),
-                  title: Text(
-                    "Insurance Leads (10)",
-                    style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.w600,
-                      color: _isDarkMode ? Colors.white : Colors.black87,
-                    ),
-                  ),
-                  subtitle: Text(
-                    "View all active insurance applications",
-                    style:
-                        GoogleFonts.poppins(fontSize: 12, color: Colors.grey),
-                  ),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _navigateToInsurance();
-                  },
-                ),
-                const Divider(),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.mail_outline_rounded,
-                        color: Color(0xFF8B5CF6), size: 20),
-                  ),
-                  title: Text(
-                    "Contact Enquiries (5)",
-                    style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.w600,
-                      color: _isDarkMode ? Colors.white : Colors.black87,
-                    ),
-                  ),
-                  subtitle: Text(
-                    "View general customer contact requests",
-                    style:
-                        GoogleFonts.poppins(fontSize: 12, color: Colors.grey),
-                  ),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _navigateToContacts();
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -311,13 +227,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               context.read<ThemeViewModel>().toggleTheme();
             },
           ),
-          IconButton(
-            icon: Icon(
-              Icons.notifications_none_rounded,
-              color: _isDarkMode ? Colors.white : Colors.black87,
-            ),
-            onPressed: () {},
-          ),
           const SizedBox(width: 4),
           GestureDetector(
             onTap: () {
@@ -333,7 +242,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       drawer: const CrmDrawer(),
       body: RefreshIndicator(
-        onRefresh: () => dashVM.fetchDashboardStats(),
+        onRefresh: () => dashVM.fetchDashboardStats(forceRefresh: true),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -412,60 +321,86 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     // Action Buttons
                     Row(
                       children: [
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const AddCarScreen()),
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF003366),
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => const AddCarScreen()),
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _isDarkMode
+                                  ? const Color(0xFF2B2D30)
+                                  : Colors.white,
+                              foregroundColor: _isDarkMode
+                                  ? const Color(0xFF22C55E)
+                                  : const Color(0xFF003366),
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
-                          ),
-                          icon: const Icon(Icons.add,
-                              size: 16, color: Color(0xFF008844)),
-                          label: Text(
-                            "Add Car",
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                            icon: Icon(
+                              Icons.add,
+                              size: 16,
+                              color: _isDarkMode
+                                  ? const Color(0xFF22C55E)
+                                  : const Color(0xFF008844),
+                            ),
+                            label: Text(
+                              "Add Car",
+                              style: GoogleFonts.poppins(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 10),
-                        OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const LeadsListScreen()),
-                            );
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white60),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => const LeadsListScreen()),
+                              );
+                            },
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: _isDarkMode
+                                  ? const Color(0xFF2B2D30)
+                                  : Colors.transparent,
+                              foregroundColor: _isDarkMode
+                                  ? const Color(0xFF22C55E)
+                                  : Colors.white,
+                              side: _isDarkMode
+                                  ? BorderSide.none
+                                  : const BorderSide(color: Colors.white60),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
-                          ),
-                          icon: const Icon(
+                            icon: Icon(
                               Icons.account_balance_wallet_outlined,
-                              size: 16),
-                          label: Text(
-                            "Loan Hub",
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              size: 16,
+                              color: _isDarkMode
+                                  ? const Color(0xFF22C55E)
+                                  : Colors.white,
+                            ),
+                            label: Text(
+                              "Loan Hub",
+                              style: GoogleFonts.poppins(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
@@ -889,8 +824,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 onViewLoggedIn: () => _navigateToLeadCards(
                     "Loan Against Property",
                     loggedInOnly: true),
-                onAllLeads: () =>
-                    _navigateToLeadCards("Loan Against Property"),
+                onAllLeads: () => _navigateToLeadCards("Loan Against Property"),
               ),
               const SizedBox(height: 24),
 
@@ -968,7 +902,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 size: 13, color: Color(0xFF06B6D4)),
                             const SizedBox(width: 4),
                             Text(
-                              "Insurance (10)",
+                              "Insurance (${stats.insuranceLeads})",
                               style: GoogleFonts.poppins(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
@@ -1002,7 +936,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 size: 13, color: Color(0xFF8B5CF6)),
                             const SizedBox(width: 4),
                             Text(
-                              "Contacts (5)",
+                              "Contacts (${stats.contactEnquiries})",
                               style: GoogleFonts.poppins(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
@@ -1030,7 +964,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   _buildOverviewCard(
                     title: "TOTAL LOAN LEADS",
                     titleColor: const Color(0xFF10B981),
-                    count: "68",
+                    count: "${stats.totalLeads}",
                     countColor:
                         _isDarkMode ? Colors.white : const Color(0xFF1E293B),
                     subtitle: "Across all loan products",
@@ -1040,12 +974,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
                         : const Color(0xFFEFF6FF),
                     accentBarColor: const Color(0xFF2563EB),
-                    onTap: () => _navigateToLeads("All"),
                   ),
                   _buildOverviewCard(
                     title: "TOTAL FILES LOGGED IN",
                     titleColor: const Color(0xFF06B6D4),
-                    count: "5",
+                    count: "${stats.totalLogins}",
                     countColor: const Color(0xFF06B6D4),
                     subtitle: "Active in bank processing",
                     icon: Icons.near_me_outlined,
@@ -1054,12 +987,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ? const Color(0xFF083344)
                         : const Color(0xFFECFEFF),
                     accentBarColor: const Color(0xFF06B6D4),
-                    onTap: () => _navigateToLeads("All"),
                   ),
                   _buildOverviewCard(
                     title: "DISBURSED LEADS",
                     titleColor: const Color(0xFF10B981),
-                    count: "11",
+                    count: "${stats.totalDisbursed}",
                     countColor: const Color(0xFF0D9488),
                     subtitle: "Disbursement completed",
                     icon: Icons.paid_outlined,
@@ -1068,22 +1000,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ? const Color(0xFF064E3B).withValues(alpha: 0.3)
                         : const Color(0xFFF0FDF4),
                     accentBarColor: const Color(0xFF10B981),
-                    onTap: () => _navigateToLeads("Disbursed"),
                   ),
                   _buildOverviewCard(
                     title: "ENQUIRIES & SUPPORT",
                     titleColor: const Color(0xFF6366F1),
-                    count: "15",
+                    count: "${stats.insuranceLeads + stats.contactEnquiries}",
                     countColor:
                         _isDarkMode ? Colors.white : const Color(0xFF1E293B),
-                    subtitle: "10 Insurance • 5 Contact",
+                    subtitle:
+                        "${stats.insuranceLeads} Insurance • ${stats.contactEnquiries} Contact",
                     icon: Icons.headset_mic_outlined,
                     iconColor: const Color(0xFF10B981),
                     iconBgColor: _isDarkMode
                         ? const Color(0xFF064E3B).withValues(alpha: 0.3)
                         : const Color(0xFFF0FDFA),
                     accentBarColor: const Color(0xFF6366F1),
-                    onTap: _showEnquiriesSupportSheet,
                   ),
                 ],
               ),

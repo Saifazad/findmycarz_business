@@ -57,6 +57,33 @@ class _UsersScreenState extends State<UsersScreen> {
     super.dispose();
   }
 
+  Future<void> _toggleUserStatus(RegisteredUser user) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final vm = context.read<UsersViewModel>();
+    try {
+      await vm.toggleUserStatus(user.id);
+      if (mounted) {
+        setState(() {
+          user.status = user.status == "Active" ? "Inactive" : "Active";
+        });
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+              "User '${user.name}' marked as ${user.status}."),
+          backgroundColor: const Color(0xFF10B981),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    }
+  }
+
   void _deleteUser(RegisteredUser user) {
     showDialog(
       context: context,
@@ -145,19 +172,34 @@ class _UsersScreenState extends State<UsersScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    onPressed: () {
-                      setState(() {
-                        _users.removeWhere((u) => u.id == user.id);
-                      });
-                      _pagingController.refresh();
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final vm = context.read<UsersViewModel>();
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content:
-                              Text("User '${user.name}' deleted successfully!"),
-                          backgroundColor: const Color(0xFFDC2626),
-                        ),
-                      );
+                      try {
+                        await vm.deleteUser(user.id);
+                        if (mounted) {
+                          setState(() {
+                            _users.removeWhere((u) => u.id == user.id);
+                          });
+                          _pagingController.refresh();
+                        }
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                                "User '${user.name}' deleted successfully!"),
+                            backgroundColor: const Color(0xFFDC2626),
+                          ),
+                        );
+                      } catch (e) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                                e.toString().replaceFirst('Exception: ', '')),
+                            backgroundColor: const Color(0xFFDC2626),
+                          ),
+                        );
+                      }
                     },
                     child: Text(
                       "Delete",
@@ -218,6 +260,149 @@ class _UsersScreenState extends State<UsersScreen> {
               _buildModalDetailRow("City / Location", user.city),
               _buildModalDetailRow("Status", user.status),
               _buildModalDetailRow("Joined On", user.registrationDate),
+              const SizedBox(height: 12),
+              FutureBuilder<Map<String, dynamic>?>(
+                future: context.read<UsersViewModel>().fetchUserDetail(user.id),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.2),
+                        ),
+                      ),
+                    );
+                  }
+                  final detail = snapshot.data;
+                  if (detail == null) return const SizedBox.shrink();
+                  final userMap = detail['user'] is Map
+                      ? Map<String, dynamic>.from(detail['user'] as Map)
+                      : <String, dynamic>{};
+                  final carsRaw = detail['cars'];
+                  final cars = carsRaw is List
+                      ? carsRaw
+                          .whereType<Map>()
+                          .map((e) => Map<String, dynamic>.from(e))
+                          .toList()
+                      : <Map<String, dynamic>>[];
+
+                  final address = (userMap['address'] ?? '').toString().trim();
+                  final state = (userMap['state'] ?? '').toString().trim();
+                  final pincode = (userMap['pincode'] ?? '').toString().trim();
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (address.isNotEmpty)
+                        _buildModalDetailRow("Address", address),
+                      if (state.isNotEmpty)
+                        _buildModalDetailRow("State", state),
+                      if (pincode.isNotEmpty)
+                        _buildModalDetailRow("Pincode", pincode),
+                      const Divider(height: 20),
+                      Text(
+                        "Owner-Listed Vehicles (${cars.length})",
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _isDarkMode
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (cars.isEmpty)
+                        Text(
+                          "No vehicles listed by this user.",
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            color: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF64748B),
+                          ),
+                        )
+                      else
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 180),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: cars.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 6),
+                            itemBuilder: (_, idx) {
+                              final car = cars[idx];
+                              final make =
+                                  (car['make'] ?? car['brand'] ?? '')
+                                      .toString();
+                              final model = (car['model'] ?? '').toString();
+                              final title = ('$make $model').trim().isNotEmpty
+                                  ? '$make $model'.trim()
+                                  : (car['title'] ?? 'Vehicle #${car['id']}')
+                                      .toString();
+                              final year =
+                                  (car['year'] ?? car['mfg_year'] ?? '')
+                                      .toString();
+                              final status =
+                                  (car['status'] ?? 'Listed').toString();
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: _isDarkMode
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: _isDarkMode
+                                        ? Colors.white12
+                                        : const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.directions_car_outlined,
+                                      size: 16,
+                                      color: Color(0xFF00A3FF),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        year.isNotEmpty
+                                            ? "$title ($year)"
+                                            : title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: _isDarkMode
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      status,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF10B981),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
@@ -528,9 +713,12 @@ class _UsersScreenState extends State<UsersScreen> {
       initials = (nameWords[0][0] + nameWords[1][0]).toUpperCase();
     }
 
+    final mutedColor =
+        _isDarkMode ? Colors.grey.shade400 : const Color(0xFF64748B);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(14),
@@ -540,23 +728,24 @@ class _UsersScreenState extends State<UsersScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: _isDarkMode ? 0.22 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Row 1: Avatar + (Name & City & Joined) + Status Badge
+          // Row 1: Avatar + (Name, Location, Phone) + (Serial & Status Badge)
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Circular Avatar
               Container(
                 width: 42,
                 height: 42,
+                margin: const EdgeInsets.only(top: 2),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: _isDarkMode
@@ -581,7 +770,7 @@ class _UsersScreenState extends State<UsersScreen> {
               ),
               const SizedBox(width: 12),
 
-              // User Name, City Chip & Joined Date
+              // User Name, Location Text & Phone Number
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -597,121 +786,22 @@ class _UsersScreenState extends State<UsersScreen> {
                               ? Colors.white
                               : const Color(0xFF0F172A),
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: _isDarkMode
-                                ? const Color(0xFF0F172A)
-                                : const Color(0xFFEFF6FF),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: _isDarkMode
-                                  ? const Color(0xFF334155)
-                                  : const Color(0xFFDBEAFE),
-                            ),
-                          ),
-                          child: Text(
-                            user.city,
-                            style: GoogleFonts.poppins(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF2563EB),
-                            ),
-                          ),
-                        ),
-                        Text(
-                          "Joined ${user.registrationDate}",
-                          style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            color: _isDarkMode
-                                ? Colors.grey.shade400
-                                : const Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // Serial Number & Status Badge
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    "No. $sn",
-                    style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: _isDarkMode
-                          ? Colors.grey.shade400
-                          : const Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 9, vertical: 3.5),
-                    decoration: BoxDecoration(
-                      color: user.status == "Active"
-                          ? const Color(0xFF0F766E)
-                          : const Color(0xFFDC2626),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      user.status,
-                      style: GoogleFonts.poppins(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Divider
-          Divider(
-            height: 1,
-            thickness: 1,
-            color:
-                _isDarkMode ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-          ),
-          const SizedBox(height: 10),
-
-          // Row 2: Phone & Email with Icons + Delete Button
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Phone Row
+                    const SizedBox(height: 4),
                     Row(
                       children: [
                         Icon(
-                          Icons.phone_outlined,
+                          Icons.location_on_outlined,
                           size: 14,
-                          color: _isDarkMode
-                              ? const Color(0xFF60A5FA)
-                              : const Color(0xFF0284C7),
+                          color: mutedColor,
                         ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            user.phone,
+                            user.city,
                             style: GoogleFonts.poppins(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
@@ -725,27 +815,28 @@ class _UsersScreenState extends State<UsersScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    // Email Row
+                    const SizedBox(height: 5),
                     Row(
                       children: [
                         Icon(
-                          Icons.mail_outline_rounded,
-                          size: 14,
+                          Icons.phone_outlined,
+                          size: 13.5,
                           color: _isDarkMode
-                              ? Colors.grey.shade400
-                              : const Color(0xFF64748B),
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF0284C7),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
                         Expanded(
                           child: Text(
-                            user.email,
+                            user.phone,
                             style: GoogleFonts.poppins(
-                              fontSize: 11.5,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                               color: _isDarkMode
-                                  ? Colors.grey.shade400
-                                  : const Color(0xFF64748B),
+                                  ? Colors.white70
+                                  : const Color(0xFF334155),
                             ),
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -754,6 +845,118 @@ class _UsersScreenState extends State<UsersScreen> {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
+
+              // Serial Number & Status Badge
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    "No. $sn",
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: mutedColor,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  InkWell(
+                    onTap: () => _toggleUserStatus(user),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: user.status == "Active"
+                            ? const Color(0xFF0F766E)
+                            : const Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        user.status,
+                        style: GoogleFonts.poppins(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Divider
+          Divider(
+            height: 1,
+            thickness: 1,
+            color:
+                _isDarkMode ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+          ),
+          const SizedBox(height: 10),
+
+          // Row 2: Email + Joined Date (Left) & Delete Button (Right)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Email Row (at phone's previous position)
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.mail_outline_rounded,
+                          size: 14,
+                          color: mutedColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            user.email,
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: _isDarkMode
+                                  ? Colors.white70
+                                  : const Color(0xFF334155),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    // Joined Date Row (moved down)
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 13,
+                          color: mutedColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            "Joined ${user.registrationDate}",
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              color: mutedColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
 
               // Delete Action Button
               InkWell(

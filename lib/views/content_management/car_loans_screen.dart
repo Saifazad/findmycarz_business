@@ -86,6 +86,42 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
     }
   }
 
+  Future<void> _toggleLoanStatus(CarLoanContentItem item) async {
+    try {
+      final vm = context.read<CmsViewModel>();
+      final updated = await vm.toggleCarLoanStatus(item);
+      if (!mounted) return;
+      if (updated != null) {
+        setState(() {
+          item.isActive = updated;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              updated ? "Status updated to Active" : "Status updated to Inactive",
+            ),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Failed to update status."),
+            backgroundColor: Color(0xFFEF4D56),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Failed to update status: $e"),
+          backgroundColor: const Color(0xFFEF4D56),
+        ),
+      );
+    }
+  }
+
   void _deleteLoanContent(CarLoanContentItem item) {
     showDialog(
       context: context,
@@ -177,18 +213,41 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    onPressed: () {
-                      setState(() {
-                        _loanContents.removeWhere((l) => l.id == item.id);
-                      });
-                      _pagingController.refresh();
+                    onPressed: () async {
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Loan content deleted successfully!"),
-                          backgroundColor: Color(0xFFEF4D56),
-                        ),
-                      );
+                      try {
+                        final vm = context.read<CmsViewModel>();
+                        final success = await vm.deleteCarLoan(item.id);
+                        if (!mounted) return;
+                        if (success) {
+                          setState(() {
+                            _loanContents.removeWhere((l) => l.id == item.id);
+                          });
+                          _pagingController.refresh();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content:
+                                  Text("Loan content deleted successfully!"),
+                              backgroundColor: Color(0xFFEF4D56),
+                            ),
+                          );
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text("Failed to delete loan content."),
+                              backgroundColor: Color(0xFFEF4D56),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text("Failed to delete loan content: $e"),
+                            backgroundColor: const Color(0xFFEF4D56),
+                          ),
+                        );
+                      }
                     },
                     child: Text(
                       "Delete",
@@ -221,7 +280,7 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
         elevation: 0.5,
         leading: CustomBackButton(isDarkMode: _isDarkMode),
         title: Text(
-          "Car Loans",
+          "Manage Car Loans",
           style: GoogleFonts.poppins(
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -334,32 +393,6 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      height: 38,
-                      child: ElevatedButton.icon(
-                        onPressed: _openAddLoanScreen,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        icon: const Icon(Icons.add,
-                            size: 16, color: Colors.white),
-                        label: Text(
-                          "Add New",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ],
@@ -443,6 +476,19 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
             ),
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: const Color(0xFF003366),
+        icon: const Icon(Icons.add, color: Colors.white),
+        label: Text(
+          "Add new loan content",
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+            color: Colors.white,
+          ),
+        ),
+        onPressed: _openAddLoanScreen,
       ),
     );
   }
@@ -552,23 +598,27 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
               const Spacer(),
 
               // Active / Inactive Badge
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                decoration: BoxDecoration(
-                  color: item.isActive
-                      ? AppColors.chipActiveBg
-                      : AppColors.chipInactiveBg,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  item.isActive ? "Active" : "Inactive",
-                  style: GoogleFonts.poppins(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
+              InkWell(
+                onTap: () => _toggleLoanStatus(item),
+                borderRadius: BorderRadius.circular(4),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                  decoration: BoxDecoration(
                     color: item.isActive
-                        ? AppColors.chipActiveText
-                        : AppColors.chipInactiveText,
+                        ? AppColors.chipActiveBg
+                        : AppColors.chipInactiveBg,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    item.isActive ? "Active" : "Inactive",
+                    style: GoogleFonts.poppins(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                      color: item.isActive
+                          ? AppColors.chipActiveText
+                          : AppColors.chipInactiveText,
+                    ),
                   ),
                 ),
               ),

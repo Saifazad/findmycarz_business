@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/administrator_meta_model.dart';
 import '../../models/administrator_model.dart';
 import '../../models/crm_role_model.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/app_date_picker_theme.dart';
 
 // Modularized Components, Modals & Steps
@@ -82,6 +84,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
   String? _passbookPath;
 
   final List<String> _extraDocuments = [];
+  final Map<String, int> _extraDocIdsByName = {};
 
   // 4. Outward Payout Matrix (Bank x Loan Category Rates)
   // Map<BankId, Map<CategoryCode, TextEditingController>>
@@ -191,20 +194,20 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final vm = context.read<AdministratorsViewModel>();
-      if (vm.metaOptions == null) {
-        vm.fetchMetaOptions();
-      }
-      if (vm.administrators.isEmpty) {
-        vm.fetchAdministrators();
-      }
-      if (vm.roles.isEmpty) {
-        vm.fetchRoles();
-      }
-      if (widget.initialAdmin != null) {
-        _loadExistingAdministratorDetails(widget.initialAdmin!.id);
-      }
+      _refreshFormData();
     });
+  }
+
+  Future<void> _refreshFormData() async {
+    final vm = context.read<AdministratorsViewModel>();
+    await Future.wait(<Future<void>>[
+      vm.fetchMetaOptions(),
+      vm.fetchAdministrators(),
+      vm.fetchRoles(),
+    ]);
+    if (mounted && widget.initialAdmin != null) {
+      await _loadExistingAdministratorDetails(widget.initialAdmin!.id);
+    }
   }
 
   void _parseAndSetModularAccess(dynamic modularAccessData) {
@@ -427,7 +430,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
     if (mounted) setState(() {});
   }
 
-  void _loadExistingAdministratorDetails(int id) async {
+  Future<void> _loadExistingAdministratorDetails(int id) async {
     final vm = context.read<AdministratorsViewModel>();
 
     // Ensure meta options and roles are loaded so modules can be mapped
@@ -548,9 +551,14 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
             _passbookUploaded = true;
             _passbookUrl = url;
           } else {
-            final extraName = d['document_name'] ?? d['name'] ?? 'Document';
-            if (!_extraDocuments.contains(extraName.toString())) {
-              _extraDocuments.add(extraName.toString());
+            final extraName =
+                (d['document_name'] ?? d['name'] ?? 'Document').toString();
+            final docId = int.tryParse((d['id'] ?? '').toString());
+            if (docId != null && docId > 0) {
+              _extraDocIdsByName[extraName] = docId;
+            }
+            if (!_extraDocuments.contains(extraName)) {
+              _extraDocuments.add(extraName);
             }
           }
         }
@@ -1313,6 +1321,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeViewModel>();
     final vm = context.watch<AdministratorsViewModel>();
     final meta = vm.metaOptions;
     final admins = vm.administrators;
@@ -1328,7 +1337,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: context.scaffoldBg,
         appBar: AppBar(
           title: Text(
             widget.initialAdmin != null
@@ -1337,12 +1346,12 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
             style: GoogleFonts.poppins(
               fontWeight: FontWeight.w700,
               fontSize: 17,
-              color: const Color(0xFF0F172A),
+              color: context.textPrimary,
             ),
           ),
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                size: 18, color: Color(0xFF0F172A)),
+            icon: Icon(Icons.arrow_back_ios_new_rounded,
+                size: 18, color: context.textPrimary),
             onPressed: () {
               if (_currentStep > 0) {
                 _goToStep(_currentStep - 1);
@@ -1351,14 +1360,14 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
               }
             },
           ),
-          backgroundColor: Colors.white,
+          backgroundColor: context.appBarBg,
           elevation: 0.5,
           actions: [
             Container(
               margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF003366).withValues(alpha: 0.08),
+                color: context.accentBlue.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
@@ -1366,7 +1375,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
                 style: GoogleFonts.poppins(
                   fontWeight: FontWeight.w700,
                   fontSize: 11,
-                  color: const Color(0xFF003366),
+                  color: context.accentBlue,
                 ),
               ),
             ),
@@ -1398,7 +1407,11 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
 
             // 📄 Step-by-Step Page View
             Expanded(
-              child: PageView(
+              child: RefreshIndicator(
+                color: const Color(0xFF003366),
+                notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+                onRefresh: _refreshFormData,
+                child: PageView(
                 controller: _pageController,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
@@ -1493,8 +1506,36 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
                     extraDocuments: _extraDocuments,
                     onAddExtraDocument: () => setState(() => _extraDocuments
                         .add("Extra Document #${_extraDocuments.length + 1}")),
-                    onRemoveExtraDocument: (doc) =>
-                        setState(() => _extraDocuments.remove(doc)),
+                    onRemoveExtraDocument: (doc) async {
+                      final docId = _extraDocIdsByName[doc];
+                      if (docId != null && docId > 0) {
+                        final ok = await context
+                            .read<AdministratorsViewModel>()
+                            .deleteDocument(docId);
+                        if (!mounted) return;
+                        if (ok) {
+                          setState(() {
+                            _extraDocIdsByName.remove(doc);
+                            _extraDocuments.remove(doc);
+                          });
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text("Document removed"),
+                              backgroundColor: Color(0xFF10B981),
+                            ),
+                          );
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text("Failed to delete server document"),
+                              backgroundColor: Color(0xFFEF4444),
+                            ),
+                          );
+                        }
+                      } else {
+                        setState(() => _extraDocuments.remove(doc));
+                      }
+                    },
                   ),
                   Step4PayoutMatrixTab(
                     banks: meta?.payoutBanks ?? [],
@@ -1540,6 +1581,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
                   ),
                 ],
               ),
+            ),
             ),
           ],
         ),

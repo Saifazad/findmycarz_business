@@ -10,12 +10,12 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -48,7 +48,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                   ),
                   const Spacer(),
@@ -57,7 +57,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                         ? Icons.keyboard_arrow_down_rounded
                         : Icons.keyboard_arrow_up_rounded,
                     size: 22,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ],
               ),
@@ -65,7 +65,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
           ),
 
           if (_bodyTypeExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Search Bar: Find body type...
             Padding(
@@ -75,31 +75,31 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 onChanged: (_) => setState(() {}),
                 style: GoogleFonts.poppins(
                   fontSize: 13,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: "Find body type...",
                   hintStyle: GoogleFonts.poppins(
                     fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
+                    color: context.textMuted,
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
                   ),
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: context.inputBg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF003366)),
+                    borderSide: BorderSide(color: context.accentBlue),
                   ),
                   isDense: true,
                 ),
@@ -117,7 +117,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           "No body type found",
                           style: GoogleFonts.poppins(
                             fontSize: 13,
-                            color: const Color(0xFF94A3B8),
+                            color: context.textMuted,
                           ),
                         ),
                       ),
@@ -126,10 +126,10 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       shrinkWrap: true,
                       padding: EdgeInsets.zero,
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const Divider(
+                      separatorBuilder: (_, __) => Divider(
                         height: 1,
                         thickness: 1,
-                        color: Color(0xFFF1F5F9),
+                        color: context.borderColor,
                       ),
                       itemBuilder: (ctx, i) {
                         final bt = filtered[i];
@@ -139,7 +139,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     ),
             ),
 
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Footer Button: + Add Body Type
             InkWell(
@@ -157,7 +157,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: context.surfaceBg,
                   borderRadius: _isAddingBodyType
                       ? BorderRadius.zero
                       : const BorderRadius.vertical(
@@ -176,7 +176,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
 
             // Inline Add Body Type Form (Matching Image)
             if (_isAddingBodyType) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, thickness: 1, color: context.borderColor),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
@@ -189,7 +189,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: context.textPrimary,
                           ),
                         ),
                         Text(
@@ -197,7 +197,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: context.accentBlue,
                           ),
                         ),
                       ],
@@ -269,14 +269,14 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                                   style: GoogleFonts.poppins(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF1E293B),
+                                    color: context.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                const Icon(
+                                Icon(
                                   Icons.close_rounded,
                                   size: 16,
-                                  color: Color(0xFF94A3B8),
+                                  color: context.textMuted,
                                 ),
                               ],
                             ),
@@ -289,7 +289,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
+                        color: context.accentBlue,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -297,25 +297,25 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             width: 44,
                             height: double.infinity,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
+                                right: BorderSide(color: context.borderColor),
                               ),
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: context.textMuted,
                             ),
                           ),
                           Expanded(
@@ -323,13 +323,13 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                               controller: _newBodyTypeNameCtrl,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: context.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "Name",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: context.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -524,7 +524,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: context.borderColor),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Center(
@@ -552,10 +552,10 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                   fontSize: 13.5,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
+                      ? context.textMuted
+                      : context.textPrimary,
                   decoration: isHidden ? TextDecoration.lineThrough : null,
-                  decorationColor: const Color(0xFF94A3B8),
+                  decorationColor: context.textMuted,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -642,7 +642,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
         return StatefulBuilder(
           builder: (ctx, setDState) {
             return Dialog(
-              backgroundColor: Colors.white,
+              backgroundColor: ctx.cardBg,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -660,7 +660,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: ctx.textPrimary,
                           ),
                         ),
                         Text(
@@ -668,7 +668,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: ctx.accentBlue,
                           ),
                         ),
                       ],
@@ -758,7 +758,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
+                        color: ctx.accentBlue,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -766,25 +766,25 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: ctx.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: ctx.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             width: 44,
                             height: double.infinity,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
+                                right: BorderSide(color: ctx.borderColor),
                               ),
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: ctx.textMuted,
                             ),
                           ),
                           Expanded(
@@ -792,13 +792,13 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                               controller: editCtrl,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: ctx.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "Name",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: ctx.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -819,25 +819,84 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final newName = editCtrl.text.trim();
-                            if (newName.isNotEmpty) {
-                              setState(() {
-                                final idx = _bodyTypes.indexOf(bt);
-                                if (idx != -1) {
-                                  _bodyTypes[idx] = newName;
-                                }
-                                if (_selectedBodyType == bt) {
-                                  _selectedBodyType = newName;
-                                }
-                                if (_hiddenBodyTypes.contains(bt)) {
-                                  _hiddenBodyTypes.remove(bt);
-                                  _hiddenBodyTypes.add(newName);
-                                }
-                              });
-                              onUpdated?.call();
+                            final messenger = ScaffoldMessenger.of(context);
+                            final vm = context.read<InventoryViewModel>();
+                            if (newName.isEmpty) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Please enter Body Type Name."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            final id =
+                                _bodyTypeIdsByName[bt.toLowerCase()] ?? '';
+                            if (id.isEmpty) {
+                              Navigator.pop(ctx);
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Body Type ID not found."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
                             }
                             Navigator.pop(ctx);
+                            try {
+                              final ok = await vm.updateMasterBodyType(
+                                id: id,
+                                name: newName,
+                              );
+                              if (!mounted) return;
+                              if (ok) {
+                                setState(() {
+                                  final idx = _bodyTypes.indexOf(bt);
+                                  if (idx != -1) {
+                                    _bodyTypes[idx] = newName;
+                                  }
+                                  if (_selectedBodyType == bt) {
+                                    _selectedBodyType = newName;
+                                  }
+                                  if (_hiddenBodyTypes.contains(bt)) {
+                                    _hiddenBodyTypes.remove(bt);
+                                    _hiddenBodyTypes.add(newName);
+                                  }
+                                  _bodyTypeIdsByName.remove(bt.toLowerCase());
+                                  _bodyTypeIdsByName[newName.toLowerCase()] =
+                                      id;
+                                });
+                                await _loadMasterBodyTypes();
+                                onUpdated?.call();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        "Body Type updated to '$newName'!"),
+                                    backgroundColor: const Color(0xFF008844),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content:
+                                        Text("Failed to update body type."),
+                                    backgroundColor: Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(e
+                                      .toString()
+                                      .replaceFirst('Exception: ', '')),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF14B8A6),
@@ -895,7 +954,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -903,7 +962,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: const Color(0xFFDC2626).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.delete_outline_rounded,
@@ -915,7 +974,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
             ],
@@ -924,7 +983,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
             "Are you sure you want to remove \"$bt\"? This action cannot be undone.",
             style: GoogleFonts.poppins(
               fontSize: 13,
-              color: const Color(0xFF475569),
+              color: ctx.textSecondary,
             ),
           ),
           actions: [
@@ -932,7 +991,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                style: GoogleFonts.poppins(color: ctx.textMuted),
               ),
             ),
             ElevatedButton(
@@ -1012,7 +1071,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -1020,7 +1079,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCFCE7),
+                  color: const Color(0xFF059669).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.add_rounded,
@@ -1032,7 +1091,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
             ],
@@ -1046,7 +1105,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
+                  color: ctx.textMuted,
                 ),
               ),
               const SizedBox(height: 6),
@@ -1055,17 +1114,23 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 autofocus: true,
                 style: GoogleFonts.poppins(
                   fontSize: 13.5,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: "e.g. CONVERTIBLE, VAN...",
                   hintStyle: GoogleFonts.poppins(
                     fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
+                    color: ctx.textMuted,
                   ),
+                  filled: true,
+                  fillColor: ctx.inputBg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(color: ctx.borderColor),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: ctx.borderColor),
                   ),
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
@@ -1078,7 +1143,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                style: GoogleFonts.poppins(color: ctx.textMuted),
               ),
             ),
             ElevatedButton(
@@ -1159,15 +1224,24 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
       return name.contains(search);
     }).toList();
 
+    final hasColorError = _validatedSteps.contains(3) &&
+        (_selectedExteriorColor.trim().isEmpty ||
+            _selectedExteriorColor == "Select");
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: hasColorError
+              ? const Color(0xFFDC2626)
+              : context.borderColor,
+          width: hasColorError ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -1203,7 +1277,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
+                            color: context.textPrimary,
                           ),
                         ),
                         TextSpan(
@@ -1223,7 +1297,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                         ? Icons.keyboard_arrow_down_rounded
                         : Icons.keyboard_arrow_up_rounded,
                     size: 22,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ],
               ),
@@ -1231,7 +1305,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
           ),
 
           if (_exteriorColorExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Search Bar: Find color...
             Padding(
@@ -1241,31 +1315,31 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 onChanged: (_) => setState(() {}),
                 style: GoogleFonts.poppins(
                   fontSize: 13,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: "Find color...",
                   hintStyle: GoogleFonts.poppins(
                     fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
+                    color: context.textMuted,
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
                   ),
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: context.inputBg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF003366)),
+                    borderSide: BorderSide(color: context.accentBlue),
                   ),
                   isDense: true,
                 ),
@@ -1283,7 +1357,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           "No color found",
                           style: GoogleFonts.poppins(
                             fontSize: 13,
-                            color: const Color(0xFF94A3B8),
+                            color: context.textMuted,
                           ),
                         ),
                       ),
@@ -1292,10 +1366,10 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       shrinkWrap: true,
                       padding: EdgeInsets.zero,
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const Divider(
+                      separatorBuilder: (_, __) => Divider(
                         height: 1,
                         thickness: 1,
-                        color: Color(0xFFF1F5F9),
+                        color: context.borderColor,
                       ),
                       itemBuilder: (ctx, i) {
                         final item = filtered[i];
@@ -1313,7 +1387,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     ),
             ),
 
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Footer Button: + Add Color
             InkWell(
@@ -1331,7 +1405,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: context.surfaceBg,
                   borderRadius: _isAddingExteriorColor
                       ? BorderRadius.zero
                       : const BorderRadius.vertical(
@@ -1350,7 +1424,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
 
             // Inline Add Color Form (Matching Image: media_1795420672799_121eec9c.png)
             if (_isAddingExteriorColor) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, thickness: 1, color: context.borderColor),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
@@ -1465,7 +1539,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
+                        color: context.accentBlue,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1473,25 +1547,25 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             width: 44,
                             height: double.infinity,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
+                                right: BorderSide(color: context.borderColor),
                               ),
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(
+                            child: Icon(
                               Icons.colorize_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: context.textMuted,
                             ),
                           ),
                           Expanded(
@@ -1499,13 +1573,13 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                               controller: _newExteriorColorCodeCtrl,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: context.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "#000000",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: context.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -1527,7 +1601,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
+                        color: context.accentBlue,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1535,25 +1609,25 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             width: 44,
                             height: double.infinity,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
+                                right: BorderSide(color: context.borderColor),
                               ),
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: context.textMuted,
                             ),
                           ),
                           Expanded(
@@ -1561,13 +1635,13 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                               controller: _newExteriorColorNameCtrl,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: context.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "Name",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: context.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -1774,10 +1848,10 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                   fontSize: 13.5,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
+                      ? context.textMuted
+                      : context.textPrimary,
                   decoration: isHidden ? TextDecoration.lineThrough : null,
-                  decorationColor: const Color(0xFF94A3B8),
+                  decorationColor: context.textMuted,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1886,7 +1960,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
         return StatefulBuilder(
           builder: (ctx, setDState) {
             return Dialog(
-              backgroundColor: Colors.white,
+              backgroundColor: ctx.cardBg,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -1904,7 +1978,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: ctx.textPrimary,
                           ),
                         ),
                         Text(
@@ -1912,7 +1986,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: ctx.accentBlue,
                           ),
                         ),
                       ],
@@ -1988,7 +2062,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
+                        color: ctx.accentBlue,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1996,25 +2070,25 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: ctx.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: ctx.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             width: 44,
                             height: double.infinity,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
+                                right: BorderSide(color: ctx.borderColor),
                               ),
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(
+                            child: Icon(
                               Icons.colorize_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: ctx.textMuted,
                             ),
                           ),
                           Expanded(
@@ -2022,13 +2096,13 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                               controller: codeCtrl,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: ctx.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "#000000",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: ctx.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -2050,7 +2124,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF4338CA),
+                        color: ctx.accentBlue,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -2058,25 +2132,25 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: ctx.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: ctx.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             width: 44,
                             height: double.infinity,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               border: Border(
-                                right: BorderSide(color: Color(0xFFE2E8F0)),
+                                right: BorderSide(color: ctx.borderColor),
                               ),
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: ctx.textMuted,
                             ),
                           ),
                           Expanded(
@@ -2084,13 +2158,13 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                               controller: nameCtrl,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: ctx.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "Color Name",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: ctx.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -2111,32 +2185,90 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final newName = nameCtrl.text.trim();
                             final newCode = codeCtrl.text.trim();
-                            if (newName.isNotEmpty) {
-                              setState(() {
-                                for (var c in _exteriorColors) {
-                                  if (c["name"] == name) {
-                                    c["name"] = newName;
-                                    if (newCode.isNotEmpty) {
-                                      c["code"] = newCode;
-                                      c["color"] = _parseHexColor(newCode);
-                                    }
-                                    break;
-                                  }
-                                }
-                                if (_selectedExteriorColor == name) {
-                                  _selectedExteriorColor = newName;
-                                }
-                                if (_hiddenExteriorColors.contains(name)) {
-                                  _hiddenExteriorColors.remove(name);
-                                  _hiddenExteriorColors.add(newName);
-                                }
-                              });
-                              onUpdated?.call();
+                            final messenger = ScaffoldMessenger.of(context);
+                            final vm = context.read<InventoryViewModel>();
+                            if (newName.isEmpty) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Please enter Color Name."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            final id =
+                                _colorIdsByName[name.toLowerCase()] ?? '';
+                            if (id.isEmpty) {
+                              Navigator.pop(ctx);
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Color ID not found."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
                             }
                             Navigator.pop(ctx);
+                            try {
+                              final ok = await vm.updateMasterColor(
+                                id: id,
+                                name: newName,
+                                colorCode: newCode.isNotEmpty ? newCode : null,
+                              );
+                              if (!mounted) return;
+                              if (ok) {
+                                setState(() {
+                                  for (var c in _exteriorColors) {
+                                    if (c["name"] == name) {
+                                      c["name"] = newName;
+                                      if (newCode.isNotEmpty) {
+                                        c["code"] = newCode;
+                                        c["color"] = _parseHexColor(newCode);
+                                      }
+                                      break;
+                                    }
+                                  }
+                                  if (_selectedExteriorColor == name) {
+                                    _selectedExteriorColor = newName;
+                                  }
+                                  if (_hiddenExteriorColors.contains(name)) {
+                                    _hiddenExteriorColors.remove(name);
+                                    _hiddenExteriorColors.add(newName);
+                                  }
+                                  _colorIdsByName.remove(name.toLowerCase());
+                                  _colorIdsByName[newName.toLowerCase()] = id;
+                                });
+                                await _loadMasterColors();
+                                onUpdated?.call();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content:
+                                        Text("Color updated to '$newName'!"),
+                                    backgroundColor: const Color(0xFF008844),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content: Text("Failed to update color."),
+                                    backgroundColor: Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(e
+                                      .toString()
+                                      .replaceFirst('Exception: ', '')),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF14B8A6),
@@ -2194,7 +2326,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -2202,7 +2334,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: const Color(0xFFDC2626).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.delete_outline_rounded,
@@ -2214,7 +2346,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
             ],
@@ -2223,7 +2355,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
             "Are you sure you want to remove \"$name\"? This action cannot be undone.",
             style: GoogleFonts.poppins(
               fontSize: 13,
-              color: const Color(0xFF475569),
+              color: ctx.textSecondary,
             ),
           ),
           actions: [
@@ -2231,19 +2363,61 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                style: GoogleFonts.poppins(color: ctx.textMuted),
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _exteriorColors.removeWhere((c) => c["name"] == name);
-                  if (_selectedExteriorColor == name) {
-                    _selectedExteriorColor = "Select";
-                  }
-                });
-                onDeleted?.call();
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                final id = _colorIdsByName[name.toLowerCase()] ?? '';
+                if (id.isEmpty) {
+                  Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text("Color ID not found."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(ctx);
+                try {
+                  final ok = await vm.deleteMasterColor(id);
+                  if (!mounted) return;
+                  if (ok) {
+                    setState(() {
+                      _exteriorColors.removeWhere((c) => c["name"] == name);
+                      if (_selectedExteriorColor == name) {
+                        _selectedExteriorColor = "Select";
+                      }
+                      _colorIdsByName.remove(name.toLowerCase());
+                    });
+                    await _loadMasterColors();
+                    onDeleted?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text("Color '$name' deleted successfully!"),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to delete color."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
@@ -2268,7 +2442,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -2276,7 +2450,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCFCE7),
+                  color: const Color(0xFF059669).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.add_rounded,
@@ -2288,7 +2462,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
             ],
@@ -2302,7 +2476,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
+                  color: ctx.textMuted,
                 ),
               ),
               const SizedBox(height: 6),
@@ -2311,17 +2485,23 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 autofocus: true,
                 style: GoogleFonts.poppins(
                   fontSize: 13.5,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: "e.g. Bronze, Maroon...",
                   hintStyle: GoogleFonts.poppins(
                     fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
+                    color: ctx.textMuted,
                   ),
+                  filled: true,
+                  fillColor: ctx.inputBg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(color: ctx.borderColor),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: ctx.borderColor),
                   ),
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
@@ -2432,7 +2612,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -2440,11 +2620,11 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: ctx.accentBlue.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.preview_rounded,
-                    color: Color(0xFF2563EB), size: 20),
+                child: Icon(Icons.preview_rounded,
+                    color: ctx.accentBlue, size: 20),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -2453,7 +2633,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                   style: GoogleFonts.poppins(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                    color: ctx.textPrimary,
                   ),
                 ),
               ),
@@ -2470,12 +2650,12 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
-                "UID: ${widget.carUid} â€¢ Status: $_publishingStatus",
+                "UID: ${widget.carUid} • Status: $_publishingStatus",
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -2484,27 +2664,27 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
               ),
               const SizedBox(height: 10),
               Text(
-                "Asking Price: â‚¹${_askingPriceCtrl.text.isNotEmpty ? _askingPriceCtrl.text : 'N/A'}",
+                "Asking Price: ₹${_askingPriceCtrl.text.isNotEmpty ? _askingPriceCtrl.text : 'N/A'}",
                 style: GoogleFonts.poppins(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF003366),
+                  color: ctx.accentBlue,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                "Location: $_location â€¢ Homepage: $_homepageVisibility",
+                "Location: $_location • Homepage: $_homepageVisibility",
                 style: GoogleFonts.poppins(
                   fontSize: 12,
-                  color: const Color(0xFF64748B),
+                  color: ctx.textMuted,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                "Features: ${_selectedFeatures.isNotEmpty ? _selectedFeatures.length : 0} selected â€¢ Photos: ${_uploadedImages.length}/20",
+                "Features: ${_selectedFeatures.isNotEmpty ? _selectedFeatures.length : 0} selected • Photos: ${_uploadedImages.length}/20",
                 style: GoogleFonts.poppins(
                   fontSize: 12,
-                  color: const Color(0xFF64748B),
+                  color: ctx.textMuted,
                 ),
               ),
             ],
@@ -2516,7 +2696,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 "Close",
                 style: GoogleFonts.poppins(
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF003366),
+                  color: ctx.accentBlue,
                 ),
               ),
             ),
@@ -2530,7 +2710,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -2550,12 +2730,12 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: ctx.textPrimary,
                     ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, size: 20),
-                    color: const Color(0xFF0F172A),
+                    color: ctx.textPrimary,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     onPressed: () => Navigator.pop(ctx),
@@ -2563,7 +2743,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                 ],
               ),
               const SizedBox(height: 12),
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, thickness: 1, color: ctx.borderColor),
 
               // Options: Published, Draft, Under Review, Archived (Image 1)
               ..._publishingOptions.map((item) {
@@ -2590,22 +2770,22 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                                     ? FontWeight.w600
                                     : FontWeight.w400,
                                 color: isSelected
-                                    ? const Color(0xFF2563EB)
-                                    : const Color(0xFF0F172A),
+                                    ? ctx.accentBlue
+                                    : ctx.textPrimary,
                               ),
                             ),
                             if (isSelected)
-                              const Icon(
+                              Icon(
                                 Icons.check_circle,
                                 size: 20,
-                                color: Color(0xFF2563EB),
+                                color: ctx.accentBlue,
                               ),
                           ],
                         ),
                       ),
                     ),
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+                    Divider(
+                        height: 1, thickness: 1, color: ctx.borderColor),
                   ],
                 );
               }),
@@ -2617,84 +2797,15 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
   }
 
   void _showLocationPicker() {
-    final locations = [
-      "Dehradun (UK-07)",
-      "Delhi NCR",
-      "Haridwar (UK-08)",
-      "Rishikesh (UK-14)",
-      "Noida (UP-16)",
-      "Gurgaon (HR-26)",
-      "Chandigarh",
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    if (_locationOptions.isNotEmpty) {
+      _openSearchableLocationSheet();
+      return;
+    }
+    _loadPublishingOptions();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Loading locations from server..."),
       ),
-      builder: (ctx) {
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.45,
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Select Location",
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: locations.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (ctx, i) {
-                    final loc = locations[i];
-                    final isSelected = _location == loc;
-                    return ListTile(
-                      title: Text(
-                        loc,
-                        style: GoogleFonts.poppins(
-                          fontSize: 13.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.normal,
-                          color: isSelected
-                              ? const Color(0xFF2563EB)
-                              : const Color(0xFF0F172A),
-                        ),
-                      ),
-                      trailing: isSelected
-                          ? const Icon(Icons.check_circle,
-                              color: Color(0xFF2563EB))
-                          : null,
-                      onTap: () {
-                        setState(() => _location = loc);
-                        Navigator.pop(ctx);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 
@@ -2702,7 +2813,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
     final options = ["Show", "Hide"];
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -2721,7 +2832,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: ctx.textPrimary,
                     ),
                   ),
                   IconButton(
@@ -2744,12 +2855,12 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                       fontWeight:
                           isSelected ? FontWeight.w600 : FontWeight.normal,
                       color: isSelected
-                          ? const Color(0xFF2563EB)
-                          : const Color(0xFF0F172A),
+                          ? ctx.accentBlue
+                          : ctx.textPrimary,
                     ),
                   ),
                   trailing: isSelected
-                      ? const Icon(Icons.check_circle, color: Color(0xFF2563EB))
+                      ? Icon(Icons.check_circle, color: ctx.accentBlue)
                       : null,
                   onTap: () {
                     setState(() => _homepageVisibility = opt);
@@ -2767,7 +2878,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
   void _showSchedulePicker() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -2786,7 +2897,7 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: ctx.textPrimary,
                     ),
                   ),
                   IconButton(
@@ -2806,12 +2917,12 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                         ? FontWeight.w600
                         : FontWeight.normal,
                     color: _scheduleOption == "Immediately"
-                        ? const Color(0xFF2563EB)
-                        : const Color(0xFF0F172A),
+                        ? ctx.accentBlue
+                        : ctx.textPrimary,
                   ),
                 ),
                 trailing: _scheduleOption == "Immediately"
-                    ? const Icon(Icons.check_circle, color: Color(0xFF2563EB))
+                    ? Icon(Icons.check_circle, color: ctx.accentBlue)
                     : null,
                 onTap: () {
                   setState(() => _scheduleOption = "Immediately");
@@ -2827,12 +2938,12 @@ extension _AddCarBodyColorPart on _AddCarScreenState {
                         ? FontWeight.w600
                         : FontWeight.normal,
                     color: _scheduleOption != "Immediately"
-                        ? const Color(0xFF2563EB)
-                        : const Color(0xFF0F172A),
+                        ? ctx.accentBlue
+                        : ctx.textPrimary,
                   ),
                 ),
-                trailing: const Icon(Icons.calendar_month_outlined,
-                    color: Color(0xFF64748B)),
+                trailing: Icon(Icons.calendar_month_outlined,
+                    color: ctx.textMuted),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final picked = await showDatePicker(

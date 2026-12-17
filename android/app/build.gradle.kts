@@ -36,6 +36,9 @@ android {
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
         }
+        getByName("profile") {
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 }
 

@@ -52,7 +52,11 @@ class AdminProfileModel {
       altPhone: json['alt_phone']?.toString(),
       gender: json['gender']?.toString(),
       dob: json['dob']?.toString(),
-      image: json['image']?.toString(),
+      image: (json['image_url'] ??
+              json['image'] ??
+              json['profile_image_url'] ??
+              json['profile_image'])
+          ?.toString(),
       role: json['role'] is Map<String, dynamic>
           ? AdminRoleInfo.fromJson(json['role'])
           : null,

@@ -22,6 +22,7 @@ class TestimonialsScreen extends StatefulWidget {
 class _TestimonialsScreenState extends State<TestimonialsScreen> {
   bool get _isDarkMode => context.watch<ThemeViewModel>().isDarkMode;
   String _searchQuery = "";
+  final Set<String> _togglingStatusIds = {};
 
   final TextEditingController _searchController = TextEditingController();
 
@@ -69,6 +70,43 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
     );
     if (result == true && mounted) {
       context.read<CmsViewModel>().fetchTestimonials();
+    }
+  }
+
+  Future<void> _toggleTestimonialStatus(TestimonialItem item) async {
+    final targetId = item.id.trim();
+    if (targetId.isEmpty) return;
+
+    setState(() => _togglingStatusIds.add(targetId));
+    try {
+      final updatedActive =
+          await context.read<CmsViewModel>().toggleTestimonialStatus(item);
+      if (!mounted) return;
+      if (updatedActive != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              "Testimonial marked as ${updatedActive ? 'Active' : 'Inactive'}",
+            ),
+            backgroundColor: updatedActive
+                ? const Color(0xFF10B981)
+                : const Color(0xFFEF4D56),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFEF4D56),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _togglingStatusIds.remove(targetId));
+      }
     }
   }
 
@@ -512,52 +550,91 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      // Badges: #S.N. + Active/Inactive
+                                      // Badges: Active/Inactive (Left) + S.N. (Right)
                                       Row(
                                         children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: _isDarkMode
-                                                  ? const Color(0xFF334155)
-                                                  : const Color(0xFFF1F5F9),
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
-                                            ),
-                                            child: Text(
-                                              "#${index + 1}",
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.bold,
-                                                color: _isDarkMode
-                                                    ? Colors.white70
-                                                    : AppColors.text,
-                                              ),
-                                            ),
+                                          Builder(
+                                            builder: (_) {
+                                              final isToggling =
+                                                  _togglingStatusIds
+                                                      .contains(item.id);
+                                              final chipColor = item.isActive
+                                                  ? AppColors.chipActiveText
+                                                  : AppColors.chipInactiveText;
+                                              return InkWell(
+                                                onTap: isToggling
+                                                    ? null
+                                                    : () =>
+                                                        _toggleTestimonialStatus(
+                                                            item),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                child: Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2.5),
+                                                  decoration: BoxDecoration(
+                                                    color: item.isActive
+                                                        ? AppColors.chipActiveBg
+                                                        : AppColors
+                                                            .chipInactiveBg,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            6),
+                                                  ),
+                                                  child: isToggling
+                                                      ? SizedBox(
+                                                          width: 11,
+                                                          height: 11,
+                                                          child:
+                                                              CircularProgressIndicator(
+                                                            strokeWidth: 1.6,
+                                                            color: chipColor,
+                                                          ),
+                                                        )
+                                                      : Text(
+                                                          item.isActive
+                                                              ? "Active"
+                                                              : "Inactive",
+                                                          style: GoogleFonts
+                                                              .poppins(
+                                                            fontSize: 10.5,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: chipColor,
+                                                          ),
+                                                        ),
+                                                ),
+                                              );
+                                            },
                                           ),
-                                          const SizedBox(width: 6),
+                                          const Spacer(),
                                           Container(
                                             padding: const EdgeInsets.symmetric(
                                                 horizontal: 8, vertical: 2),
                                             decoration: BoxDecoration(
-                                              color: item.isActive
-                                                  ? AppColors.chipActiveBg
-                                                  : AppColors.chipInactiveBg,
+                                              color: _isDarkMode
+                                                  ? const Color(0xFF0284C7)
+                                                      .withValues(alpha: 0.2)
+                                                  : const Color(0xFFEFF6FF),
                                               borderRadius:
-                                                  BorderRadius.circular(4),
+                                                  BorderRadius.circular(6),
+                                              border: Border.all(
+                                                color: _isDarkMode
+                                                    ? const Color(0xFF0284C7)
+                                                        .withValues(alpha: 0.4)
+                                                    : const Color(0xFFBFDBFE),
+                                              ),
                                             ),
                                             child: Text(
-                                              item.isActive
-                                                  ? "Active"
-                                                  : "Inactive",
+                                              "${index + 1}",
                                               style: GoogleFonts.poppins(
                                                 fontSize: 10.5,
-                                                fontWeight: FontWeight.bold,
-                                                color: item.isActive
-                                                    ? AppColors.chipActiveText
-                                                    : AppColors
-                                                        .chipInactiveText,
+                                                fontWeight: FontWeight.w700,
+                                                color: _isDarkMode
+                                                    ? const Color(0xFF38BDF8)
+                                                    : const Color(0xFF0284C7),
                                               ),
                                             ),
                                           ),
@@ -570,7 +647,7 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                                         item.name,
                                         style: GoogleFonts.poppins(
                                           fontSize: 13.5,
-                                          fontWeight: FontWeight.bold,
+                                          fontWeight: FontWeight.w700,
                                           color: _isDarkMode
                                               ? Colors.white
                                               : const Color(0xFF0F172A),
@@ -605,7 +682,7 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                                   ? const Color(0xFF334155)
                                   : const Color(0xFFF1F5F9),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
 
                             // Card Footer: Action Label + Action Icons
                             Row(
@@ -614,11 +691,11 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                                 Text(
                                   "Action",
                                   style: GoogleFonts.poppins(
-                                    fontSize: 12,
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                     color: _isDarkMode
-                                        ? Colors.grey.shade400
-                                        : const Color(0xFF64748B),
+                                        ? Colors.white70
+                                        : const Color(0xFF475569),
                                   ),
                                 ),
                                 Row(
@@ -646,27 +723,55 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                                           setState(() {});
                                         }
                                       },
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(4),
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(7),
+                                        decoration: BoxDecoration(
+                                          color: _isDarkMode
+                                              ? const Color(0xFF0284C7)
+                                                  .withValues(alpha: 0.18)
+                                              : const Color(0xFFEFF6FF),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: _isDarkMode
+                                                ? const Color(0xFF0284C7)
+                                                    .withValues(alpha: 0.45)
+                                                : const Color(0xFFBFDBFE),
+                                          ),
+                                        ),
                                         child: Icon(
                                           Icons.edit_outlined,
-                                          size: 18,
+                                          size: 17,
                                           color: _isDarkMode
-                                              ? Colors.grey.shade400
-                                              : const Color(0xFF64748B),
+                                              ? const Color(0xFF38BDF8)
+                                              : const Color(0xFF0284C7),
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: 10),
+                                    const SizedBox(width: 8),
                                     InkWell(
                                       onTap: () => _deleteTestimonial(item),
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(4),
-                                        child: Icon(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(7),
+                                        decoration: BoxDecoration(
+                                          color: _isDarkMode
+                                              ? const Color(0xFFDC2626)
+                                                  .withValues(alpha: 0.18)
+                                              : const Color(0xFFFEF2F2),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: _isDarkMode
+                                                ? const Color(0xFFDC2626)
+                                                    .withValues(alpha: 0.45)
+                                                : const Color(0xFFFECACA),
+                                          ),
+                                        ),
+                                        child: const Icon(
                                           Icons.delete_outline,
-                                          size: 18,
+                                          size: 17,
                                           color: Color(0xFFDC2626),
                                         ),
                                       ),

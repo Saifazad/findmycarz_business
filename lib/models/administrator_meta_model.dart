@@ -3,6 +3,7 @@ class AdministratorMetaModel {
   final List<MetaStateOption> states;
   final List<MetaCityOption> cities;
   final List<MetaModuleOption> modules;
+  final List<MetaModuleOption> rawModules;
   final List<MetaBankOption> payoutBanks;
   final List<MetaCategoryOption> payoutCategories;
 
@@ -11,6 +12,7 @@ class AdministratorMetaModel {
     this.states = const [],
     this.cities = const [],
     this.modules = const [],
+    this.rawModules = const [],
     this.payoutBanks = const [],
     this.payoutCategories = const [],
   });
@@ -19,7 +21,26 @@ class AdministratorMetaModel {
     var rawRoles = json['roles'];
     var rawStates = json['states'];
     var rawCities = json['cities'];
-    var rawModules = json['modules'];
+    final List<MetaModuleOption> parsedRawModules = [];
+    for (final key in const [
+      'modules',
+      'modules_access',
+      'car_modules',
+      'core_modules',
+      'system_modules',
+      'web_modules',
+      'lead_modules',
+    ]) {
+      final rawList = json[key];
+      if (rawList is List) {
+        for (final item in rawList.whereType<Map<String, dynamic>>()) {
+          final opt = MetaModuleOption.fromJson(item);
+          if (opt.id > 0 && !parsedRawModules.any((e) => e.id == opt.id)) {
+            parsedRawModules.add(opt);
+          }
+        }
+      }
+    }
     var rawBanks = json['payout_banks'];
     var rawCats = json['payout_categories'];
 
@@ -42,12 +63,10 @@ class AdministratorMetaModel {
               .map((c) => MetaCityOption.fromJson(c))
               .toList()
           : [],
-      modules: rawModules is List
-          ? MetaModuleOption.filterToWebCrmModules(rawModules
-              .whereType<Map<String, dynamic>>()
-              .map((m) => MetaModuleOption.fromJson(m))
-              .toList())
+      modules: parsedRawModules.isNotEmpty
+          ? MetaModuleOption.filterToWebCrmModules(parsedRawModules)
           : MetaModuleOption.filterToWebCrmModules([]),
+      rawModules: parsedRawModules,
       payoutBanks: rawBanks is List
           ? rawBanks
               .whereType<Map<String, dynamic>>()
@@ -174,7 +193,12 @@ class MetaModuleOption {
   }
 
   factory MetaModuleOption.fromJson(Map<String, dynamic> json) {
-    final rawName = json['name']?.toString() ?? "";
+    final rawName = (json['name'] ??
+            json['module_name'] ??
+            json['title'] ??
+            json['label'] ??
+            '')
+        .toString();
     final norm = rawName
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]'), ' ')

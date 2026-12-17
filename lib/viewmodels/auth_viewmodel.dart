@@ -10,7 +10,8 @@ bool _isModuleMatch(String targetNorm, List<int> targetIds, dynamic key) {
   final id = int.tryParse(key.toString());
   if (id != null && targetIds.contains(id)) return true;
 
-  final k = key.toString().toLowerCase().replaceAll(' ', '_').replaceAll('-', '_');
+  final k =
+      key.toString().toLowerCase().replaceAll(' ', '_').replaceAll('-', '_');
   if (k == targetNorm) return true;
 
   // Domain-specific strict match to avoid false positive substring collisions
@@ -26,7 +27,13 @@ bool _isModuleMatch(String targetNorm, List<int> targetIds, dynamic key) {
         k == 'car_loan' ||
         k == 'used_car_loan' ||
         k == 'new_car_loan' ||
-        k == 'loan_leads';
+        k == 'loan_leads' ||
+        k == 'car_loan_leads' ||
+        k == 'loans' ||
+        k == 'loan' ||
+        k == 'bt_topup_enquiries' ||
+        k == 'refinance_enquiries' ||
+        k == 'sale_purchase_enquiries';
   }
   if (targetNorm == 'loan_against_property') {
     return k == 'loan_against_property' ||
@@ -36,6 +43,7 @@ bool _isModuleMatch(String targetNorm, List<int> targetIds, dynamic key) {
   }
   if (targetNorm == 'owner_listed_cars') {
     return k == 'owner_listed_cars' ||
+        k == 'owner_listed_car' ||
         k == 'owner_cars' ||
         k == 'owner_listed';
   }
@@ -46,12 +54,21 @@ bool _isModuleMatch(String targetNorm, List<int> targetIds, dynamic key) {
         k == 'customer_contact';
   }
   if (targetNorm == 'insurance') {
-    return k == 'insurance' ||
-        k == 'insurances' ||
-        k == 'insurance_leads';
+    return k == 'insurance' || k == 'insurances' || k == 'insurance_leads';
   }
   if (targetNorm == 'blogs') {
     return k == 'blogs' || k == 'blog';
+  }
+  if (targetNorm == 'car_loans_content') {
+    return k == 'car_loans_content' ||
+        k == 'car_loan_content' ||
+    k == 'car_loan_cms' || k == 'car_loans' || k == 'car_loan';
+  }
+  if (targetNorm == 'outward_payout') {
+    return k == 'outward_payout' ||
+        k == 'outward_payouts' ||
+        k == 'payout' ||
+        k == 'payouts';
   }
   if (targetNorm == 'testimonials') {
     return k == 'testimonials' || k == 'testimonial' || k == 'reviews';
@@ -114,14 +131,12 @@ bool checkStaffPermission(dynamic rawAccess, String moduleKey) {
   const Map<String, List<int>> moduleNameToIds = {
     'administrator': [1],
     'blogs': [2],
-    'car_loans': [3, 10],
+    'car_loans': [3, 10, 12, 13, 14],
     'cars': [4],
     'contact': [5],
-    'insurance': [6],
+    'owner_listed_cars': [6, 8],
     'loan_against_property': [7, 11],
-    'owner_listed_cars': [8],
-    'testimonials': [9],
-    'users': [12],
+    'car_loans_content': [9],
   };
 
   final targetNorm =
@@ -198,6 +213,26 @@ class AuthViewModel extends ChangeNotifier {
     return checkStaffPermission(_modularAccess, moduleKey);
   }
 
+  bool hasActionAccess(String moduleKey, String action) {
+    if (isSuperAdmin) return true;
+    if (!hasModuleAccess(moduleKey)) return false;
+    final raw = _modularAccess;
+    if (raw is Map) {
+      final entry = raw[moduleKey] ?? raw[moduleKey.toLowerCase()];
+      if (entry is Map) {
+        final v = entry[action] ?? entry['can_$action'] ?? entry['has_$action'];
+        if (v != null) {
+          if (v is bool) return v;
+          if (v is num) return v == 1;
+          final s = v.toString().trim().toLowerCase();
+          return s == '1' || s == 'true' || s == 'active';
+        }
+        return false;
+      }
+    }
+    return true;
+  }
+
   static const String _kToken = "business_auth_token";
   static const String _kRole = "business_user_role";
   static const String _kRoleName = "business_user_role_name";
@@ -244,6 +279,7 @@ class AuthViewModel extends ChangeNotifier {
     required String password,
     String? selectedRole,
   }) async {
+    DioClient.setImpersonatedToken(null);
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -261,8 +297,9 @@ class AuthViewModel extends ChangeNotifier {
         final data = response.data;
         if (data['status'] == true || data['token'] != null) {
           _token = data['token'] ?? data['access_token'];
-          final admin = data['administrator'] ?? data['user'] ?? data['profile'] ?? {};
-          _userName = admin['full_name'] ?? admin['username'] ?? 'Find My Car Admin';
+          final admin =
+              data['administrator'] ?? data['user'] ?? data['profile'] ?? {};
+          _userName = admin['full_name'] ?? admin['username'];
           _userEmail = admin['email'] ?? emailOrPhone;
           _roleName = admin['role_name'] ??
               (admin['role'] is Map ? admin['role']['name']?.toString() : null);
@@ -285,7 +322,8 @@ class AuthViewModel extends ChangeNotifier {
           _errorMessage = data['message'] ?? "Invalid login credentials.";
         }
       } else {
-        _errorMessage = "Server error (${response.statusCode}). Please try again.";
+        _errorMessage =
+            "Server error (${response.statusCode}). Please try again.";
       }
     } on ApiException catch (e) {
       _errorMessage = e.message;
@@ -302,6 +340,7 @@ class AuthViewModel extends ChangeNotifier {
 
   Future<bool> fetchMe() async {
     bool success = false;
+    final previousAvatar = _avatarUrl;
 
     // 0. Ensure dynamic module lookup (id -> module_name) is populated from meta/options
     if (_moduleLookup.isEmpty) {
@@ -309,15 +348,21 @@ class AuthViewModel extends ChangeNotifier {
         final metaRes = await _dioClient.get(ApiConfig.administratorsMeta);
         if (metaRes.statusCode == 200 && metaRes.data != null) {
           final data = metaRes.data['data'] ?? metaRes.data;
-          final rawMods = data['modules'];
-          if (rawMods is List) {
-            for (var m in rawMods) {
-              if (m is Map) {
-                final id = int.tryParse(m['id']?.toString() ?? '');
-                final name = m['name']?.toString();
-                if (id != null && name != null && name.trim().isNotEmpty) {
-                  _moduleLookup[id] = name.trim().toLowerCase();
-                }
+          final rawMods = [
+            if (data['modules'] is List) ...(data['modules'] as List),
+            if (data['modules_access'] is List)
+              ...(data['modules_access'] as List),
+            if (data['lead_modules'] is List) ...(data['lead_modules'] as List),
+          ];
+          for (var m in rawMods) {
+            if (m is Map) {
+              final id =
+                  int.tryParse((m['id'] ?? m['module_id'])?.toString() ?? '');
+              final name =
+                  (m['name'] ?? m['module_name'] ?? m['title'] ?? m['label'])
+                      ?.toString();
+              if (id != null && name != null && name.trim().isNotEmpty) {
+                _moduleLookup[id] = name.trim().toLowerCase();
               }
             }
           }
@@ -330,7 +375,10 @@ class AuthViewModel extends ChangeNotifier {
       final profRes = await _dioClient.get(ApiConfig.profile);
       if (profRes.statusCode == 200 && profRes.data != null) {
         final data = profRes.data;
-        final prof = data['profile'] ?? data['data'] ?? data['administrator'] ?? data['user'];
+        final prof = data['profile'] ??
+            data['data'] ??
+            data['administrator'] ??
+            data['user'];
         if (prof is Map<String, dynamic>) {
           _extractProfileAndPermissions(prof, topLevelData: data);
           success = true;
@@ -343,7 +391,10 @@ class AuthViewModel extends ChangeNotifier {
       final meRes = await _dioClient.get(ApiConfig.authMe);
       if (meRes.statusCode == 200 && meRes.data != null) {
         final data = meRes.data;
-        final admin = data['administrator'] ?? data['user'] ?? data['profile'] ?? data['data'];
+        final admin = data['administrator'] ??
+            data['user'] ??
+            data['profile'] ??
+            data['data'];
         if (admin is Map<String, dynamic>) {
           _extractProfileAndPermissions(admin, topLevelData: data);
           success = true;
@@ -352,6 +403,10 @@ class AuthViewModel extends ChangeNotifier {
     } catch (_) {}
 
     if (success) {
+      _evictAvatarCache(previousAvatar);
+      if (_avatarUrl != previousAvatar) {
+        _evictAvatarCache(_avatarUrl);
+      }
       await _saveSession();
       notifyListeners();
       return true;
@@ -359,12 +414,27 @@ class AuthViewModel extends ChangeNotifier {
     return false;
   }
 
-  void _extractProfileAndPermissions(Map<String, dynamic> source, {Map<String, dynamic>? topLevelData}) {
-    _userName = source['full_name'] ?? source['name'] ?? source['username'] ?? _userName;
+  void _extractProfileAndPermissions(Map<String, dynamic> source,
+      {Map<String, dynamic>? topLevelData}) {
+    _userName = source['full_name'] ??
+        source['name'] ??
+        source['username'] ??
+        _userName;
     _userPhone = source['phone'] ?? _userPhone;
     _userEmail = source['email'] ?? _userEmail;
     _adminCode = source['administrator_id'] ?? _adminCode;
-    _avatarUrl = source['image_url'] ?? source['image'] ?? _avatarUrl;
+    final rawImg = source['image_url'] ??
+        source['image'] ??
+        source['profile_image_url'] ??
+        source['profile_image'];
+    if (rawImg != null && rawImg.toString().trim().isNotEmpty) {
+      _avatarUrl = rawImg.toString().trim();
+    } else if (source.containsKey('image_url') ||
+        source.containsKey('image') ||
+        source.containsKey('profile_image_url') ||
+        source.containsKey('profile_image')) {
+      _avatarUrl = null;
+    }
 
     if (source['role_name'] != null) {
       _roleName = source['role_name'];
@@ -410,22 +480,24 @@ class AuthViewModel extends ChangeNotifier {
     }
 
     if (rawAccess is Map) {
+      _modularAccess.clear();
       rawAccess.forEach((k, v) {
         final keyStr = k.toString();
-        _modularAccess[keyStr] = v;
         final id = int.tryParse(keyStr);
         if (id != null && _moduleLookup.containsKey(id)) {
           final modName = _moduleLookup[id]!;
           _modularAccess[modName] = v;
           _modularAccess[modName.replaceAll(' ', '_')] = v;
+        } else {
+          _modularAccess[keyStr] = v;
         }
       });
     } else if (rawAccess is List) {
+      _modularAccess.clear();
       for (var item in rawAccess) {
         if (item is Map) {
-          final id = int.tryParse(item['module_id']?.toString() ??
-              item['id']?.toString() ??
-              '');
+          final id = int.tryParse(
+              item['module_id']?.toString() ?? item['id']?.toString() ?? '');
           final rawName = item['name'] ?? item['module_name'] ?? item['slug'];
           String? name = rawName?.toString().toLowerCase().replaceAll(' ', '_');
 
@@ -433,33 +505,46 @@ class AuthViewModel extends ChangeNotifier {
             name = _moduleLookup[id]!.replaceAll(' ', '_');
           }
 
-          if (id != null) {
-            _modularAccess[id.toString()] = item;
-          }
           if (name != null) {
             _modularAccess[name] = item;
+          } else if (id != null) {
+            _modularAccess[id.toString()] = item;
           }
         } else if (item != null) {
           final str = item.toString().toLowerCase().replaceAll(' ', '_');
-          _modularAccess[str] = true;
           final id = int.tryParse(str);
           if (id != null && _moduleLookup.containsKey(id)) {
             _modularAccess[_moduleLookup[id]!.replaceAll(' ', '_')] = true;
+          } else {
+            _modularAccess[str] = true;
           }
         }
       }
     }
   }
 
-  Future<void> updateLocalProfile({String? name, String? phone, String? avatarUrl}) async {
+  void _evictAvatarCache(String? url) {
+    final trimmed = url?.trim();
+    if (trimmed != null && trimmed.isNotEmpty && trimmed.startsWith('http')) {
+      NetworkImage(trimmed).evict();
+    }
+  }
+
+  Future<void> updateLocalProfile(
+      {String? name, String? phone, String? avatarUrl}) async {
     if (name != null) _userName = name;
     if (phone != null) _userPhone = phone;
-    if (avatarUrl != null) _avatarUrl = avatarUrl;
+    if (avatarUrl != null && avatarUrl.trim().isNotEmpty) {
+      _evictAvatarCache(_avatarUrl);
+      _avatarUrl = avatarUrl.trim();
+      _evictAvatarCache(_avatarUrl);
+    }
     await _saveSession();
     notifyListeners();
   }
 
   Future<void> logout() async {
+    DioClient.setImpersonatedToken(null);
     try {
       await _dioClient.post(ApiConfig.authLogout);
     } catch (_) {}
@@ -474,12 +559,16 @@ class AuthViewModel extends ChangeNotifier {
     await prefs.remove(_kCode);
     await prefs.remove(_kModularAccess);
 
+    _evictAvatarCache(_avatarUrl);
     _isLoggedIn = false;
     _token = null;
     _userName = null;
     _userEmail = null;
     _userPhone = null;
     _adminCode = null;
+    _avatarUrl = null;
+    _roleName = null;
+    _managerName = null;
     _capabilities = {};
     _modularAccess = {};
     _role = UserRole.unknown;

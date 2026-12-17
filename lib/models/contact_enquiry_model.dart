@@ -6,6 +6,8 @@ class ContactEnquiry {
   final String city;
   final String date;
   final String message;
+  final String status;
+  final String remarks;
   bool isSelected;
 
   ContactEnquiry({
@@ -16,6 +18,8 @@ class ContactEnquiry {
     required this.city,
     required this.date,
     required this.message,
+    this.status = 'New',
+    this.remarks = '',
     this.isSelected = false,
   });
 
@@ -31,9 +35,11 @@ class ContactEnquiry {
           (json['created_at'] ?? json['date'] ?? '').toString()),
       message: _pick(
         json,
-        ['message', 'description', 'enquiry', 'subject', 'remarks'],
+        ['message', 'description', 'enquiry', 'subject'],
         fallback: '--',
       ),
+      status: _pick(json, ['status'], fallback: 'New'),
+      remarks: _pick(json, ['remarks', 'remark'], fallback: ''),
     );
   }
 

@@ -25,6 +25,8 @@ class AdministratorsViewModel extends ChangeNotifier {
   bool _isLoadingMeta = false;
   bool _isLoadingRoles = false;
   bool _isCreating = false;
+  Future<bool>? _inFlightMetaFuture;
+  Future<bool>? _inFlightRolesFuture;
   String? _errorMessage;
 
   String _searchQuery = "";
@@ -33,6 +35,9 @@ class AdministratorsViewModel extends ChangeNotifier {
   int _currentPage = 1;
   AdministratorItem? _impersonatedAdmin;
   dynamic _impersonatedAdminModularAccess;
+  String? _impersonatedProfileName;
+  String? _impersonatedProfileRole;
+  String? _impersonatedProfileAvatar;
   bool _isImpersonatingLoading = false;
 
   // Getters
@@ -58,6 +63,9 @@ class AdministratorsViewModel extends ChangeNotifier {
   int get currentPage => _currentPage;
   AdministratorItem? get impersonatedAdmin => _impersonatedAdmin;
   dynamic get impersonatedAdminModularAccess => _impersonatedAdminModularAccess;
+  String? get impersonatedProfileName => _impersonatedProfileName;
+  String? get impersonatedProfileRole => _impersonatedProfileRole;
+  String? get impersonatedProfileAvatar => _impersonatedProfileAvatar;
   bool get isImpersonating => _impersonatedAdmin != null;
 
   int get approvedCount {
@@ -206,7 +214,8 @@ class AdministratorsViewModel extends ChangeNotifier {
   }
 
   /// 2. GET /api/admin/administrators/meta/options
-  Future<bool> fetchMetaOptions() async {
+  Future<bool> fetchMetaOptions({bool forceRefresh = false}) async {
+    if (!forceRefresh && _metaOptions != null) return true;
     _isLoadingMeta = true;
     notifyListeners();
 
@@ -228,7 +237,8 @@ class AdministratorsViewModel extends ChangeNotifier {
   }
 
   /// 3. GET /api/admin/roles
-  Future<bool> fetchRoles() async {
+  Future<bool> fetchRoles({bool forceRefresh = false}) async {
+    if (!forceRefresh && _roles.isNotEmpty) return true;
     _isLoadingRoles = true;
     notifyListeners();
 
@@ -414,7 +424,7 @@ class AdministratorsViewModel extends ChangeNotifier {
         );
       }
 
-      await fetchRoles();
+      await fetchRoles(forceRefresh: true);
       _isLoadingRoles = false;
       notifyListeners();
       return newRole;
@@ -491,7 +501,7 @@ class AdministratorsViewModel extends ChangeNotifier {
         payoutCategories: _metaOptions!.payoutCategories,
       );
     }
-    await fetchRoles();
+    await fetchRoles(forceRefresh: true);
     notifyListeners();
     return true;
   }
@@ -519,6 +529,29 @@ class AdministratorsViewModel extends ChangeNotifier {
     return true;
   }
 
+  /// 7.1 POST /api/admin/roles/:id/toggle-status
+  Future<bool> toggleRoleStatus(int id) async {
+    final res = await _dioClient.post(ApiConfig.roleToggleStatus(id.toString()));
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      await fetchRoles(forceRefresh: true);
+      return true;
+    }
+    return false;
+  }
+
+  /// 7.2 POST /api/admin/roles/reorder
+  Future<bool> reorderRoles(List<int> roleIds) async {
+    final res = await _dioClient.post(
+      ApiConfig.rolesToggleReorder,
+      data: {'order': roleIds, 'role_ids': roleIds},
+    );
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      await fetchRoles(forceRefresh: true);
+      return true;
+    }
+    return false;
+  }
+
   /// 8. DELETE /api/admin/administrators/:id
   Future<bool> deleteAdministrator(int id) async {
     _administrators.removeWhere((a) => a.id == id);
@@ -532,17 +565,48 @@ class AdministratorsViewModel extends ChangeNotifier {
     return true;
   }
 
-  /// 9. POST /api/admin/administrators/:id/approve (Approve unapproved staff)
+  /// 9. POST /api/admin/administrators/:id/toggle-status (Approve or toggle staff status)
   Future<bool> approveAdministrator(int id) async {
     _administrators.removeWhere((a) => a.id == id);
     notifyListeners();
 
     try {
-      await _dioClient.post("${ApiConfig.administrators}/$id/approve");
+      await _dioClient.post("${ApiConfig.administrators}/$id/toggle-status");
     } catch (_) {}
 
     await fetchAdministrators(page: _currentPage);
     return true;
+  }
+
+  Future<bool> toggleAdministratorStatus(int id) async {
+    final res =
+        await _dioClient.post("${ApiConfig.administrators}/$id/toggle-status");
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      if (res.data is Map && res.data['status'] == false) {
+        throw Exception(
+            res.data['message']?.toString() ?? 'Failed to toggle status');
+      }
+      await fetchAdministrators(page: _currentPage);
+      return true;
+    }
+    return false;
+  }
+
+  /// Delete an administrator KYC document via DELETE /api/admin/administrators/documents/{docId}
+  Future<bool> deleteDocument(int docId) async {
+    try {
+      final res =
+          await _dioClient.delete("${ApiConfig.administrators}/documents/$docId");
+      if (res.statusCode == 200 || res.statusCode == 204) {
+        if (res.data is Map && res.data['status'] == false) {
+          return false;
+        }
+        return true;
+      }
+    } catch (e) {
+      debugPrint("[ADMIN_API] deleteDocument error: $e");
+    }
+    return false;
   }
 
   /// 10. PUT /api/admin/administrators/:id (Update Administrator Profile & Permissions)
@@ -681,41 +745,46 @@ class AdministratorsViewModel extends ChangeNotifier {
       }
     }
 
-    // Dynamic map of module ID -> module name
+    // Dynamic map of module ID -> module name from raw API modules
     final Map<int, String> moduleLookup = {};
-    if (_metaOptions != null && _metaOptions!.modules.isNotEmpty) {
-      for (final m in _metaOptions!.modules) {
-        moduleLookup[m.id] = m.name.toLowerCase().replaceAll(' ', '_');
+    final apiModules = (_metaOptions?.rawModules.isNotEmpty ?? false)
+        ? _metaOptions!.rawModules
+        : (_metaOptions?.modules ?? const []);
+    if (apiModules.isNotEmpty) {
+      for (final m in apiModules) {
+        if (m.id > 0 && m.name.trim().isNotEmpty) {
+          moduleLookup[m.id] = m.name.toLowerCase().replaceAll(' ', '_');
+        }
       }
+    } else {
+      // Fallback only if meta API was unavailable
+      const Map<int, String> defaultModuleMap = {
+        1: 'administrator',
+        2: 'blogs',
+        3: 'car_loans',
+        4: 'cars',
+        5: 'contact',
+        6: 'insurance',
+        7: 'loan_against_property',
+        8: 'owner_listed_cars',
+        9: 'testimonials',
+        10: 'car_loans',
+        11: 'loan_against_property',
+        12: 'users',
+      };
+      moduleLookup.addAll(defaultModuleMap);
     }
-    // Standard defaults fallback if meta was missing or incomplete
-    final Map<int, String> defaultModuleMap = {
-      1: 'administrator',
-      2: 'blogs',
-      3: 'car_loans',
-      4: 'cars',
-      5: 'contact',
-      6: 'insurance',
-      7: 'loan_against_property',
-      8: 'owner_listed_cars',
-      9: 'testimonials',
-      10: 'car_loans',
-      11: 'loan_against_property',
-      12: 'users',
-    };
-    defaultModuleMap.forEach((id, name) {
-      moduleLookup.putIfAbsent(id, () => name);
-    });
 
     if (data is Map) {
       data.forEach((k, v) {
         final keyStr = k.toString();
-        normalized[keyStr] = v;
         final id = int.tryParse(keyStr);
         if (id != null && moduleLookup.containsKey(id)) {
           final modName = moduleLookup[id]!;
           normalized[modName] = v;
           normalized[modName.replaceAll('_', ' ')] = v;
+        } else {
+          normalized[keyStr] = v;
         }
       });
     } else if (data is List) {
@@ -730,24 +799,22 @@ class AdministratorsViewModel extends ChangeNotifier {
             name = moduleLookup[id]!;
           }
 
-          if (id != null) {
-            normalized[id.toString()] = item;
-          }
           if (name != null) {
             normalized[name] = item;
             normalized[name.replaceAll('_', ' ')] = item;
+          } else if (id != null) {
+            normalized[id.toString()] = item;
           }
         } else if (item != null) {
           final str = item.toString().toLowerCase().replaceAll(' ', '_');
-          normalized[str] = true;
-          normalized[str.replaceAll('_', ' ')] = true;
           final id = int.tryParse(str);
-          if (id != null) {
-            normalized[id.toString()] = true;
-            if (moduleLookup.containsKey(id)) {
-              normalized[moduleLookup[id]!] = true;
-              normalized[moduleLookup[id]!.replaceAll('_', ' ')] = true;
-            }
+          if (id != null && moduleLookup.containsKey(id)) {
+            final modName = moduleLookup[id]!;
+            normalized[modName] = true;
+            normalized[modName.replaceAll('_', ' ')] = true;
+          } else {
+            normalized[str] = true;
+            normalized[str.replaceAll('_', ' ')] = true;
           }
         }
       }
@@ -758,9 +825,17 @@ class AdministratorsViewModel extends ChangeNotifier {
 
   /// 11. Auto Login / Impersonate Staff Member
   Future<bool> autoLogin(AdministratorItem admin) async {
-    _impersonatedAdmin = admin;
+    // Reset any previously active impersonated session/token before switching
+    DioClient.setImpersonatedToken(null);
+    _impersonatedAdmin = null;
+    _impersonatedAdminModularAccess = null;
+    _impersonatedProfileName = null;
+    _impersonatedProfileRole = null;
+    _impersonatedProfileAvatar = null;
     _isImpersonatingLoading = true;
     notifyListeners();
+
+    try {
 
     debugPrint(
         "[AUTO_LOGIN] Initiating Auto Login for #${admin.id} (${admin.fullName})");
@@ -774,6 +849,33 @@ class AdministratorsViewModel extends ChangeNotifier {
     }
 
     dynamic rawAccess;
+    String? impersonatedToken;
+
+    dynamic extractAccessFromMap(Map<dynamic, dynamic>? m) {
+      if (m == null) return null;
+      return m['modules_access'] ??
+          m['modular_access'] ??
+          m['modules'] ??
+          m['permissions'] ??
+          m['access'] ??
+          m['capabilities'] ??
+          m['role_modular_access'] ??
+          m['role']?['modules_access'] ??
+          m['role']?['modular_access'] ??
+          m['role']?['permissions'] ??
+          m['administrator']?['modules_access'] ??
+          m['administrator']?['modular_access'] ??
+          m['administrator']?['permissions'] ??
+          m['user']?['modules_access'] ??
+          m['user']?['modular_access'] ??
+          m['profile']?['modules_access'] ??
+          m['profile']?['modular_access'] ??
+          m['data']?['modules_access'] ??
+          m['data']?['modular_access'] ??
+          m['data']?['permissions'] ??
+          m['data']?['administrator']?['modular_access'] ??
+          m['data']?['administrator']?['modules_access'];
+    }
 
     // 2. Candidate auto-login endpoints (some backends return token or administrator payload)
     final autoLoginEndpoints = [
@@ -792,27 +894,81 @@ class AdministratorsViewModel extends ChangeNotifier {
           final d =
               res.data is Map ? Map<String, dynamic>.from(res.data) : null;
           if (d != null) {
-            rawAccess = d['modules_access'] ??
-                d['modular_access'] ??
-                d['permissions'] ??
-                d['access'] ??
-                d['administrator']?['modules_access'] ??
-                d['administrator']?['modular_access'] ??
-                d['administrator']?['permissions'] ??
-                d['user']?['modules_access'] ??
-                d['user']?['modular_access'] ??
-                d['profile']?['modules_access'] ??
-                d['profile']?['modular_access'] ??
-                d['data']?['modules_access'] ??
-                d['data']?['modular_access'];
+            final tok = d['token']?.toString().trim();
+            if (tok != null && tok.isNotEmpty && impersonatedToken == null) {
+              impersonatedToken = tok;
+            }
+            rawAccess = extractAccessFromMap(d);
             if (rawAccess != null) {
               debugPrint(
                   "[AUTO_LOGIN] Permissions retrieved from $endpoint: $rawAccess");
               break;
             }
+            if (impersonatedToken != null) {
+              break;
+            }
           }
         }
       } catch (_) {}
+    }
+
+    // 2b. If auto-login returned a staff token, activate it on DioClient & fetch profile/permissions
+    if (impersonatedToken != null) {
+      DioClient.setImpersonatedToken(impersonatedToken);
+      final staffDio = Dio(
+        BaseOptions(
+          baseUrl: ApiConfig.baseUrl,
+          connectTimeout:
+              const Duration(milliseconds: ApiConfig.connectTimeout),
+          receiveTimeout:
+              const Duration(milliseconds: ApiConfig.receiveTimeout),
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $impersonatedToken',
+          },
+        ),
+      );
+      for (final meEndpoint in const [ApiConfig.profile, ApiConfig.authMe]) {
+        try {
+          final meRes = await staffDio.get(meEndpoint);
+          if (meRes.statusCode == 200 && meRes.data is Map) {
+            final resMap = Map<String, dynamic>.from(meRes.data as Map);
+            final prof = resMap['profile'] ??
+                resMap['administrator'] ??
+                resMap['user'] ??
+                resMap['data'] ??
+                resMap;
+            if (prof is Map) {
+              final pName =
+                  (prof['full_name'] ?? prof['name'] ?? prof['username'] ?? '')
+                      .toString()
+                      .trim();
+              if (pName.isNotEmpty) _impersonatedProfileName = pName;
+              final pRole = (prof['role_name'] ??
+                      (prof['role'] is Map ? prof['role']['name'] : null) ??
+                      '')
+                  .toString()
+                  .trim();
+              if (pRole.isNotEmpty) _impersonatedProfileRole = pRole;
+              final pAvatar = (prof['image_url'] ??
+                      prof['image'] ??
+                      prof['avatar'] ??
+                      '')
+                  .toString()
+                  .trim();
+              if (pAvatar.isNotEmpty && pAvatar.toLowerCase() != 'null') {
+                _impersonatedProfileAvatar = pAvatar;
+              }
+            }
+            rawAccess ??= extractAccessFromMap(resMap);
+            if (rawAccess != null && _impersonatedProfileName != null) {
+              debugPrint(
+                  "[AUTO_LOGIN] Profile & permissions retrieved via token from $meEndpoint: $rawAccess");
+              break;
+            }
+          }
+        } catch (_) {}
+      }
     }
 
     // 3. If rawAccess is still null, fetch full administrator details
@@ -902,19 +1058,26 @@ class AdministratorsViewModel extends ChangeNotifier {
       }
     }
 
-    // 7. Normalize and set
-    _impersonatedAdminModularAccess = _normalizeModularAccess(rawAccess);
-    debugPrint(
-        "[AUTO_LOGIN] Final normalized access keys: ${_impersonatedAdminModularAccess is Map ? (_impersonatedAdminModularAccess as Map).keys.toList() : _impersonatedAdminModularAccess}");
+      // 7. Normalize and set
+      _impersonatedAdminModularAccess = _normalizeModularAccess(rawAccess);
+      debugPrint(
+          "[AUTO_LOGIN] Final normalized access keys: ${_impersonatedAdminModularAccess is Map ? (_impersonatedAdminModularAccess as Map).keys.toList() : _impersonatedAdminModularAccess}");
 
-    _isImpersonatingLoading = false;
-    notifyListeners();
-    return true;
+      _impersonatedAdmin = admin;
+      return true;
+    } finally {
+      _isImpersonatingLoading = false;
+      notifyListeners();
+    }
   }
 
   void exitAutoLogin() {
+    DioClient.setImpersonatedToken(null);
     _impersonatedAdmin = null;
     _impersonatedAdminModularAccess = null;
+    _impersonatedProfileName = null;
+    _impersonatedProfileRole = null;
+    _impersonatedProfileAvatar = null;
     _isImpersonatingLoading = false;
     notifyListeners();
   }

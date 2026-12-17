@@ -5,6 +5,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
+import '../../viewmodels/admin_dashboard_viewmodel.dart';
+import '../../viewmodels/administrators_viewmodel.dart';
+import '../../viewmodels/leads_viewmodel.dart';
 import '../auth/login_screen.dart';
 import '../dashboard/admin_dashboard_screen.dart';
 import '../dashboard/administrator_dashboard_screen.dart';
@@ -22,6 +25,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   late Animation<double> _logoScale;
   late Animation<double> _textFade;
   late Animation<Offset> _textSlide;
+  final String _statusLabel = "BUSINESS & PARTNER PORTAL";
 
   @override
   void initState() {
@@ -62,15 +66,54 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 
   void _startFlow() async {
-    // Run auth initialization in parallel with animation for instant, smooth transition
+    final startTime = DateTime.now();
+
     final authVM = context.read<AuthViewModel>();
-    await Future.wait([
-      authVM.init(),
-      Future.delayed(const Duration(milliseconds: 1800)),
-    ]);
+    final dashVM = context.read<AdminDashboardViewModel>();
+    final adminVM = context.read<AdministratorsViewModel>();
+    final leadsVM = context.read<LeadsViewModel>();
+
+    // 1. Verify user session & token validation
+    try {
+      await authVM.init().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint("[SPLASH_PRELOAD] Auth check exception/timeout: $e");
+    }
 
     if (!mounted) return;
 
+    // 2. Execute parallel background preloading if user is logged in
+    if (authVM.isLoggedIn) {
+      try {
+        final List<Future> startupTasks = [
+          dashVM.fetchDashboardStats(),
+          adminVM.fetchMetaOptions(),
+          adminVM.fetchRoles(),
+        ];
+
+        if (authVM.isAdministrator) {
+          startupTasks.add(leadsVM.fetchLeads());
+        }
+
+        // Parallel background preloading with a 6-second safety timeout
+        await Future.wait(startupTasks).timeout(const Duration(seconds: 6));
+      } catch (e) {
+        debugPrint("[SPLASH_PRELOAD] Preloading data exception/timeout: $e");
+      }
+    }
+
+    if (!mounted) return;
+
+    // 3. Ensure smooth minimum duration so splash animation completes cleanly
+    final elapsed = DateTime.now().difference(startTime);
+    const minSplashDuration = Duration(milliseconds: 1200);
+    if (elapsed < minSplashDuration) {
+      await Future.delayed(minSplashDuration - elapsed);
+    }
+
+    if (!mounted) return;
+
+    // 4. Navigate smoothly to main home screen
     Widget targetScreen;
     if (authVM.isLoggedIn) {
       if (authVM.isSuperAdmin) {
@@ -89,7 +132,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         transitionsBuilder: (context, anim, secondAnim, child) {
           return FadeTransition(opacity: anim, child: child);
         },
-        transitionDuration: const Duration(milliseconds: 600),
+        transitionDuration: const Duration(milliseconds: 500),
       ),
     );
   }
@@ -176,14 +219,14 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                           opacity: _logoFade.value,
                           child: Image.asset(
                             'assets/images/app_logo.png',
-                            width: 250,
+                            width: 195,
                             fit: BoxFit.contain,
                             filterQuality: FilterQuality.high,
                           ),
                         ),
                       ),
 
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 24),
 
                       // Text & Progress Indicator
                       Opacity(
@@ -216,7 +259,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                               ),
                               const SizedBox(height: 18),
                               Text(
-                                "BUSINESS & PARTNER PORTAL",
+                                _statusLabel,
                                 style: GoogleFonts.poppins(
                                   color: AppColors.primary.withValues(alpha: 0.75),
                                   fontSize: 10.5,

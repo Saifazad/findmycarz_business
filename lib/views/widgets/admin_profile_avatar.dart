@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../viewmodels/administrators_viewmodel.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 
 class AdminProfileAvatar extends StatelessWidget {
@@ -13,36 +14,41 @@ class AdminProfileAvatar extends StatelessWidget {
     String initial = "S";
     String? imageUrl;
 
+    String displayName = "Admin";
+    String displayRole = "Super Admin";
+    bool isImpersonating = false;
+
     try {
-      final authVM = Provider.of<AuthViewModel>(context, listen: false);
-      if (authVM.userName != null && authVM.userName!.trim().isNotEmpty) {
-        initial = authVM.userName!.trim()[0].toUpperCase();
+      final adminVM =
+          Provider.of<AdministratorsViewModel>(context, listen: true);
+      final authVM = Provider.of<AuthViewModel>(context, listen: true);
+      isImpersonating = adminVM.isImpersonating;
+      if (isImpersonating) {
+        final impName = (adminVM.impersonatedProfileName ??
+                adminVM.impersonatedAdmin?.fullName ??
+                '')
+            .trim();
+        if (impName.isNotEmpty) {
+          initial = impName[0].toUpperCase();
+          displayName = adminVM.impersonatedAdmin?.username ?? impName;
+        }
+        displayRole = adminVM.impersonatedProfileRole ??
+            adminVM.impersonatedAdmin?.role?.name ??
+            'Staff';
+        imageUrl = adminVM.impersonatedProfileAvatar;
+      } else {
+        if (authVM.userName != null && authVM.userName!.trim().isNotEmpty) {
+          initial = authVM.userName!.trim()[0].toUpperCase();
+          displayName = authVM.userName!.trim();
+        }
+        displayRole = authVM.roleName ?? 'Super Admin';
+        imageUrl = authVM.profileImageUrl;
       }
-      imageUrl = authVM.profileImageUrl;
     } catch (_) {
       // Fallback
     }
 
-    if (imageUrl != null && imageUrl.isNotEmpty) {
-      return CircleAvatar(
-        radius: radius,
-        backgroundColor: const Color(0xFF003366),
-        backgroundImage: imageUrl.startsWith('http')
-            ? NetworkImage(imageUrl) as ImageProvider
-            : AssetImage(imageUrl),
-        onBackgroundImageError: imageUrl.startsWith('http') ? (_, __) {} : null,
-        child: Text(
-          initial,
-          style: GoogleFonts.poppins(
-            fontSize: radius * 0.85,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      );
-    }
-
-    return Container(
+    final fallback = Container(
       width: radius * 2,
       height: radius * 2,
       decoration: const BoxDecoration(
@@ -59,5 +65,29 @@ class AdminProfileAvatar extends StatelessWidget {
         ),
       ),
     );
+
+    final trimmedUrl = imageUrl?.trim();
+    if (trimmedUrl != null && trimmedUrl.isNotEmpty) {
+      final size = radius * 2;
+      return ClipOval(
+        child: trimmedUrl.startsWith('http')
+            ? Image.network(
+                trimmedUrl,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => fallback,
+              )
+            : Image.asset(
+                trimmedUrl,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => fallback,
+              ),
+      );
+    }
+
+    return fallback;
   }
 }

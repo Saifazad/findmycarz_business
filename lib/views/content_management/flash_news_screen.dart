@@ -439,71 +439,131 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                                 ),
                                 const SizedBox(width: 8),
 
-                                // T Text Only
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      "T",
-                                      style: TextStyle(
-                                        fontFamily: 'serif',
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: _isDarkMode
-                                            ? Colors.grey.shade400
-                                            : const Color(0xFF64748B),
+                                // Type Badge (Link / Text)
+                                Builder(
+                                  builder: (_) {
+                                    final rawType = item.type.trim();
+                                    final isLinkType = rawType
+                                        .toLowerCase()
+                                        .contains('link');
+                                    final displayType = rawType.isEmpty
+                                        ? "Text"
+                                        : "${rawType[0].toUpperCase()}${rawType.substring(1)}";
+                                    final badgeBg = isLinkType
+                                        ? (_isDarkMode
+                                            ? const Color(0xFF1E3A8A)
+                                                .withValues(alpha: 0.35)
+                                            : const Color(0xFFEFF6FF))
+                                        : (_isDarkMode
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFF1F5F9));
+                                    final badgeFg = isLinkType
+                                        ? (_isDarkMode
+                                            ? const Color(0xFF60A5FA)
+                                            : const Color(0xFF2563EB))
+                                        : (_isDarkMode
+                                            ? Colors.white70
+                                            : const Color(0xFF475569));
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2.5),
+                                      decoration: BoxDecoration(
+                                        color: badgeBg,
+                                        borderRadius: BorderRadius.circular(6),
                                       ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      item.type,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: _isDarkMode
-                                            ? Colors.grey.shade400
-                                            : const Color(0xFF64748B),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            isLinkType
+                                                ? Icons.link_rounded
+                                                : Icons.text_fields_rounded,
+                                            size: 13,
+                                            color: badgeFg,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            displayType,
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: badgeFg,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                  ],
+                                    );
+                                  },
                                 ),
                                 const Spacer(),
 
-                                // Active / Inactive Badge with Bullet Dot
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 9, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: item.isActive
-                                        ? AppColors.chipActiveBg
-                                        : AppColors.chipInactiveBg,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: BoxDecoration(
-                                          color: item.isActive
-                                              ? AppColors.chipActiveText
-                                              : AppColors.chipInactiveText,
-                                          shape: BoxShape.circle,
+                                // Active / Inactive Badge with Bullet Dot (Tappable Toggle)
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () async {
+                                    final vm = context.read<CmsViewModel>();
+                                    final newStatus =
+                                        await vm.toggleFlashNewsStatus(item);
+                                    if (!context.mounted) return;
+                                    if (newStatus != null) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            newStatus
+                                                ? "Flash news activated"
+                                                : "Flash news deactivated",
+                                          ),
+                                          backgroundColor:
+                                              const Color(0xFF10B981),
                                         ),
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        item.isActive ? "Active" : "Inactive",
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: item.isActive
-                                              ? AppColors.chipActiveText
-                                              : AppColors.chipInactiveText,
+                                      );
+                                    } else {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                              "Failed to update status"),
+                                          backgroundColor: Color(0xFFEF4444),
                                         ),
-                                      ),
-                                    ],
+                                      );
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 9, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: item.isActive
+                                          ? AppColors.chipActiveBg
+                                          : AppColors.chipInactiveBg,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                            color: item.isActive
+                                                ? AppColors.chipActiveText
+                                                : AppColors.chipInactiveText,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          item.isActive ? "Active" : "Inactive",
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: item.isActive
+                                                ? AppColors.chipActiveText
+                                                : AppColors.chipInactiveText,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],

@@ -10,12 +10,12 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -48,7 +48,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                   ),
                   if (!_featuresExpanded && _selectedFeatures.isNotEmpty) ...[
@@ -76,7 +76,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                         ? Icons.keyboard_arrow_down_rounded
                         : Icons.keyboard_arrow_up_rounded,
                     size: 22,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ],
               ),
@@ -84,7 +84,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
           ),
 
           if (_featuresExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Search Bar: Find features...
             Padding(
@@ -94,31 +94,31 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 onChanged: (_) => setState(() {}),
                 style: GoogleFonts.poppins(
                   fontSize: 13,
-                  color: const Color(0xFF0F172A),
+                  color: context.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: "Find features...",
                   hintStyle: GoogleFonts.poppins(
                     fontSize: 12.5,
-                    color: const Color(0xFF94A3B8),
+                    color: context.textMuted,
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
                   ),
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: context.inputBg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(color: context.borderColor),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF003366)),
+                    borderSide: BorderSide(color: context.accentBlue),
                   ),
                   isDense: true,
                 ),
@@ -136,7 +136,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                           "No features found",
                           style: GoogleFonts.poppins(
                             fontSize: 13,
-                            color: const Color(0xFF94A3B8),
+                            color: context.textMuted,
                           ),
                         ),
                       ),
@@ -145,10 +145,10 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                       shrinkWrap: true,
                       padding: EdgeInsets.zero,
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const Divider(
+                      separatorBuilder: (_, __) => Divider(
                         height: 1,
                         thickness: 1,
-                        color: Color(0xFFF1F5F9),
+                        color: context.borderColor,
                       ),
                       itemBuilder: (ctx, i) {
                         final feature = filtered[i];
@@ -158,7 +158,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                     ),
             ),
 
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Footer Button: + Add Entry
             InkWell(
@@ -175,7 +175,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: context.surfaceBg,
                   borderRadius: _isAddingFeature
                       ? BorderRadius.zero
                       : const BorderRadius.vertical(
@@ -194,7 +194,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
 
             // Inline Add Feature Form (Image 2)
             if (_isAddingFeature) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, thickness: 1, color: context.borderColor),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
@@ -207,7 +207,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: context.textPrimary,
                           ),
                         ),
                         Text(
@@ -215,7 +215,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: context.accentBlue,
                           ),
                         ),
                       ],
@@ -225,27 +225,27 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                     // Feature Name input field (height 44px)
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 11),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.horizontal(
+                            decoration: BoxDecoration(
+                              color: context.surfaceBg,
+                              borderRadius: const BorderRadius.horizontal(
                                   left: Radius.circular(5)),
                               border: Border(
-                                right: BorderSide(color: Color(0xFFCBD5E1)),
+                                right: BorderSide(color: context.borderColor),
                               ),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: context.textMuted,
                             ),
                           ),
                           Expanded(
@@ -254,13 +254,13 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                               autofocus: true,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: context.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "Name",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: context.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 10),
@@ -420,12 +420,12 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               width: 18,
               height: 18,
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF10B981) : Colors.white,
+                color: isSelected ? const Color(0xFF10B981) : context.cardBg,
                 borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   color: isSelected
                       ? const Color(0xFF10B981)
-                      : const Color(0xFFCBD5E1),
+                      : context.borderColor,
                   width: 1.5,
                 ),
               ),
@@ -448,11 +448,9 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
-                  color: isHidden
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF0F172A),
+                  color: isHidden ? context.textMuted : context.textPrimary,
                   decoration: isHidden ? TextDecoration.lineThrough : null,
-                  decorationColor: const Color(0xFF94A3B8),
+                  decorationColor: context.textMuted,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -544,7 +542,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
         return StatefulBuilder(
           builder: (ctx, setDState) {
             return Dialog(
-              backgroundColor: Colors.white,
+              backgroundColor: ctx.cardBg,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -562,7 +560,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: ctx.textPrimary,
                           ),
                         ),
                         Text(
@@ -570,7 +568,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: ctx.accentBlue,
                           ),
                         ),
                       ],
@@ -580,27 +578,27 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                     // Feature Name input
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: ctx.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        border: Border.all(color: ctx.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 11),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.horizontal(
+                            decoration: BoxDecoration(
+                              color: ctx.surfaceBg,
+                              borderRadius: const BorderRadius.horizontal(
                                   left: Radius.circular(5)),
                               border: Border(
-                                right: BorderSide(color: Color(0xFFCBD5E1)),
+                                right: BorderSide(color: ctx.borderColor),
                               ),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: ctx.textMuted,
                             ),
                           ),
                           Expanded(
@@ -609,13 +607,13 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                               autofocus: true,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: ctx.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText: "Name",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 13,
-                                  color: const Color(0xFF94A3B8),
+                                  color: ctx.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 10),
@@ -634,25 +632,82 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final val = editCtrl.text.trim();
-                            if (val.isNotEmpty) {
-                              setState(() {
-                                final idx = _featuresList.indexOf(feature);
-                                if (idx != -1) {
-                                  _featuresList[idx] = val;
-                                }
-                                if (_selectedFeatures.contains(feature)) {
-                                  _selectedFeatures.remove(feature);
-                                  _selectedFeatures.add(val);
-                                }
-                                if (_hiddenFeatures.contains(feature)) {
-                                  _hiddenFeatures.remove(feature);
-                                  _hiddenFeatures.add(val);
-                                }
-                              });
-                              onUpdated?.call();
+                            final messenger = ScaffoldMessenger.of(context);
+                            final vm = context.read<InventoryViewModel>();
+                            if (val.isEmpty) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Please enter Feature Name."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            final id =
+                                _featureIdsByName[feature.toLowerCase()] ?? '';
+                            if (id.isEmpty) {
                               Navigator.pop(ctx);
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Feature ID not found."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            Navigator.pop(ctx);
+                            try {
+                              final ok = await vm.updateMasterFeature(
+                                id: id,
+                                name: val,
+                              );
+                              if (!mounted) return;
+                              if (ok) {
+                                setState(() {
+                                  final idx = _featuresList.indexOf(feature);
+                                  if (idx != -1) {
+                                    _featuresList[idx] = val;
+                                  }
+                                  if (_selectedFeatures.contains(feature)) {
+                                    _selectedFeatures.remove(feature);
+                                    _selectedFeatures.add(val);
+                                  }
+                                  if (_hiddenFeatures.contains(feature)) {
+                                    _hiddenFeatures.remove(feature);
+                                    _hiddenFeatures.add(val);
+                                  }
+                                  _featureIdsByName
+                                      .remove(feature.toLowerCase());
+                                  _featureIdsByName[val.toLowerCase()] = id;
+                                });
+                                await _loadMasterFeatures();
+                                onUpdated?.call();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text("Feature updated to '$val'!"),
+                                    backgroundColor: const Color(0xFF008844),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content: Text("Failed to update feature."),
+                                    backgroundColor: Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(e
+                                      .toString()
+                                      .replaceFirst('Exception: ', '')),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
                             }
                           },
                           style: ElevatedButton.styleFrom(
@@ -711,7 +766,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -719,7 +774,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: const Color(0xFFDC2626).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.delete_outline_rounded,
@@ -731,7 +786,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
             ],
@@ -740,7 +795,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
             "Are you sure you want to remove \"$feature\"? This action cannot be undone.",
             style: GoogleFonts.poppins(
               fontSize: 13,
-              color: const Color(0xFF475569),
+              color: ctx.textSecondary,
             ),
           ),
           actions: [
@@ -748,7 +803,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                style: GoogleFonts.poppins(color: ctx.textMuted),
               ),
             ),
             ElevatedButton(
@@ -829,7 +884,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -853,14 +908,14 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                             style: GoogleFonts.poppins(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0F172A),
+                              color: modalCtx.textPrimary,
                             ),
                           ),
                           Text(
                             "${tempSelected.length} features selected",
                             style: GoogleFonts.poppins(
                               fontSize: 12,
-                              color: const Color(0xFF64748B),
+                              color: modalCtx.textMuted,
                             ),
                           ),
                         ],
@@ -883,8 +938,8 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF003366),
-                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              foregroundColor: modalCtx.accentBlue,
+                              side: BorderSide(color: modalCtx.borderColor),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 6),
                               shape: RoundedRectangleBorder(
@@ -976,13 +1031,13 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                                           ? FontWeight.w600
                                           : FontWeight.normal,
                                       color: _hiddenFeatures.contains(feature)
-                                          ? const Color(0xFF94A3B8)
-                                          : const Color(0xFF0F172A),
+                                          ? modalCtx.textMuted
+                                          : modalCtx.textPrimary,
                                       decoration:
                                           _hiddenFeatures.contains(feature)
                                               ? TextDecoration.lineThrough
                                               : null,
-                                      decorationColor: const Color(0xFF94A3B8),
+                                      decorationColor: modalCtx.textMuted,
                                     ),
                                   ),
                                 ),
@@ -1124,7 +1179,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
       context: context,
       builder: (dialogCtx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: dialogCtx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -1132,11 +1187,11 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: dialogCtx.accentBlue.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.add_circle_outline,
-                    color: Color(0xFF2563EB), size: 20),
+                child: Icon(Icons.add_circle_outline,
+                    color: dialogCtx.accentBlue, size: 20),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1145,7 +1200,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                   style: GoogleFonts.poppins(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
+                    color: dialogCtx.textPrimary,
                   ),
                 ),
               ),
@@ -1160,7 +1215,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
+                  color: dialogCtx.textMuted,
                 ),
               ),
               const SizedBox(height: 6),
@@ -1169,22 +1224,30 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 autofocus: true,
                 style: GoogleFonts.poppins(
                   fontSize: 13,
-                  color: const Color(0xFF0F172A),
+                  color: dialogCtx.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: "e.g. Panoramic Sunroof",
+                  hintStyle: GoogleFonts.poppins(
+                    fontSize: 12,
+                    color: dialogCtx.textMuted,
+                  ),
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: dialogCtx.inputBg,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(color: dialogCtx.borderColor),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: dialogCtx.borderColor),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                     borderSide:
-                        const BorderSide(color: Color(0xFF003366), width: 1.5),
+                        BorderSide(color: dialogCtx.accentBlue, width: 1.5),
                   ),
                 ),
               ),
@@ -1195,7 +1258,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               onPressed: () => Navigator.pop(dialogCtx),
               child: Text(
                 "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                style: GoogleFonts.poppins(color: dialogCtx.textMuted),
               ),
             ),
             ElevatedButton(
@@ -1272,14 +1335,20 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
 
   // ================= 3. IMAGE GALLERY CARD =================
   Widget _buildImageGalleryCard() {
+    final hasPhotoError =
+        _validatedSteps.contains(5) && _uploadedImages.isEmpty;
+
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: hasPhotoError ? const Color(0xFFDC2626) : context.borderColor,
+          width: hasPhotoError ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -1298,7 +1367,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 children: [
                   Switch(
                     value: _dragAndSortEnabled,
-                    activeThumbColor: const Color(0xFF003366),
+                    activeThumbColor: context.accentBlue,
                     onChanged: (val) {
                       setState(() => _dragAndSortEnabled = val);
                     },
@@ -1309,7 +1378,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: const Color(0xFF475569),
+                      color: context.textSecondary,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1343,10 +1412,10 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: context.inputBg,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: const Color(0xFFCBD5E1),
+                  color: context.borderColor,
                   style: BorderStyle.solid,
                 ),
               ),
@@ -1355,14 +1424,18 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE0F2FE),
+                    decoration: BoxDecoration(
+                      color: context.isDark
+                          ? const Color(0xFF0284C7).withValues(alpha: 0.2)
+                          : const Color(0xFFE0F2FE),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.cloud_upload_outlined,
                       size: 28,
-                      color: Color(0xFF0284C7),
+                      color: context.isDark
+                          ? const Color(0xFF38BDF8)
+                          : const Color(0xFF0284C7),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -1371,7 +1444,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -1379,7 +1452,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                     "JPG, PNG or WebP Â· up to 20 photos",
                     style: GoogleFonts.poppins(
                       fontSize: 11,
-                      color: const Color(0xFF64748B),
+                      color: context.textMuted,
                     ),
                   ),
                 ],
@@ -1397,36 +1470,34 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                 final path = _uploadedImages[idx];
                 const fallbackIcon =
                     Icon(Icons.image, color: Color(0xFF64748B), size: 28);
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    GestureDetector(
-                      onTap: () => showCarImagePreviewDialog(
-                        context,
-                        _uploadedImages,
-                        initialIndex: idx,
-                      ),
-                      child: Container(
-                        width: 70,
-                        height: 70,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE2E8F0),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
-                        ),
-                        alignment: Alignment.center,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(7),
-                          child: path.startsWith('http')
-                              ? Image.network(
-                                  path,
-                                  width: 70,
-                                  height: 70,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => fallbackIcon,
-                                )
-                              : path.startsWith('assets/')
-                                  ? Image.asset(
+                return SizedBox(
+                  width: 78,
+                  height: 78,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        bottom: 0,
+                        child: GestureDetector(
+                          onTap: () => showCarImagePreviewDialog(
+                            context,
+                            _uploadedImages,
+                            initialIndex: idx,
+                          ),
+                          child: Container(
+                            width: 70,
+                            height: 70,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE2E8F0),
+                              borderRadius: BorderRadius.circular(8),
+                              border:
+                                  Border.all(color: const Color(0xFFCBD5E1)),
+                            ),
+                            alignment: Alignment.center,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(7),
+                              child: path.startsWith('http')
+                                  ? Image.network(
                                       path,
                                       width: 70,
                                       height: 70,
@@ -1434,38 +1505,52 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                                       errorBuilder: (_, __, ___) =>
                                           fallbackIcon,
                                     )
-                                  : Image.file(
-                                      File(path),
-                                      width: 70,
-                                      height: 70,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) =>
-                                          fallbackIcon,
-                                    ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: -4,
-                      right: -4,
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _uploadedImages.removeAt(idx);
-                          });
-                        },
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
+                                  : path.startsWith('assets/')
+                                      ? Image.asset(
+                                          path,
+                                          width: 70,
+                                          height: 70,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              fallbackIcon,
+                                        )
+                                      : Image.file(
+                                          File(path),
+                                          width: 70,
+                                          height: 70,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              fallbackIcon,
+                                        ),
+                            ),
                           ),
-                          padding: const EdgeInsets.all(2),
-                          child: const Icon(Icons.close,
-                              color: Colors.white, size: 12),
                         ),
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            setState(() {
+                              _removeUploadedImageAt(idx);
+                            });
+                          },
+                          child: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: const BoxDecoration(
+                              color: Colors.red,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(Icons.close,
+                                color: Colors.white, size: 13),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               }),
             ),
@@ -1479,12 +1564,12 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
   Widget _buildSeoMetadataCard() {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -1510,21 +1595,21 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                   ),
                   Icon(
                     _seoMetadataExpanded
                         ? Icons.keyboard_arrow_up_rounded
                         : Icons.keyboard_arrow_down_rounded,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ],
               ),
             ),
           ),
           if (_seoMetadataExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -1565,29 +1650,29 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                     maxLines: 4,
                     style: GoogleFonts.poppins(
                       fontSize: 13,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: "Enter meta description",
                       hintStyle: GoogleFonts.poppins(
                         fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
+                        color: context.textMuted,
                       ),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: context.inputBg,
                       contentPadding: const EdgeInsets.all(12),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: context.borderColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: context.borderColor),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                            color: Color(0xFF003366), width: 1.5),
+                        borderSide:
+                            BorderSide(color: context.accentBlue, width: 1.5),
                       ),
                     ),
                   ),
@@ -1659,7 +1744,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
             style: GoogleFonts.poppins(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: color ?? const Color(0xFF334155),
+              color: color ?? context.textSecondary,
             ),
           ),
           if (isRequired)
@@ -1681,41 +1766,51 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
     required String hintText,
     String? suffixText,
     TextInputType keyboardType = TextInputType.text,
+    bool hasError = false,
+    ValueChanged<String>? onChanged,
   }) {
+    final borderColor =
+        hasError ? const Color(0xFFDC2626) : context.borderColor;
+    final borderWidth = hasError ? 1.5 : 1.0;
+
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
+      onChanged: onChanged,
       style: GoogleFonts.poppins(
         fontSize: 13,
-        color: const Color(0xFF0F172A),
+        color: context.textPrimary,
       ),
       decoration: InputDecoration(
         hintText: hintText,
         hintStyle: GoogleFonts.poppins(
           fontSize: 12,
-          color: const Color(0xFF94A3B8),
+          color: context.textMuted,
         ),
         suffixText: suffixText,
         suffixStyle: GoogleFonts.poppins(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: const Color(0xFF64748B),
+          color: context.textMuted,
         ),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: context.inputBg,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          borderSide: BorderSide(color: borderColor, width: borderWidth),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          borderSide: BorderSide(color: borderColor, width: borderWidth),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
+          borderSide: BorderSide(
+            color: hasError ? const Color(0xFFDC2626) : context.accentBlue,
+            width: 1.5,
+          ),
         ),
       ),
     );
@@ -1731,34 +1826,34 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
       onTap: () => _pickDate(controller),
       style: GoogleFonts.poppins(
         fontSize: 13,
-        color: const Color(0xFF0F172A),
+        color: context.textPrimary,
       ),
       decoration: InputDecoration(
         hintText: hintText,
         hintStyle: GoogleFonts.poppins(
           fontSize: 12,
-          color: const Color(0xFF94A3B8),
+          color: context.textMuted,
         ),
-        suffixIcon: const Icon(
+        suffixIcon: Icon(
           Icons.calendar_today_outlined,
           size: 16,
-          color: Color(0xFF64748B),
+          color: context.textMuted,
         ),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: context.inputBg,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          borderSide: BorderSide(color: context.borderColor),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          borderSide: BorderSide(color: context.borderColor),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
+          borderSide: BorderSide(color: context.accentBlue, width: 1.5),
         ),
       ),
     );
@@ -1768,26 +1863,42 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
     required String value,
     required List<String> items,
     required ValueChanged<String?> onChanged,
+    bool hasError = false,
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.inputBg,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(
+          color: hasError ? const Color(0xFFDC2626) : context.borderColor,
+          width: hasError ? 1.5 : 1.0,
+        ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
-          value: items.contains(value) ? value : items.first,
+          value: items.isEmpty
+              ? null
+              : (items.contains(value) ? value : items.first),
+          hint: Text(
+            value.isNotEmpty ? value : "Select...",
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.poppins(
+              fontSize: 12.5,
+              color: value.isEmpty || value.startsWith("Select")
+                  ? context.textMuted
+                  : context.textPrimary,
+            ),
+          ),
           isExpanded: true,
           borderRadius: BorderRadius.circular(12),
           elevation: 6,
-          dropdownColor: Colors.white,
-          icon: const Icon(Icons.keyboard_arrow_down_rounded,
-              color: Color(0xFF64748B)),
+          dropdownColor: context.cardBg,
+          icon:
+              Icon(Icons.keyboard_arrow_down_rounded, color: context.textMuted),
           style: GoogleFonts.poppins(
             fontSize: 12.5,
-            color: const Color(0xFF0F172A),
+            color: context.textPrimary,
           ),
           selectedItemBuilder: (context) {
             return items.map((item) {
@@ -1799,8 +1910,8 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                   style: GoogleFonts.poppins(
                     fontSize: 12.5,
                     color: item.startsWith("Select")
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF0F172A),
+                        ? context.textMuted
+                        : context.textPrimary,
                   ),
                 ),
               );
@@ -1833,11 +1944,7 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                   Icon(
                     iconData,
                     size: 17,
-                    color: isSelected
-                        ? AppColors.primary
-                        : (item.startsWith("Select")
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B)),
+                    color: isSelected ? context.accentBlue : context.textMuted,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1849,18 +1956,18 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
                         fontWeight:
                             isSelected ? FontWeight.w600 : FontWeight.w400,
                         color: isSelected
-                            ? AppColors.primary
+                            ? context.accentBlue
                             : (item.startsWith("Select")
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF0F172A)),
+                                ? context.textMuted
+                                : context.textPrimary),
                       ),
                     ),
                   ),
                   if (isSelected)
-                    const Icon(
+                    Icon(
                       Icons.check_rounded,
                       size: 16,
-                      color: AppColors.primary,
+                      color: context.accentBlue,
                     ),
                 ],
               ),

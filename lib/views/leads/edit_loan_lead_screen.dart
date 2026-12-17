@@ -1,8 +1,12 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/crm_lead_model.dart';
+import '../../viewmodels/cms_viewmodel.dart';
 import '../../viewmodels/leads_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/admin_profile_avatar.dart';
@@ -97,7 +101,8 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
     {"title": "INSURANCE POLICY", "uploaded": false},
   ];
   final List<Map<String, dynamic>> _extraDocs = [];
-  final List<String> _loanTypes = const [
+  List<String> _apiCarOptions = [];
+  List<String> _loanTypes = [
     "Used Car Loan",
     "Used Car - Sale Purchase",
     "New Car Loan",
@@ -133,6 +138,7 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadLeadDetail());
     final l = widget.lead;
     _nameCtrl = TextEditingController(text: l.name);
     _phoneCtrl = TextEditingController();
@@ -218,11 +224,77 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
 
     setState(() => _isSaving = true);
     final vm = context.read<LeadsViewModel>();
-    final ok = await vm.updateLeadStatus(
-      widget.lead.id,
-      _selectedStatus,
-      _remarksCtrl.text.trim(),
-    );
+    bool ok = false;
+    String? errorText;
+
+    try {
+      final cleanIncome = double.tryParse(_monthlyIncomeCtrl.text
+          .replaceAll('₹', '')
+          .replaceAll(',', '')
+          .trim());
+      final cleanLoanAmt = double.tryParse(_loanAmountCtrl.text
+          .replaceAll('₹', '')
+          .replaceAll(',', '')
+          .trim());
+      final cleanEmi = double.tryParse(
+          _existingEmiCtrl.text.replaceAll(',', '').trim());
+      final cleanTenure = int.tryParse(_tenureCtrl.text.trim());
+      final cleanRoi = double.tryParse(_interestCtrl.text.trim());
+      final cleanValuation = double.tryParse(
+          _valuationCtrl.text.replaceAll(',', '').trim());
+
+      final fields = <String, dynamic>{
+        if (_nameCtrl.text.trim().isNotEmpty)
+          'full_name': _nameCtrl.text.trim(),
+        if (_phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), '').length == 10)
+          'phone_number': _phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+        if (_panCtrl.text.trim().isNotEmpty)
+          'pan_number': _panCtrl.text.trim().toUpperCase(),
+        if (_emailCtrl.text.trim().isNotEmpty) 'email': _emailCtrl.text.trim(),
+        if (cleanIncome != null) 'monthly_income': cleanIncome,
+        if (_employmentType != 'Select an option')
+          'employment_type': _employmentType,
+        if (_incomeSourceCtrl.text.trim().isNotEmpty)
+          'income_source': _incomeSourceCtrl.text.trim(),
+        if (cleanEmi != null) 'existing_total_emi': cleanEmi,
+        if (cleanLoanAmt != null) 'required_loan_amount': cleanLoanAmt,
+        if (cleanTenure != null) 'preferred_tenure_months': cleanTenure,
+        if (cleanRoi != null) 'expected_interest_rate': cleanRoi,
+        if (cleanValuation != null) 'car_valuation': cleanValuation,
+        if (_vehicleCtrl.text.trim().isNotEmpty)
+          'custom_car_name': _vehicleCtrl.text.trim(),
+        if (_rcCtrl.text.trim().isNotEmpty) 'reg_number': _rcCtrl.text.trim(),
+        if (_bankNameCtrl.text.trim().isNotEmpty)
+          'bank_name': _bankNameCtrl.text.trim(),
+        if (_ifscCtrl.text.trim().isNotEmpty)
+          'ifsc_code': _ifscCtrl.text.trim().toUpperCase(),
+        if (_branchCtrl.text.trim().isNotEmpty)
+          'branch_name': _branchCtrl.text.trim(),
+        if (_accountNoCtrl.text.trim().isNotEmpty)
+          'account_number': _accountNoCtrl.text.trim(),
+        if (_fullAddressCtrl.text.trim().isNotEmpty)
+          'address': _fullAddressCtrl.text.trim(),
+        if (_pincodeCtrl.text.trim().isNotEmpty)
+          'pincode': _pincodeCtrl.text.trim(),
+      };
+
+      ok = await vm.updateLead(widget.lead.id, fields);
+      if (ok &&
+          (_selectedStatus != widget.lead.status ||
+              _remarksCtrl.text.trim().isNotEmpty)) {
+        try {
+          await vm.updateLeadStatus(
+            widget.lead.id,
+            _selectedStatus,
+            _remarksCtrl.text.trim(),
+          );
+        } catch (_) {}
+      }
+    } catch (e) {
+      errorText = e.toString().replaceFirst('Exception: ', '');
+      ok = false;
+    }
+
     if (!mounted) return;
     setState(() => _isSaving = false);
 
@@ -231,14 +303,136 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
         content: Text(
           ok
               ? "Lead updated successfully"
-              : "Could not update lead",
+              : (errorText ?? "Could not update lead"),
         ),
         backgroundColor: ok ? const Color(0xFF059669) : const Color(0xFFDC2626),
       ),
     );
     if (ok) {
-      Navigator.pop(context);
+      Navigator.pop(context, true);
     }
+  }
+
+  Future<void> _loadLeadDetail() async {
+    if (!mounted) return;
+    final vm = context.read<LeadsViewModel>();
+    final cmsVm = context.read<CmsViewModel>();
+    final loanItems = await cmsVm.fetchCarLoansPage(pageKey: 1, pageSize: 50);
+    if (mounted && loanItems.isNotEmpty) {
+      final apiTypes = loanItems
+          .map((e) => e.title.trim())
+          .where((s) => s.isNotEmpty)
+          .toSet()
+          .toList();
+      if (apiTypes.isNotEmpty) {
+        setState(() {
+          _loanTypes = apiTypes;
+          if (!_loanTypes.contains(_selectedLoanType)) {
+            _loanTypes.insert(0, _selectedLoanType);
+          }
+        });
+      }
+    }
+    final cars = await vm.fetchLeadAjaxCars();
+    if (mounted && cars.isNotEmpty) {
+      setState(() {
+        _apiCarOptions = cars
+            .map((c) => (c['label'] ?? c['name'] ?? c['title'] ?? '').trim())
+            .where((s) => s.isNotEmpty)
+            .toSet()
+            .toList();
+      });
+    }
+    final data = await vm.fetchLeadDetail(widget.lead.id);
+    if (!mounted || data == null) return;
+
+    final applicant = data['applicant'] is Map
+        ? Map<String, dynamic>.from(data['applicant'] as Map)
+        : data;
+    final docsRaw = data['documents'] ?? data['lead_documents'] ?? data;
+    setState(() {
+      final phone = (applicant['phone_number'] ??
+              applicant['phone'] ??
+              applicant['mobile'] ??
+              data['phone'] ??
+              data['mobile'] ??
+              '')
+          .toString()
+          .trim();
+      if (phone.isNotEmpty && phone != 'null') _phoneCtrl.text = phone;
+      final email =
+          (applicant['email'] ?? data['email'] ?? '').toString().trim();
+      if (email.isNotEmpty && email != 'null') _emailCtrl.text = email;
+      final pan = (applicant['pan_number'] ??
+              applicant['pan'] ??
+              data['pan_number'] ??
+              data['pan'] ??
+              '')
+          .toString()
+          .trim();
+      if (pan.isNotEmpty && pan != 'null') _panCtrl.text = pan;
+
+      final agentName = (data['agent_name'] ??
+              data['dealer_name'] ??
+              (data['agent'] is Map ? data['agent']['name'] : data['agent']) ??
+              (data['dealer'] is Map ? data['dealer']['name'] : data['dealer']) ??
+              widget.lead.dealerName ??
+              '')
+          .toString()
+          .trim();
+      if (agentName.isNotEmpty && agentName != 'null') {
+        _selectedAgent = agentName;
+      }
+
+      if (docsRaw is Map) {
+        for (final doc in _docItems) {
+          final title = (doc['title'] as String).toLowerCase();
+          for (final entry in docsRaw.entries) {
+            final key = entry.key.toString().toLowerCase().replaceAll('_', ' ');
+            final val = entry.value?.toString().trim() ?? '';
+            if (val.isNotEmpty &&
+                val.toLowerCase() != 'null' &&
+                (title.contains(key) || key.contains(title.split(' ').first))) {
+              doc['uploaded'] = true;
+              doc['url'] = val;
+            }
+          }
+        }
+      } else if (docsRaw is List) {
+        for (final item in docsRaw) {
+          if (item is Map) {
+            final docType = (item['document_name'] ??
+                    item['type'] ??
+                    item['document_type'] ??
+                    item['title'] ??
+                    item['name'] ??
+                    '')
+                .toString()
+                .toLowerCase()
+                .replaceAll('_', ' ');
+            final url = (item['document_url'] ??
+                    item['document_path'] ??
+                    item['file_url'] ??
+                    item['url'] ??
+                    item['file'] ??
+                    item['path'] ??
+                    '')
+                .toString()
+                .trim();
+            if (docType.isEmpty) continue;
+            for (final doc in _docItems) {
+              final title = (doc['title'] as String).toLowerCase();
+              final normalizedDocType = docType.replaceAll('aadhar', 'aadhaar');
+              if (title.contains(normalizedDocType) ||
+                  normalizedDocType.contains(title.split(' ').first)) {
+                doc['uploaded'] = true;
+                if (url.isNotEmpty) doc['url'] = url;
+              }
+            }
+          }
+        }
+      }
+    });
   }
 
   @override
@@ -318,85 +512,17 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
           Expanded(
             child: RefreshIndicator(
               color: AppColors.primary,
-              onRefresh: () => context.read<LeadsViewModel>().fetchLeads(),
+              onRefresh: () async {
+                await context.read<LeadsViewModel>().fetchLeads();
+                await _loadLeadDetail();
+              },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Stepper Progress Card
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.primary,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    "Step ${_currentStep + 1} of 4 • $progressPct%",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Flexible(
-                              child: Text(
-                                _stepHeaderTitle,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF334155),
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            _buildStepCircle(0, "Applicant De..."),
-                            _buildStepCircle(1, "Employment ..."),
-                            _buildStepCircle(2, "Vehicle & Bank"),
-                            _buildStepCircle(3, "Address & D..."),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 2. Pipeline Milestones Card (Step 1 only)
-                  if (_currentStep == 0) ...[
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. Stepper Progress Card
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -405,91 +531,163 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                         border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.timeline_rounded,
-                                      size: 16, color: AppColors.primary),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    "Pipeline Milestones",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF0F172A),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.primary,
+                                        shape: BoxShape.circle,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      "Step ${_currentStep + 1} of 4 • $progressPct%",
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              Text(
-                                "Live Updates",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF64748B),
+                              Flexible(
+                                child: Text(
+                                  _stepHeaderTitle,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF334155),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
-                          _buildMilestoneRow(
-                            title: "New Lead",
-                            subtitle: "Initiated & Captured",
-                            trailing: lead.createdAt,
-                            isDone: true,
-                            isActive: false,
-                            showLine: true,
-                          ),
-                          _buildMilestoneRow(
-                            title: "Sent to Bank",
-                            subtitle: "Underwriting Dispatched",
-                            trailing:
-                                lead.rawStatus.toUpperCase() != 'NEW_LEAD' &&
-                                        lead.rawStatus.toUpperCase() != 'NEW'
-                                    ? lead.createdAt
-                                    : "Pending",
-                            isDone: lead.rawStatus.toUpperCase() != 'NEW_LEAD' &&
-                                lead.rawStatus.toUpperCase() != 'NEW',
-                            isActive: false,
-                            showLine: true,
-                          ),
-                          _buildMilestoneRow(
-                            title: lead.status,
-                            subtitle: "Current Application Stage",
-                            trailing: lead.createdAt,
-                            isDone: false,
-                            isActive: true,
-                            showLine: false,
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              _buildStepCircle(0, "Applicant De..."),
+                              _buildStepCircle(1, "Employment ..."),
+                              _buildStepCircle(2, "Vehicle & Bank"),
+                              _buildStepCircle(3, "Address & D..."),
+                            ],
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 12),
-                  ],
 
-                  // 3. Step Form Card
-                  if (_currentStep == 1 ||
-                      _currentStep == 2 ||
-                      _currentStep == 3)
-                    _buildCurrentStepForm()
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                    // 2. Pipeline Milestones Card (Step 1 only)
+                    if (_currentStep == 0) ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.timeline_rounded,
+                                        size: 16, color: AppColors.primary),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      "Pipeline Milestones",
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: const Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  "Live Updates",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            _buildMilestoneRow(
+                              title: "New Lead",
+                              subtitle: "Initiated & Captured",
+                              trailing: lead.createdAt,
+                              isDone: true,
+                              isActive: false,
+                              showLine: true,
+                            ),
+                            _buildMilestoneRow(
+                              title: "Sent to Bank",
+                              subtitle: "Underwriting Dispatched",
+                              trailing:
+                                  lead.rawStatus.toUpperCase() != 'NEW_LEAD' &&
+                                          lead.rawStatus.toUpperCase() != 'NEW'
+                                      ? lead.createdAt
+                                      : "Pending",
+                              isDone:
+                                  lead.rawStatus.toUpperCase() != 'NEW_LEAD' &&
+                                      lead.rawStatus.toUpperCase() != 'NEW',
+                              isActive: false,
+                              showLine: true,
+                            ),
+                            _buildMilestoneRow(
+                              title: lead.status,
+                              subtitle: "Current Application Stage",
+                              trailing: lead.createdAt,
+                              isDone: false,
+                              isActive: true,
+                              showLine: false,
+                            ),
+                          ],
+                        ),
                       ),
-                      child: _buildCurrentStepForm(),
-                    ),
-                ],
+                      const SizedBox(height: 12),
+                    ],
+
+                    // 3. Step Form Card
+                    if (_currentStep == 1 ||
+                        _currentStep == 2 ||
+                        _currentStep == 3)
+                      _buildCurrentStepForm()
+                    else
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: _buildCurrentStepForm(),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
           ),
 
           // Bottom Action Bar: Cancel / Previous & Next Step / Save
@@ -556,9 +754,7 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  _currentStep < 3
-                                      ? "Next Step"
-                                      : "Save Lead",
+                                  _currentStep < 3 ? "Next Step" : "Save Lead",
                                   style: GoogleFonts.poppins(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
@@ -615,9 +811,8 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: isActive
-                            ? Colors.white
-                            : const Color(0xFF64748B),
+                        color:
+                            isActive ? Colors.white : const Color(0xFF64748B),
                       ),
                     ),
             ),
@@ -740,8 +935,7 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildSectionTitle(
-                  Icons.badge_outlined, "APPLICANT DETAILS"),
+              _buildSectionTitle(Icons.badge_outlined, "APPLICANT DETAILS"),
               const SizedBox(height: 14),
               _buildFieldLabel("FULL NAME", required: true),
               _buildInputField(
@@ -757,7 +951,6 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                 hint: "Number",
                 prefixIcon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
-                suffixIcon: Icons.warning_amber_rounded,
                 suffixColor: const Color(0xFFD97706),
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? "Required" : null,
@@ -999,8 +1192,8 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                           ],
                         ),
                         InkWell(
-                          onTap: () =>
-                              setState(() => _notInInventory = !_notInInventory),
+                          onTap: () => setState(
+                              () => _notInInventory = !_notInInventory),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -1035,7 +1228,11 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                         onTap: () => _showSearchablePickerSheet(
                           title: "Select Inventory Car",
                           searchHint: "Search...",
-                          options: carOptions,
+                          options: [
+                            ...carOptions,
+                            ..._apiCarOptions
+                                .where((c) => !carOptions.contains(c)),
+                          ],
                           selectedValue:
                               carOptions.contains(_selectedInventoryCar)
                                   ? _selectedInventoryCar
@@ -1276,11 +1473,21 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
             ? _docItems.sublist(0, _docItems.length - 1)
             : _docItems;
         final lastDoc = _docItems.length >= 7 ? _docItems.last : null;
+        String formatAgent(String raw) =>
+            raw.replaceAll(RegExp(r'\s+'), ' ').trim();
         final agentOptions = <String>{
           "Select Agent",
+          if (_selectedAgent != "Select Agent" &&
+              formatAgent(_selectedAgent).isNotEmpty)
+            formatAgent(_selectedAgent),
           if (widget.lead.assignedTo != null &&
-              widget.lead.assignedTo!.trim().isNotEmpty)
-            widget.lead.assignedTo!.trim(),
+              formatAgent(widget.lead.assignedTo!).isNotEmpty)
+            formatAgent(widget.lead.assignedTo!),
+          ...context
+              .read<LeadsViewModel>()
+              .leads
+              .map((l) => formatAgent(l.dealerName ?? ''))
+              .where((name) => name.isNotEmpty),
         }.toList();
         final adminOptions = <String>{
           "Unassigned",
@@ -1295,6 +1502,8 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Card 1: DOCUMENTS
+              _buildLiveClockCard(),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -1356,7 +1565,8 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                         mainAxisSpacing: 10,
                         childAspectRatio: 1.15,
                       ),
-                      itemBuilder: (ctx, i) => _buildDocUploadTile(pairedDocs[i]),
+                      itemBuilder: (ctx, i) =>
+                          _buildDocUploadTile(pairedDocs[i]),
                     ),
                     if (lastDoc != null) ...[
                       const SizedBox(height: 10),
@@ -1540,9 +1750,8 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                               t,
                               style: GoogleFonts.poppins(
                                 fontSize: 10.5,
-                                fontWeight: isSel
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
+                                fontWeight:
+                                    isSel ? FontWeight.w600 : FontWeight.w500,
                                 color: const Color(0xFF059669),
                               ),
                             ),
@@ -1751,8 +1960,7 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
           : null,
       filled: true,
       fillColor: const Color(0xFFF1F5F9),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide.none,
@@ -1782,12 +1990,100 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
     return "₹ ${parts.join(',')},$last3";
   }
 
+  Widget _buildLiveClockCard() {
+    const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    const months = [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC'
+    ];
+    return StreamBuilder<DateTime>(
+      stream: Stream.periodic(
+        const Duration(seconds: 1),
+        (_) => DateTime.now(),
+      ),
+      initialData: DateTime.now(),
+      builder: (context, snapshot) {
+        final now = snapshot.data ?? DateTime.now();
+        final hour12 = now.hour % 12 == 0 ? 12 : now.hour % 12;
+        final amPm = now.hour >= 12 ? 'PM' : 'AM';
+        final timeStr =
+            '${hour12.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')} $amPm';
+        final dateStr =
+            '${days[now.weekday - 1]}, ${now.day.toString().padLeft(2, '0')} ${months[now.month - 1]} ${now.year}';
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: const Border(
+              left: BorderSide(color: Color(0xFF2563EB), width: 4),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Text(
+                timeStr,
+                style: GoogleFonts.poppins(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF1E293B),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                dateStr,
+                style: GoogleFonts.poppins(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.6,
+                  color: const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildDocUploadTile(Map<String, dynamic> doc) {
     final isUploaded = doc['uploaded'] == true;
     return InkWell(
-      onTap: () {
-        setState(() => doc['uploaded'] = !isUploaded);
-      },
+      onTap: isUploaded
+          ? null
+          : () async {
+              final result = await FilePicker.pickFiles(
+                type: FileType.custom,
+                allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+              );
+              if (result != null &&
+                  result.isNotEmpty &&
+                  result.first.path != null) {
+                setState(() {
+                  doc['filePath'] = result.first.path;
+                  doc['fileName'] = result.first.name;
+                  doc['uploaded'] = true;
+                });
+              }
+            },
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.all(10),
@@ -1803,31 +2099,72 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: isUploaded
-                    ? const Color(0xFFD1FAE5)
-                    : const Color(0xFFDBEAFE),
-                shape: BoxShape.circle,
+            if (isUploaded) ...[
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox.expand(
+                    child: (doc['filePath'] != null &&
+                            doc['filePath'].toString().isNotEmpty &&
+                            !doc['filePath']
+                                .toString()
+                                .toLowerCase()
+                                .endsWith('.pdf'))
+                        ? Image.file(
+                            File(doc['filePath'].toString()),
+                            fit: BoxFit.cover,
+                          )
+                        : (doc['url'] != null &&
+                                doc['url'].toString().isNotEmpty &&
+                                !doc['url']
+                                    .toString()
+                                    .toLowerCase()
+                                    .endsWith('.pdf'))
+                            ? Image.network(
+                                doc['url'].toString(),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Center(
+                                  child: Icon(
+                                    Icons.insert_drive_file_outlined,
+                                    color: Color(0xFF059669),
+                                    size: 28,
+                                  ),
+                                ),
+                              )
+                            : const Center(
+                                child: Icon(
+                                  Icons.picture_as_pdf_outlined,
+                                  color: Color(0xFF059669),
+                                  size: 28,
+                                ),
+                              ),
+                  ),
+                ),
               ),
-              child: Icon(
-                isUploaded
-                    ? Icons.check_circle_outline
-                    : Icons.cloud_upload_outlined,
-                size: 18,
-                color: isUploaded ? const Color(0xFF059669) : AppColors.primary,
+              const SizedBox(height: 6),
+            ] else ...[
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFDBEAFE),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.cloud_upload_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              isUploaded ? "Uploaded" : "Click to upload",
-              style: GoogleFonts.poppins(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: isUploaded ? const Color(0xFF059669) : AppColors.primary,
+              const SizedBox(height: 6),
+              Text(
+                "Click to upload",
+                style: GoogleFonts.poppins(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 2),
             Text(
               doc['title'].toString(),
@@ -1840,10 +2177,107 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                 color: const Color(0xFF0F172A),
               ),
             ),
+            if (isUploaded) ...[
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _buildDocActionBtn(
+                    icon: Icons.visibility_outlined,
+                    onTap: () => _viewDocument(doc),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildDocActionBtn(
+                    icon: Icons.download_outlined,
+                    onTap: () => _downloadDocument(doc),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildDocActionBtn(
+                    icon: Icons.delete_outline,
+                    onTap: () {
+                      setState(() {
+                        doc['uploaded'] = false;
+                        doc['url'] = null;
+                        doc['filePath'] = null;
+                        doc['fileName'] = null;
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildDocActionBtn({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.45),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 1.2),
+        ),
+        child: Icon(icon, color: Colors.white, size: 16),
+      ),
+    );
+  }
+
+  Future<void> _viewDocument(Map<String, dynamic> doc) async {
+    final filePath = doc['filePath']?.toString();
+    final url = doc['url']?.toString();
+    if (filePath != null && filePath.isNotEmpty) {
+      if (filePath.toLowerCase().endsWith('.pdf')) {
+        await launchUrl(Uri.file(filePath),
+            mode: LaunchMode.externalApplication);
+        return;
+      }
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (ctx) => Dialog(
+          child: InteractiveViewer(child: Image.file(File(filePath))),
+        ),
+      );
+      return;
+    }
+    if (url != null && url.isNotEmpty) {
+      if (url.toLowerCase().endsWith('.pdf')) {
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        return;
+      }
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (ctx) => Dialog(
+          child: InteractiveViewer(
+            child: Image.network(
+              url,
+              errorBuilder: (_, __, ___) => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text("Unable to load document preview"),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _downloadDocument(Map<String, dynamic> doc) async {
+    final url = doc['url']?.toString();
+    if (url != null && url.isNotEmpty) {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    }
   }
 
   Widget _buildExtraDocTile(int index) {
@@ -1962,7 +2396,8 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppColors.primary, width: 1.2),
+              borderSide:
+                  const BorderSide(color: AppColors.primary, width: 1.2),
             ),
           ),
         ),

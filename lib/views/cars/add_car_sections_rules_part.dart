@@ -6,12 +6,12 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -44,7 +44,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                   ),
                   if (!_homeSectionsExpanded &&
@@ -73,7 +73,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                         ? Icons.keyboard_arrow_down_rounded
                         : Icons.keyboard_arrow_up_rounded,
                     size: 22,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ],
               ),
@@ -81,7 +81,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
           ),
 
           if (_homeSectionsExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // List of Home Sections (No search bar as per Image 1)
             Container(
@@ -94,7 +94,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           "No home sections found",
                           style: GoogleFonts.poppins(
                             fontSize: 13,
-                            color: const Color(0xFF94A3B8),
+                            color: context.textMuted,
                           ),
                         ),
                       ),
@@ -103,10 +103,10 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                       shrinkWrap: true,
                       padding: EdgeInsets.zero,
                       itemCount: _homeSectionsList.length,
-                      separatorBuilder: (_, __) => const Divider(
+                      separatorBuilder: (_, __) => Divider(
                         height: 1,
                         thickness: 1,
-                        color: Color(0xFFF1F5F9),
+                        color: context.borderColor,
                       ),
                       itemBuilder: (ctx, i) {
                         final item = _homeSectionsList[i];
@@ -120,7 +120,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     ),
             ),
 
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Footer Button: + Add Entry
             InkWell(
@@ -137,7 +137,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: context.surfaceBg,
                   borderRadius: _isAddingHomeSection
                       ? BorderRadius.zero
                       : const BorderRadius.vertical(
@@ -156,7 +156,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
 
             // Inline Add Home Panel Form (Image 2)
             if (_isAddingHomeSection) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, thickness: 1, color: context.borderColor),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
@@ -169,7 +169,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: context.textPrimary,
                           ),
                         ),
                         Text(
@@ -177,7 +177,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: context.accentBlue,
                           ),
                         ),
                       ],
@@ -187,27 +187,27 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     // Panel Name input field (height 44px)
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 11),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.horizontal(
+                            decoration: BoxDecoration(
+                              color: context.surfaceBg,
+                              borderRadius: const BorderRadius.horizontal(
                                   left: Radius.circular(5)),
                               border: Border(
-                                right: BorderSide(color: Color(0xFFCBD5E1)),
+                                right: BorderSide(color: context.borderColor),
                               ),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: context.textMuted,
                             ),
                           ),
                           Expanded(
@@ -216,14 +216,14 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                               autofocus: true,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: context.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 hintText:
                                     "Name (e.g. Explore Hatchbacks by Price, Recently Added)",
                                 hintStyle: GoogleFonts.poppins(
                                   fontSize: 12,
-                                  color: const Color(0xFF94A3B8),
+                                  color: context.textMuted,
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 10),
@@ -242,9 +242,9 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: context.surfaceBg,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
                         children: [
@@ -265,7 +265,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                       style: GoogleFonts.poppins(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF334155),
+                                        color: context.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -275,7 +275,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                   "Show / Hide budget tabs on homepage",
                                   style: GoogleFonts.poppins(
                                     fontSize: 12,
-                                    color: const Color(0xFF64748B),
+                                    color: context.textMuted,
                                   ),
                                 ),
                               ],
@@ -389,28 +389,69 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     );
   }
 
-  void _saveNewHomeSection() {
+  Future<void> _saveNewHomeSection() async {
     final val = _newHomeSectionNameCtrl.text.trim();
-    if (val.isNotEmpty) {
-      setState(() {
-        final existingIndex = _homeSectionsList.indexWhere((item) =>
-            (item["name"] as String).toLowerCase() == val.toLowerCase());
-        if (existingIndex == -1) {
-          _homeSectionsList.insert(0, {
-            "name": val,
-            "hasPriceTabs": _newHomeSectionHasPriceTabs,
-          });
-        } else {
-          _homeSectionsList[existingIndex]["hasPriceTabs"] =
-              _newHomeSectionHasPriceTabs;
-        }
-        if (!_selectedHomeSections.contains(val)) {
-          _selectedHomeSections.add(val);
-        }
-        _isAddingHomeSection = false;
-        _newHomeSectionNameCtrl.clear();
-        _newHomeSectionHasPriceTabs = false;
-      });
+    final messenger = ScaffoldMessenger.of(context);
+    if (val.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text("Please enter Section Name."),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
+    final hasPriceTabs = _newHomeSectionHasPriceTabs;
+    final vm = context.read<InventoryViewModel>();
+    try {
+      final ok = await vm.createMasterHomeSection(
+        name: val,
+        hasPriceTabs: hasPriceTabs,
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          final existingIndex = _homeSectionsList.indexWhere((item) =>
+              (item["name"] as String).toLowerCase() == val.toLowerCase());
+          if (existingIndex == -1) {
+            _homeSectionsList.insert(0, {
+              "name": val,
+              "hasPriceTabs": hasPriceTabs,
+            });
+          } else {
+            _homeSectionsList[existingIndex]["hasPriceTabs"] = hasPriceTabs;
+          }
+          if (!_selectedHomeSections.contains(val)) {
+            _selectedHomeSections.add(val);
+          }
+          _isAddingHomeSection = false;
+          _newHomeSectionNameCtrl.clear();
+          _newHomeSectionHasPriceTabs = false;
+        });
+        await _loadMasterHomeSections();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text("Home Section '$val' added successfully!"),
+            backgroundColor: const Color(0xFF008844),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text("Failed to add home section."),
+            backgroundColor: Color(0xFFDC2626),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
     }
   }
 
@@ -443,12 +484,12 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               width: 18,
               height: 18,
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF10B981) : Colors.white,
+                color: isSelected ? const Color(0xFF10B981) : context.cardBg,
                 borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   color: isSelected
                       ? const Color(0xFF10B981)
-                      : const Color(0xFFCBD5E1),
+                      : context.borderColor,
                   width: 1.5,
                 ),
               ),
@@ -476,11 +517,11 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
                         color: isHidden
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF0F172A),
+                            ? context.textMuted
+                            : context.textPrimary,
                         decoration:
                             isHidden ? TextDecoration.lineThrough : null,
-                        decorationColor: const Color(0xFF94A3B8),
+                        decorationColor: context.textMuted,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -598,7 +639,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
         return StatefulBuilder(
           builder: (ctx, setDState) {
             return Dialog(
-              backgroundColor: Colors.white,
+              backgroundColor: ctx.cardBg,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -616,7 +657,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: ctx.textPrimary,
                           ),
                         ),
                         Text(
@@ -624,7 +665,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: ctx.accentBlue,
                           ),
                         ),
                       ],
@@ -634,27 +675,27 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     // Panel Name input
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: ctx.inputBg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        border: Border.all(color: ctx.borderColor),
                       ),
                       child: Row(
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 11),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.horizontal(
+                            decoration: BoxDecoration(
+                              color: ctx.surfaceBg,
+                              borderRadius: const BorderRadius.horizontal(
                                   left: Radius.circular(5)),
                               border: Border(
-                                right: BorderSide(color: Color(0xFFCBD5E1)),
+                                right: BorderSide(color: ctx.borderColor),
                               ),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.drive_file_rename_outline_rounded,
                               size: 18,
-                              color: Color(0xFF64748B),
+                              color: ctx.textMuted,
                             ),
                           ),
                           Expanded(
@@ -663,7 +704,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                               autofocus: true,
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
-                                color: const Color(0xFF0F172A),
+                                color: ctx.textPrimary,
                               ),
                               decoration: const InputDecoration(
                                 contentPadding: EdgeInsets.symmetric(
@@ -683,9 +724,9 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: ctx.surfaceBg,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: ctx.borderColor),
                       ),
                       child: Row(
                         children: [
@@ -706,7 +747,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                       style: GoogleFonts.poppins(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF334155),
+                                        color: ctx.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -716,7 +757,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                   "Show / Hide budget tabs on homepage",
                                   style: GoogleFonts.poppins(
                                     fontSize: 12,
-                                    color: const Color(0xFF64748B),
+                                    color: ctx.textMuted,
                                   ),
                                 ),
                               ],
@@ -771,29 +812,90 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final val = editCtrl.text.trim();
-                            if (val.isNotEmpty) {
-                              setState(() {
-                                final idx = _homeSectionsList
-                                    .indexWhere((item) => item["name"] == name);
-                                if (idx != -1) {
-                                  _homeSectionsList[idx] = {
-                                    "name": val,
-                                    "hasPriceTabs": hasPriceTabs,
-                                  };
-                                }
-                                if (_selectedHomeSections.contains(name)) {
-                                  _selectedHomeSections.remove(name);
-                                  _selectedHomeSections.add(val);
-                                }
-                                if (_hiddenHomeSections.contains(name)) {
-                                  _hiddenHomeSections.remove(name);
-                                  _hiddenHomeSections.add(val);
-                                }
-                              });
-                              onUpdated?.call();
+                            final messenger = ScaffoldMessenger.of(context);
+                            final vm = context.read<InventoryViewModel>();
+                            if (val.isEmpty) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Please enter Section Name."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            final id =
+                                _homeSectionIdsByName[name.toLowerCase()] ?? '';
+                            if (id.isEmpty) {
                               Navigator.pop(ctx);
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text("Home Section ID not found."),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            Navigator.pop(ctx);
+                            try {
+                              final ok = await vm.updateMasterHomeSection(
+                                id: id,
+                                name: val,
+                                hasPriceTabs: hasPriceTabs,
+                              );
+                              if (!mounted) return;
+                              if (ok) {
+                                setState(() {
+                                  final idx = _homeSectionsList
+                                      .indexWhere((item) => item["name"] == name);
+                                  if (idx != -1) {
+                                    _homeSectionsList[idx] = {
+                                      "id": id,
+                                      "name": val,
+                                      "hasPriceTabs": hasPriceTabs,
+                                    };
+                                  }
+                                  if (_selectedHomeSections.contains(name)) {
+                                    _selectedHomeSections.remove(name);
+                                    _selectedHomeSections.add(val);
+                                  }
+                                  if (_hiddenHomeSections.contains(name)) {
+                                    _hiddenHomeSections.remove(name);
+                                    _hiddenHomeSections.add(val);
+                                  }
+                                  _homeSectionIdsByName
+                                      .remove(name.toLowerCase());
+                                  _homeSectionIdsByName[val.toLowerCase()] = id;
+                                });
+                                await _loadMasterHomeSections();
+                                onUpdated?.call();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        "Home Section updated to '$val'!"),
+                                    backgroundColor: const Color(0xFF008844),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content:
+                                        Text("Failed to update home section."),
+                                    backgroundColor: Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(e
+                                      .toString()
+                                      .replaceFirst('Exception: ', '')),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
                             }
                           },
                           style: ElevatedButton.styleFrom(
@@ -852,7 +954,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -860,7 +962,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: const Color(0xFFDC2626).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.delete_outline_rounded,
@@ -872,7 +974,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
             ],
@@ -881,7 +983,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
             "Are you sure you want to remove \"$name\"? This action cannot be undone.",
             style: GoogleFonts.poppins(
               fontSize: 13,
-              color: const Color(0xFF475569),
+              color: ctx.textSecondary,
             ),
           ),
           actions: [
@@ -889,18 +991,62 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                style: GoogleFonts.poppins(color: ctx.textMuted),
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _homeSectionsList.removeWhere((item) => item["name"] == name);
-                  _selectedHomeSections.remove(name);
-                  _hiddenHomeSections.remove(name);
-                });
-                onDeleted?.call();
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final vm = context.read<InventoryViewModel>();
+                final id = _homeSectionIdsByName[name.toLowerCase()] ?? '';
+                if (id.isEmpty) {
+                  Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text("Home Section ID not found."),
+                      backgroundColor: Color(0xFFDC2626),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(ctx);
+                try {
+                  final ok = await vm.deleteMasterHomeSection(id);
+                  if (!mounted) return;
+                  if (ok) {
+                    setState(() {
+                      _homeSectionsList
+                          .removeWhere((item) => item["name"] == name);
+                      _selectedHomeSections.remove(name);
+                      _hiddenHomeSections.remove(name);
+                      _homeSectionIdsByName.remove(name.toLowerCase());
+                    });
+                    await _loadMasterHomeSections();
+                    onDeleted?.call();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content:
+                            Text("Home Section '$name' deleted successfully!"),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text("Failed to delete home section."),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: const Color(0xFFDC2626),
+                    ),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
@@ -926,7 +1072,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -950,7 +1096,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                             style: GoogleFonts.poppins(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0F172A),
+                              color: modalCtx.textPrimary,
                             ),
                           ),
                           Text(
@@ -959,7 +1105,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                 : "${tempSelected.length} sections selected",
                             style: GoogleFonts.poppins(
                               fontSize: 12,
-                              color: const Color(0xFF64748B),
+                              color: modalCtx.textMuted,
                             ),
                           ),
                         ],
@@ -1031,12 +1177,12 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -1069,7 +1215,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                   ),
                   const Spacer(),
@@ -1078,7 +1224,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                         ? Icons.keyboard_arrow_down_rounded
                         : Icons.keyboard_arrow_up_rounded,
                     size: 22,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ],
               ),
@@ -1086,7 +1232,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
           ),
 
           if (_rtoRulesExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // List of RTO Rules
             Column(
@@ -1102,10 +1248,10 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                 return Column(
                   children: [
                     if (i > 0)
-                      const Divider(
+                      Divider(
                         height: 1,
                         thickness: 1,
-                        color: Color(0xFFF1F5F9),
+                        color: context.borderColor,
                       ),
                     InkWell(
                       onTap: () {
@@ -1140,14 +1286,14 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                       ? FontWeight.w600
                                       : FontWeight.w500,
                                   color: isHidden
-                                      ? const Color(0xFF94A3B8)
+                                      ? context.textMuted
                                       : (isSelected
-                                          ? const Color(0xFF2563EB)
-                                          : const Color(0xFF0F172A)),
+                                          ? context.accentBlue
+                                          : context.textPrimary),
                                   decoration: isHidden
                                       ? TextDecoration.lineThrough
                                       : null,
-                                  decorationColor: const Color(0xFF94A3B8),
+                                  decorationColor: context.textMuted,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -1233,8 +1379,8 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
 
                     // Inline Edit RTO Rule Form (Image 3)
                     if (_editingRtoRuleIndex == i) ...[
-                      const Divider(
-                          height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                      Divider(
+                          height: 1, thickness: 1, color: context.borderColor),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                         child: Column(
@@ -1247,7 +1393,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF1E293B),
+                                    color: context.textPrimary,
                                   ),
                                 ),
                                 Text(
@@ -1255,7 +1401,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF4338CA),
+                                    color: context.accentBlue,
                                   ),
                                 ),
                               ],
@@ -1279,12 +1425,12 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
-                                color: const Color(0xFF475569),
+                                color: context.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 6),
                             _buildRtoPrefixInput(
-                              prefix: "â‚¹",
+                              prefix: "₹",
                               controller: _editRtoMaxPriceCtrl,
                               hintText: "Max Price",
                             ),
@@ -1296,7 +1442,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
-                                color: const Color(0xFF475569),
+                                color: context.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -1366,7 +1512,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               }),
             ),
 
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Footer Button: + Add Entry
             InkWell(
@@ -1386,7 +1532,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: context.surfaceBg,
                   borderRadius: _isAddingRtoRule
                       ? BorderRadius.zero
                       : const BorderRadius.vertical(
@@ -1405,7 +1551,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
 
             // Inline Add RTO Rule Form (Image 2)
             if (_isAddingRtoRule) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, thickness: 1, color: context.borderColor),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
@@ -1418,7 +1564,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: context.textPrimary,
                           ),
                         ),
                         Text(
@@ -1426,7 +1572,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: context.accentBlue,
                           ),
                         ),
                       ],
@@ -1450,12 +1596,12 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF475569),
+                        color: context.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
                     _buildRtoPrefixInput(
-                      prefix: "â‚¹",
+                      prefix: "₹",
                       controller: _newRtoMaxPriceCtrl,
                       hintText: "Max Price",
                     ),
@@ -1467,7 +1613,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF475569),
+                        color: context.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1547,9 +1693,9 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.inputBg,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(color: context.borderColor),
       ),
       child: Row(
         children: [
@@ -1557,17 +1703,18 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
             width: 44,
             height: 44,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(5)),
+            decoration: BoxDecoration(
+              color: context.surfaceBg,
+              borderRadius:
+                  const BorderRadius.horizontal(left: Radius.circular(5)),
               border: Border(
-                right: BorderSide(color: Color(0xFFCBD5E1)),
+                right: BorderSide(color: context.borderColor),
               ),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.map_outlined,
               size: 18,
-              color: Color(0xFF64748B),
+              color: context.textMuted,
             ),
           ),
           Expanded(
@@ -1578,7 +1725,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                 final selected = await showModalBottomSheet<String>(
                   context: context,
                   isScrollControlled: true,
-                  backgroundColor: Colors.white,
+                  backgroundColor: context.cardBg,
                   shape: const RoundedRectangleBorder(
                     borderRadius:
                         BorderRadius.vertical(top: Radius.circular(16)),
@@ -1610,13 +1757,13 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                       ? value
                                       : _indianStates.first) ==
                                   "State"
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF0F172A),
+                              ? context.textMuted
+                              : context.textPrimary,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const Icon(Icons.arrow_drop_down, color: Color(0xFF64748B)),
+                    Icon(Icons.arrow_drop_down, color: context.textMuted),
                   ],
                 ),
               ),
@@ -1635,9 +1782,9 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.inputBg,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(color: context.borderColor),
       ),
       child: Row(
         children: [
@@ -1645,11 +1792,12 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
             width: 44,
             height: 44,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(5)),
+            decoration: BoxDecoration(
+              color: context.surfaceBg,
+              borderRadius:
+                  const BorderRadius.horizontal(left: Radius.circular(5)),
               border: Border(
-                right: BorderSide(color: Color(0xFFCBD5E1)),
+                right: BorderSide(color: context.borderColor),
               ),
             ),
             child: Text(
@@ -1657,7 +1805,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               style: GoogleFonts.poppins(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
+                color: context.textMuted,
               ),
             ),
           ),
@@ -1667,13 +1815,13 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               keyboardType: TextInputType.number,
               style: GoogleFonts.poppins(
                 fontSize: 13.5,
-                color: const Color(0xFF0F172A),
+                color: context.textPrimary,
               ),
               decoration: InputDecoration(
                 hintText: hintText,
                 hintStyle: GoogleFonts.poppins(
                   fontSize: 13,
-                  color: const Color(0xFF94A3B8),
+                  color: context.textMuted,
                 ),
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1694,9 +1842,9 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.inputBg,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        border: Border.all(color: context.borderColor),
       ),
       child: Row(
         children: [
@@ -1704,11 +1852,12 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
             width: 44,
             height: 44,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(5)),
+            decoration: BoxDecoration(
+              color: context.surfaceBg,
+              borderRadius:
+                  const BorderRadius.horizontal(left: Radius.circular(5)),
               border: Border(
-                right: BorderSide(color: Color(0xFFCBD5E1)),
+                right: BorderSide(color: context.borderColor),
               ),
             ),
             child: Text(
@@ -1716,7 +1865,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               style: GoogleFonts.poppins(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
+                color: context.textMuted,
               ),
             ),
           ),
@@ -1726,13 +1875,13 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               keyboardType: TextInputType.number,
               style: GoogleFonts.poppins(
                 fontSize: 13.5,
-                color: const Color(0xFF0F172A),
+                color: context.textPrimary,
               ),
               decoration: InputDecoration(
                 hintText: hintText,
                 hintStyle: GoogleFonts.poppins(
                   fontSize: 13,
-                  color: const Color(0xFF94A3B8),
+                  color: context.textMuted,
                 ),
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1846,7 +1995,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -1854,7 +2003,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: const Color(0xFFDC2626).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.delete_outline_rounded,
@@ -1866,7 +2015,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
             ],
@@ -1875,7 +2024,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
             "Are you sure you want to remove \"$ruleString\"? This action cannot be undone.",
             style: GoogleFonts.poppins(
               fontSize: 13,
-              color: const Color(0xFF475569),
+              color: ctx.textSecondary,
             ),
           ),
           actions: [
@@ -1883,7 +2032,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                style: GoogleFonts.poppins(color: ctx.textMuted),
               ),
             ),
             ElevatedButton(
@@ -1926,7 +2075,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -1945,7 +2094,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: ctx.textPrimary,
                     ),
                   ),
                   IconButton(
@@ -1966,7 +2115,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     final maxPrice = item['maxPrice'] as String? ?? "0";
                     final percentage = item['percentage'] as String? ?? "0";
                     final formattedRule =
-                        "$state: Max â‚¹$maxPrice ($percentage%)";
+                        "$state: Max ₹$maxPrice ($percentage%)";
                     final isSelected = _selectedRtoRule == formattedRule;
                     return ListTile(
                       title: Text(
@@ -1976,13 +2125,13 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           fontWeight:
                               isSelected ? FontWeight.w600 : FontWeight.normal,
                           color: isSelected
-                              ? const Color(0xFF2563EB)
-                              : const Color(0xFF0F172A),
+                              ? ctx.accentBlue
+                              : ctx.textPrimary,
                         ),
                       ),
                       trailing: isSelected
-                          ? const Icon(Icons.check_circle,
-                              color: Color(0xFF2563EB))
+                          ? Icon(Icons.check_circle,
+                              color: ctx.accentBlue)
                           : null,
                       onTap: () {
                         setState(() {
@@ -2006,12 +2155,12 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -2044,7 +2193,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                   ),
                   const Spacer(),
@@ -2053,7 +2202,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                         ? Icons.keyboard_arrow_down_rounded
                         : Icons.keyboard_arrow_up_rounded,
                     size: 22,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ],
               ),
@@ -2061,7 +2210,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
           ),
 
           if (_tcsRulesExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // List of TCS Rules
             Column(
@@ -2069,17 +2218,17 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                 final item = _tcsRulesList[i];
                 final abovePrice = item['abovePrice'] as String? ?? "0";
                 final percentage = item['percentage'] as String? ?? "0";
-                final formattedRule = "Above â‚¹$abovePrice @ $percentage%";
+                final formattedRule = "Above ₹$abovePrice @ $percentage%";
                 final isSelected = _selectedTcsRule == formattedRule;
                 final isHidden = _hiddenTcsRules.contains(formattedRule);
 
                 return Column(
                   children: [
                     if (i > 0)
-                      const Divider(
+                      Divider(
                         height: 1,
                         thickness: 1,
-                        color: Color(0xFFF1F5F9),
+                        color: context.borderColor,
                       ),
                     InkWell(
                       onTap: () {
@@ -2114,14 +2263,14 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                       ? FontWeight.w600
                                       : FontWeight.w500,
                                   color: isHidden
-                                      ? const Color(0xFF94A3B8)
+                                      ? context.textMuted
                                       : (isSelected
-                                          ? const Color(0xFF2563EB)
-                                          : const Color(0xFF0F172A)),
+                                          ? context.accentBlue
+                                          : context.textPrimary),
                                   decoration: isHidden
                                       ? TextDecoration.lineThrough
                                       : null,
-                                  decorationColor: const Color(0xFF94A3B8),
+                                  decorationColor: context.textMuted,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -2206,8 +2355,8 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
 
                     // Inline Edit TCS Rule Form (Image 3)
                     if (_editingTcsRuleIndex == i) ...[
-                      const Divider(
-                          height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                      Divider(
+                          height: 1, thickness: 1, color: context.borderColor),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                         child: Column(
@@ -2220,7 +2369,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF1E293B),
+                                    color: context.textPrimary,
                                   ),
                                 ),
                                 Text(
@@ -2228,7 +2377,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF4338CA),
+                                    color: context.accentBlue,
                                   ),
                                 ),
                               ],
@@ -2237,7 +2386,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
 
                             // Above Price Input
                             _buildRtoPrefixInput(
-                              prefix: "â‚¹",
+                              prefix: "₹",
                               controller: _editTcsAbovePriceCtrl,
                               hintText: "Above Price",
                             ),
@@ -2249,7 +2398,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
-                                color: const Color(0xFF475569),
+                                color: context.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -2320,7 +2469,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               }),
             ),
 
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 1, color: context.borderColor),
 
             // Footer Button: + Add Entry
             InkWell(
@@ -2340,7 +2489,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: context.surfaceBg,
                   borderRadius: _isAddingTcsRule
                       ? BorderRadius.zero
                       : const BorderRadius.vertical(
@@ -2359,7 +2508,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
 
             // Inline Add TCS Rule Form (Image 2)
             if (_isAddingTcsRule) ...[
-              const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+              Divider(height: 1, thickness: 1, color: context.borderColor),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
@@ -2372,7 +2521,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E293B),
+                            color: context.textPrimary,
                           ),
                         ),
                         Text(
@@ -2380,7 +2529,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4338CA),
+                            color: context.accentBlue,
                           ),
                         ),
                       ],
@@ -2389,7 +2538,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
 
                     // Above Price Input
                     _buildRtoPrefixInput(
-                      prefix: "â‚¹",
+                      prefix: "₹",
                       controller: _newTcsAbovePriceCtrl,
                       hintText: "Above Price",
                     ),
@@ -2401,7 +2550,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                       style: GoogleFonts.poppins(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF475569),
+                        color: context.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -2531,7 +2680,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ctx.cardBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
@@ -2539,7 +2688,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: const Color(0xFFDC2626).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.delete_outline_rounded,
@@ -2551,7 +2700,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                  color: ctx.textPrimary,
                 ),
               ),
             ],
@@ -2560,7 +2709,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
             "Are you sure you want to remove \"$ruleString\"? This action cannot be undone.",
             style: GoogleFonts.poppins(
               fontSize: 13,
-              color: const Color(0xFF475569),
+              color: ctx.textSecondary,
             ),
           ),
           actions: [
@@ -2568,7 +2717,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 "Cancel",
-                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+                style: GoogleFonts.poppins(color: ctx.textMuted),
               ),
             ),
             ElevatedButton(
@@ -2611,7 +2760,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -2630,7 +2779,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: ctx.textPrimary,
                     ),
                   ),
                   IconButton(
@@ -2649,7 +2798,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     final item = _tcsRulesList[i];
                     final abovePrice = item['abovePrice'] as String? ?? "0";
                     final percentage = item['percentage'] as String? ?? "0";
-                    final formattedRule = "Above â‚¹$abovePrice @ $percentage%";
+                    final formattedRule = "Above ₹$abovePrice @ $percentage%";
                     final isSelected = _selectedTcsRule == formattedRule;
                     return ListTile(
                       title: Text(
@@ -2659,13 +2808,13 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           fontWeight:
                               isSelected ? FontWeight.w600 : FontWeight.normal,
                           color: isSelected
-                              ? const Color(0xFF2563EB)
-                              : const Color(0xFF0F172A),
+                              ? ctx.accentBlue
+                              : ctx.textPrimary,
                         ),
                       ),
                       trailing: isSelected
-                          ? const Icon(Icons.check_circle,
-                              color: Color(0xFF2563EB))
+                          ? Icon(Icons.check_circle,
+                              color: ctx.accentBlue)
                           : null,
                       onTap: () {
                         setState(() {
@@ -2688,7 +2837,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -2714,7 +2863,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
+                          color: modalCtx.textPrimary,
                         ),
                       ),
                       IconButton(
@@ -2728,38 +2877,38 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     onChanged: (val) => setModalState(() => query = val),
                     style: GoogleFonts.poppins(
                       fontSize: 13,
-                      color: const Color(0xFF0F172A),
+                      color: modalCtx.textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: "Search manufacturer...",
                       hintStyle: GoogleFonts.poppins(
                         fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
+                        color: modalCtx.textMuted,
                       ),
-                      prefixIcon: const Icon(Icons.search,
-                          size: 20, color: Color(0xFF94A3B8)),
+                      prefixIcon: Icon(Icons.search,
+                          size: 20, color: modalCtx.textMuted),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: modalCtx.inputBg,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: modalCtx.borderColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: modalCtx.borderColor),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF003366)),
+                        borderSide: BorderSide(color: modalCtx.accentBlue),
                       ),
                       isDense: true,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                  Divider(
+                      height: 1, thickness: 1, color: modalCtx.borderColor),
                   Expanded(
                     child: filtered.isEmpty
                         ? Center(
@@ -2767,16 +2916,16 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                               "No manufacturer found",
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
-                                color: const Color(0xFF94A3B8),
+                                color: modalCtx.textMuted,
                               ),
                             ),
                           )
                         : ListView.separated(
                             itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const Divider(
+                            separatorBuilder: (_, __) => Divider(
                               height: 1,
                               thickness: 1,
-                              color: Color(0xFFF1F5F9),
+                              color: modalCtx.borderColor,
                             ),
                             itemBuilder: (ctx, i) {
                               final item = filtered[i];
@@ -2835,32 +2984,15 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
   void _showModelPicker() {
     final hasMfg =
         _selectedManufacturer.isNotEmpty && _selectedManufacturer != "Select";
-    List<String> defaultModels = [
-      "ALCAZAR",
-      "ALCAZAR 1.5 AT PLATINUM(O) 6S",
-      "ALCAZAR 1.5 MT PLATINUM 7S",
-      "Aura",
-      "AURA 1.2MT CNG S",
-      "AURA 1.2MT KAPPA S",
-      "Swift",
-      "Creta",
-      "Nexon",
-      "Thar",
-      "City",
-      "Fortuner",
-      "Seltos",
-      "Brezza",
-      "Baleno",
-      "Innova"
-    ];
     List<String> baseModels = hasMfg
-        ? (_modelsByManufacturer[_selectedManufacturer] ?? defaultModels)
-        : defaultModels;
+        ? List<String>.from(
+            _modelsByManufacturer[_selectedManufacturer] ?? const <String>[])
+        : <String>[];
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -2889,7 +3021,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
+                          color: modalCtx.textPrimary,
                         ),
                       ),
                       IconButton(
@@ -2903,38 +3035,38 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     onChanged: (val) => setModalState(() => query = val),
                     style: GoogleFonts.poppins(
                       fontSize: 13,
-                      color: const Color(0xFF0F172A),
+                      color: modalCtx.textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: "Search model...",
                       hintStyle: GoogleFonts.poppins(
                         fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
+                        color: modalCtx.textMuted,
                       ),
-                      prefixIcon: const Icon(Icons.search,
-                          size: 20, color: Color(0xFF94A3B8)),
+                      prefixIcon: Icon(Icons.search,
+                          size: 20, color: modalCtx.textMuted),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: modalCtx.inputBg,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: modalCtx.borderColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: modalCtx.borderColor),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF003366)),
+                        borderSide: BorderSide(color: modalCtx.accentBlue),
                       ),
                       isDense: true,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                  Divider(
+                      height: 1, thickness: 1, color: modalCtx.borderColor),
                   Expanded(
                     child: filtered.isEmpty
                         ? Center(
@@ -2944,16 +3076,16 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                   : "Select Manufacturer First",
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
-                                color: const Color(0xFF94A3B8),
+                                color: modalCtx.textMuted,
                               ),
                             ),
                           )
                         : ListView.separated(
                             itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const Divider(
+                            separatorBuilder: (_, __) => Divider(
                               height: 1,
                               thickness: 1,
-                              color: Color(0xFFF1F5F9),
+                              color: modalCtx.borderColor,
                             ),
                             itemBuilder: (ctx, i) {
                               final item = filtered[i];
@@ -3014,8 +3146,8 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
 
                   // Inline Add Model Form (Image: media_1795243797134_c5c8999b.png)
                   if (isAdding) ...[
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                    Divider(
+                        height: 1, thickness: 1, color: modalCtx.borderColor),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
                       child: Column(
@@ -3028,7 +3160,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                 style: GoogleFonts.poppins(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF0F172A),
+                                  color: modalCtx.textPrimary,
                                 ),
                               ),
                               Text(
@@ -3036,7 +3168,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                 style: GoogleFonts.poppins(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF4F46E5),
+                                  color: modalCtx.accentBlue,
                                 ),
                               ),
                             ],
@@ -3044,29 +3176,29 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           const SizedBox(height: 10),
                           Container(
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: modalCtx.inputBg,
                               borderRadius: BorderRadius.circular(6),
                               border:
-                                  Border.all(color: const Color(0xFFCBD5E1)),
+                                  Border.all(color: modalCtx.borderColor),
                             ),
                             child: Row(
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 10),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.horizontal(
+                                  decoration: BoxDecoration(
+                                    color: modalCtx.surfaceBg,
+                                    borderRadius: const BorderRadius.horizontal(
                                         left: Radius.circular(5)),
                                     border: Border(
                                       right:
-                                          BorderSide(color: Color(0xFFCBD5E1)),
+                                          BorderSide(color: modalCtx.borderColor),
                                     ),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.edit_note_rounded,
                                     size: 19,
-                                    color: Color(0xFF64748B),
+                                    color: modalCtx.textMuted,
                                   ),
                                 ),
                                 Expanded(
@@ -3075,13 +3207,13 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                     autofocus: true,
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
-                                      color: const Color(0xFF0F172A),
+                                      color: modalCtx.textPrimary,
                                     ),
                                     decoration: InputDecoration(
                                       hintText: "Name",
                                       hintStyle: GoogleFonts.poppins(
                                         fontSize: 13,
-                                        color: const Color(0xFF94A3B8),
+                                        color: modalCtx.textMuted,
                                       ),
                                       contentPadding:
                                           const EdgeInsets.symmetric(
@@ -3107,16 +3239,18 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                             ? _selectedManufacturer
                                             : (_manufacturers.isNotEmpty
                                                 ? _manufacturers.first
-                                                : "Maruti Suzuki");
+                                                : "");
                                     setState(() {
-                                      if (!_modelsByManufacturer
-                                          .containsKey(targetMfg)) {
-                                        _modelsByManufacturer[targetMfg] = [];
-                                      }
-                                      if (!_modelsByManufacturer[targetMfg]!
-                                          .contains(val)) {
-                                        _modelsByManufacturer[targetMfg]!
-                                            .insert(0, val);
+                                      if (targetMfg.isNotEmpty) {
+                                        if (!_modelsByManufacturer
+                                            .containsKey(targetMfg)) {
+                                          _modelsByManufacturer[targetMfg] = [];
+                                        }
+                                        if (!_modelsByManufacturer[targetMfg]!
+                                            .contains(val)) {
+                                          _modelsByManufacturer[targetMfg]!
+                                              .insert(0, val);
+                                        }
                                       }
                                       _selectedModel = val;
                                       if (_carNameCtrl.text.isEmpty) {
@@ -3195,7 +3329,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -3224,7 +3358,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
+                          color: modalCtx.textPrimary,
                         ),
                       ),
                       IconButton(
@@ -3238,38 +3372,38 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     onChanged: (val) => setModalState(() => query = val),
                     style: GoogleFonts.poppins(
                       fontSize: 13,
-                      color: const Color(0xFF0F172A),
+                      color: modalCtx.textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: "Search body type...",
                       hintStyle: GoogleFonts.poppins(
                         fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
+                        color: modalCtx.textMuted,
                       ),
-                      prefixIcon: const Icon(Icons.search,
-                          size: 20, color: Color(0xFF94A3B8)),
+                      prefixIcon: Icon(Icons.search,
+                          size: 20, color: modalCtx.textMuted),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: modalCtx.inputBg,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: modalCtx.borderColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: modalCtx.borderColor),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF003366)),
+                        borderSide: BorderSide(color: modalCtx.accentBlue),
                       ),
                       isDense: true,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                  Divider(
+                      height: 1, thickness: 1, color: modalCtx.borderColor),
                   Expanded(
                     child: filtered.isEmpty
                         ? Center(
@@ -3277,16 +3411,16 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                               "No body type found",
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
-                                color: const Color(0xFF94A3B8),
+                                color: modalCtx.textMuted,
                               ),
                             ),
                           )
                         : ListView.separated(
                             itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const Divider(
+                            separatorBuilder: (_, __) => Divider(
                               height: 1,
                               thickness: 1,
-                              color: Color(0xFFF1F5F9),
+                              color: modalCtx.borderColor,
                             ),
                             itemBuilder: (ctx, i) {
                               final item = filtered[i];
@@ -3330,8 +3464,8 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
 
                   // Inline Add Body Type Form
                   if (isAdding) ...[
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                    Divider(
+                        height: 1, thickness: 1, color: modalCtx.borderColor),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
                       child: Column(
@@ -3344,7 +3478,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                 style: GoogleFonts.poppins(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF0F172A),
+                                  color: modalCtx.textPrimary,
                                 ),
                               ),
                               Text(
@@ -3352,7 +3486,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                 style: GoogleFonts.poppins(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF4F46E5),
+                                  color: modalCtx.accentBlue,
                                 ),
                               ),
                             ],
@@ -3360,29 +3494,29 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           const SizedBox(height: 10),
                           Container(
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: modalCtx.inputBg,
                               borderRadius: BorderRadius.circular(6),
                               border:
-                                  Border.all(color: const Color(0xFFCBD5E1)),
+                                  Border.all(color: modalCtx.borderColor),
                             ),
                             child: Row(
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 10),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.horizontal(
+                                  decoration: BoxDecoration(
+                                    color: modalCtx.surfaceBg,
+                                    borderRadius: const BorderRadius.horizontal(
                                         left: Radius.circular(5)),
                                     border: Border(
                                       right:
-                                          BorderSide(color: Color(0xFFCBD5E1)),
+                                          BorderSide(color: modalCtx.borderColor),
                                     ),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.edit_note_rounded,
                                     size: 19,
-                                    color: Color(0xFF64748B),
+                                    color: modalCtx.textMuted,
                                   ),
                                 ),
                                 Expanded(
@@ -3391,13 +3525,13 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                     autofocus: true,
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
-                                      color: const Color(0xFF0F172A),
+                                      color: modalCtx.textPrimary,
                                     ),
                                     decoration: InputDecoration(
                                       hintText: "Name",
                                       hintStyle: GoogleFonts.poppins(
                                         fontSize: 13,
-                                        color: const Color(0xFF94A3B8),
+                                        color: modalCtx.textMuted,
                                       ),
                                       contentPadding:
                                           const EdgeInsets.symmetric(
@@ -3493,7 +3627,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -3523,7 +3657,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
+                          color: modalCtx.textPrimary,
                         ),
                       ),
                       IconButton(
@@ -3537,38 +3671,38 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                     onChanged: (val) => setModalState(() => query = val),
                     style: GoogleFonts.poppins(
                       fontSize: 13,
-                      color: const Color(0xFF0F172A),
+                      color: modalCtx.textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: "Search color...",
                       hintStyle: GoogleFonts.poppins(
                         fontSize: 12.5,
-                        color: const Color(0xFF94A3B8),
+                        color: modalCtx.textMuted,
                       ),
-                      prefixIcon: const Icon(Icons.search,
-                          size: 20, color: Color(0xFF94A3B8)),
+                      prefixIcon: Icon(Icons.search,
+                          size: 20, color: modalCtx.textMuted),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: modalCtx.inputBg,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: modalCtx.borderColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: BorderSide(color: modalCtx.borderColor),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF003366)),
+                        borderSide: BorderSide(color: modalCtx.accentBlue),
                       ),
                       isDense: true,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Divider(
-                      height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                  Divider(
+                      height: 1, thickness: 1, color: modalCtx.borderColor),
                   Expanded(
                     child: filtered.isEmpty
                         ? Center(
@@ -3576,16 +3710,16 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                               "No color found",
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
-                                color: const Color(0xFF94A3B8),
+                                color: modalCtx.textMuted,
                               ),
                             ),
                           )
                         : ListView.separated(
                             itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const Divider(
+                            separatorBuilder: (_, __) => Divider(
                               height: 1,
                               thickness: 1,
-                              color: Color(0xFFF1F5F9),
+                              color: modalCtx.borderColor,
                             ),
                             itemBuilder: (ctx, i) {
                               final item = filtered[i];
@@ -3634,8 +3768,8 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
 
                   // Inline Add Color Form
                   if (isAdding) ...[
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+                    Divider(
+                        height: 1, thickness: 1, color: modalCtx.borderColor),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
                       child: Column(
@@ -3648,7 +3782,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                 style: GoogleFonts.poppins(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF0F172A),
+                                  color: modalCtx.textPrimary,
                                 ),
                               ),
                               Text(
@@ -3656,7 +3790,7 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                 style: GoogleFonts.poppins(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF4F46E5),
+                                  color: modalCtx.accentBlue,
                                 ),
                               ),
                             ],
@@ -3664,29 +3798,29 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                           const SizedBox(height: 10),
                           Container(
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: modalCtx.inputBg,
                               borderRadius: BorderRadius.circular(6),
                               border:
-                                  Border.all(color: const Color(0xFFCBD5E1)),
+                                  Border.all(color: modalCtx.borderColor),
                             ),
                             child: Row(
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 10),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.horizontal(
+                                  decoration: BoxDecoration(
+                                    color: modalCtx.surfaceBg,
+                                    borderRadius: const BorderRadius.horizontal(
                                         left: Radius.circular(5)),
                                     border: Border(
                                       right:
-                                          BorderSide(color: Color(0xFFCBD5E1)),
+                                          BorderSide(color: modalCtx.borderColor),
                                     ),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.edit_note_rounded,
                                     size: 19,
-                                    color: Color(0xFF64748B),
+                                    color: modalCtx.textMuted,
                                   ),
                                 ),
                                 Expanded(
@@ -3695,13 +3829,13 @@ extension _AddCarSectionsRulesPart on _AddCarScreenState {
                                     autofocus: true,
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
-                                      color: const Color(0xFF0F172A),
+                                      color: modalCtx.textPrimary,
                                     ),
                                     decoration: InputDecoration(
                                       hintText: "Name",
                                       hintStyle: GoogleFonts.poppins(
                                         fontSize: 13,
-                                        color: const Color(0xFF94A3B8),
+                                        color: modalCtx.textMuted,
                                       ),
                                       contentPadding:
                                           const EdgeInsets.symmetric(

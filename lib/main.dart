@@ -74,6 +74,16 @@ class FindMyCarzBusinessApp extends StatelessWidget {
     useMaterial3: true,
     primaryColor: const Color(0xFF003366),
     scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+    cardColor: Colors.white,
+    dividerColor: const Color(0xFFE2E8F0),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
     colorScheme: ColorScheme.fromSeed(
       seedColor: const Color(0xFF003366),
       primary: const Color(0xFF003366),
@@ -94,6 +104,16 @@ class FindMyCarzBusinessApp extends StatelessWidget {
     useMaterial3: true,
     primaryColor: const Color(0xFF003366),
     scaffoldBackgroundColor: const Color(0xFF0F172A),
+    cardColor: const Color(0xFF1E293B),
+    dividerColor: const Color(0xFF334155),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: Color(0xFF1E293B),
+      surfaceTintColor: Colors.transparent,
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Color(0xFF1E293B),
+      surfaceTintColor: Colors.transparent,
+    ),
     colorScheme: ColorScheme.fromSeed(
       seedColor: const Color(0xFF003366),
       primary: const Color(0xFF003366),

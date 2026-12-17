@@ -1,10 +1,15 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/admin_profile_model.dart';
+import '../../viewmodels/administrators_viewmodel.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/profile_viewmodel.dart';
+import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/app_date_picker_theme.dart';
 import '../widgets/custom_back_button.dart';
 
@@ -26,6 +31,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
   late TextEditingController _altPhoneController;
   late TextEditingController _dobController;
   String _selectedGender = "Male";
+  String? _selectedImagePath;
 
   // Change Password Form Controllers
   final _passwordFormKey = GlobalKey<FormState>();
@@ -75,10 +81,31 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
     if (!mounted) return;
     if (success && profileVM.profile != null) {
       _populateEditForm(profileVM.profile!);
+      if (profileVM.profile!.image != null &&
+          profileVM.profile!.image!.trim().isNotEmpty) {
+        await authVM.updateLocalProfile(avatarUrl: profileVM.profile!.image);
+      }
     } else {
       // Fallback with AuthViewModel data if any
       _nameController.text = authVM.userName ?? "";
       _phoneController.text = authVM.userPhone ?? "";
+    }
+  }
+
+  Future<void> _refreshProfileAndAvatar() async {
+    final profileVM = context.read<ProfileViewModel>();
+    final authVM = context.read<AuthViewModel>();
+    await Future.wait([
+      profileVM.fetchProfile(),
+      authVM.fetchMe(),
+    ]);
+    if (!mounted) return;
+    if (profileVM.profile != null) {
+      _populateEditForm(profileVM.profile!);
+      if (profileVM.profile!.image != null &&
+          profileVM.profile!.image!.trim().isNotEmpty) {
+        await authVM.updateLocalProfile(avatarUrl: profileVM.profile!.image);
+      }
     }
   }
 
@@ -128,6 +155,16 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
     }
   }
 
+  Future<void> _pickGalleryProfilePhoto() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedImagePath = picked.path);
+    }
+  }
+
   void _saveProfile() async {
     if (!_editFormKey.currentState!.validate()) return;
 
@@ -140,16 +177,22 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
       altPhone: _altPhoneController.text.trim(),
       gender: _selectedGender,
       dob: _dobController.text.trim(),
+      imagePath: _selectedImagePath,
     );
 
     if (!mounted) return;
 
     if (success) {
+      setState(() {
+        _selectedImagePath = null;
+      });
       // Sync local AuthViewModel
       await authVM.updateLocalProfile(
         name: _nameController.text.trim(),
         phone: _phoneController.text.trim(),
+        avatarUrl: profileVM.profile?.image,
       );
+      await authVM.fetchMe();
 
       if (!mounted) return;
 
@@ -248,42 +291,37 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeViewModel>();
     final profileVM = context.watch<ProfileViewModel>();
     final authVM = context.watch<AuthViewModel>();
     final profile = profileVM.profile;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
         title: Text(
           "Admin Profile & Security",
           style: GoogleFonts.poppins(
             fontWeight: FontWeight.w700,
             fontSize: 18,
-            color: const Color(0xFF0F172A),
+            color: context.textPrimary,
           ),
         ),
         leading: const CustomBackButton(),
-        backgroundColor: Colors.white,
+        backgroundColor: context.appBarBg,
         elevation: 0.5,
         actions: [
           IconButton(
             tooltip: "Refresh Profile",
-            icon: const Icon(Icons.refresh, color: Color(0xFF003366)),
-            onPressed: () {
-              profileVM.fetchProfile().then((_) {
-                if (profileVM.profile != null) {
-                  _populateEditForm(profileVM.profile!);
-                }
-              });
-            },
+            icon: Icon(Icons.refresh, color: context.accentBlue),
+            onPressed: _refreshProfileAndAvatar,
           ),
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: const Color(0xFF003366),
-          unselectedLabelColor: const Color(0xFF64748B),
-          indicatorColor: const Color(0xFF003366),
+          labelColor: context.accentBlue,
+          unselectedLabelColor: context.textMuted,
+          indicatorColor: context.accentBlue,
           indicatorWeight: 3,
           labelStyle: GoogleFonts.poppins(
             fontWeight: FontWeight.w600,
@@ -302,12 +340,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
             )
           : RefreshIndicator(
               color: const Color(0xFF003366),
-              onRefresh: () async {
-                await profileVM.fetchProfile();
-                if (profileVM.profile != null) {
-                  _populateEditForm(profileVM.profile!);
-                }
-              },
+              onRefresh: _refreshProfileAndAvatar,
               child: TabBarView(
                 controller: _tabController,
                 children: [
@@ -327,7 +360,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
     final phone = profile?.phone ?? authVM.userPhone ?? "Not specified";
     final roleName = profile?.role?.name ?? authVM.roleName ?? "Super Admin";
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : "A";
-    final imageUrl = profile?.image ?? authVM.avatarUrl;
+    final imageUrl = profile != null ? profile.image : authVM.avatarUrl;
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -359,20 +392,24 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                 CircleAvatar(
                   radius: 36,
                   backgroundColor: Colors.white,
-                  backgroundImage: imageUrl != null && imageUrl.startsWith('http')
-                      ? NetworkImage(imageUrl)
+                  backgroundImage:
+                      imageUrl != null && imageUrl.startsWith('http')
+                          ? NetworkImage(imageUrl)
+                          : null,
+                  onBackgroundImageError:
+                      imageUrl != null && imageUrl.startsWith('http')
+                          ? (_, __) {}
+                          : null,
+                  child: (imageUrl == null || !imageUrl.startsWith('http'))
+                      ? Text(
+                          initial,
+                          style: GoogleFonts.poppins(
+                            fontSize: 30,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF003366),
+                          ),
+                        )
                       : null,
-                  onBackgroundImageError: imageUrl != null && imageUrl.startsWith('http')
-                      ? (_, __) {}
-                      : null,
-                  child: Text(
-                    initial,
-                    style: GoogleFonts.poppins(
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF003366),
-                    ),
-                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -430,116 +467,43 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
             style: GoogleFonts.poppins(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
+              color: context.textPrimary,
             ),
           ),
           const SizedBox(height: 10),
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.cardBg,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: context.borderColor),
             ),
             child: Column(
               children: [
                 _buildInfoTile(
                     Icons.badge_outlined, "Username", profile?.username ?? "N/A"),
-                const Divider(height: 1, indent: 56),
+                Divider(height: 1, indent: 56, color: context.borderColor),
                 _buildInfoTile(
                     Icons.email_outlined, "Email Address", email),
-                const Divider(height: 1, indent: 56),
+                Divider(height: 1, indent: 56, color: context.borderColor),
                 _buildInfoTile(
                     Icons.phone_outlined, "Phone Number", phone),
-                const Divider(height: 1, indent: 56),
+                Divider(height: 1, indent: 56, color: context.borderColor),
                 _buildInfoTile(
                     Icons.phone_iphone, "Alt Phone", profile?.altPhone ?? "None"),
-                const Divider(height: 1, indent: 56),
+                Divider(height: 1, indent: 56, color: context.borderColor),
                 _buildInfoTile(
                     Icons.person_pin_outlined, "Gender", profile?.gender ?? "Not specified"),
-                const Divider(height: 1, indent: 56),
+                Divider(height: 1, indent: 56, color: context.borderColor),
                 _buildInfoTile(
                     Icons.cake_outlined, "Date of Birth", _formatDob(profile?.dob)),
-                const Divider(height: 1, indent: 56),
+                Divider(height: 1, indent: 56, color: context.borderColor),
                 _buildInfoTile(
                     Icons.security, "Role Code", profile?.role?.code ?? "SA"),
               ],
             ),
           ),
           const SizedBox(height: 20),
-
-          // Modules Access Suite
-          if (profile != null && profile.modulesAccess.isNotEmpty) ...[
-            Text(
-              "Assigned Module Permissions",
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Column(
-                children: profile.modulesAccess.map((mod) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.check_circle_outline,
-                            size: 18, color: Color(0xFF10B981)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            "Module #${mod.moduleId ?? 1}",
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF1E293B),
-                            ),
-                          ),
-                        ),
-                        Wrap(
-                          spacing: 4,
-                          children: [
-                            if (mod.canView) _permissionChip("View", Colors.blue),
-                            if (mod.canAdd) _permissionChip("Add", Colors.green),
-                            if (mod.canEdit) _permissionChip("Edit", Colors.orange),
-                            if (mod.canDelete) _permissionChip("Delete", Colors.red),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
         ],
-      ),
-    );
-  }
-
-  Widget _permissionChip(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        style: GoogleFonts.poppins(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
       ),
     );
   }
@@ -549,7 +513,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: const Color(0xFF003366)),
+          Icon(icon, size: 20, color: context.accentBlue),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -559,7 +523,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                   title,
                   style: GoogleFonts.poppins(
                     fontSize: 11,
-                    color: const Color(0xFF64748B),
+                    color: context.textMuted,
                   ),
                 ),
                 Text(
@@ -567,7 +531,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                   style: GoogleFonts.poppins(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF1E293B),
+                    color: context.textPrimary,
                   ),
                 ),
               ],
@@ -590,9 +554,9 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.cardBg,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.borderColor),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -602,7 +566,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     style: GoogleFonts.poppins(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
+                      color: context.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -610,8 +574,81 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     "Edit your basic info below. All changes will be updated live on the server via multipart sync.",
                     style: GoogleFonts.poppins(
                       fontSize: 12,
-                      color: const Color(0xFF64748B),
+                      color: context.textMuted,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Profile Photo Picker Row
+                  Builder(
+                    builder: (ctx) {
+                      final currentImage = profileVM.profile != null
+                          ? profileVM.profile!.image
+                          : context.read<AuthViewModel>().avatarUrl;
+                      final hasLocal = _selectedImagePath != null &&
+                          _selectedImagePath!.isNotEmpty;
+                      final hasRemote = !hasLocal &&
+                          currentImage != null &&
+                          currentImage.startsWith('http');
+                      final displayName = _nameController.text.trim();
+                      final initial = displayName.isNotEmpty
+                          ? displayName[0].toUpperCase()
+                          : "A";
+                      return Center(
+                        child: GestureDetector(
+                            onTap: _pickGalleryProfilePhoto,
+                            child: Stack(
+                              children: [
+                                ClipOval(
+                                  child: Transform.scale(
+                                    scale: (hasLocal || hasRemote) ? 1.35 : 1.0,
+                                    child: CircleAvatar(
+                                      radius: 44,
+                                      backgroundColor: const Color(0xFF003366),
+                                      backgroundImage: hasLocal
+                                          ? FileImage(File(_selectedImagePath!))
+                                          : (hasRemote
+                                              ? NetworkImage(currentImage)
+                                                  as ImageProvider
+                                              : null),
+                                      child: (!hasLocal && !hasRemote)
+                                          ? Text(
+                                              initial,
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: 0,
+                                  bottom: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: const Color(0xFF003366),
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.camera_alt,
+                                      size: 11,
+                                      color: Color(0xFF003366),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 18),
 
@@ -621,12 +658,13 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF334155),
+                      color: context.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _nameController,
+                    style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                     decoration: _inputDecoration(
                       hint: "Enter your full name",
                       icon: Icons.person_outline,
@@ -636,19 +674,52 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                   ),
                   const SizedBox(height: 14),
 
+                  // User Name (Read-only)
+                  Text(
+                    "User Name",
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: context.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Builder(
+                    builder: (ctx) {
+                      final adminVm = ctx.watch<AdministratorsViewModel>();
+                      final uname = adminVm.isImpersonating
+                          ? (adminVm.impersonatedAdmin?.username ?? '')
+                          : (ctx.read<AuthViewModel>().userName ?? '');
+                      return TextFormField(
+                        key: ValueKey('uname_$uname'),
+                        initialValue: uname,
+                        readOnly: true,
+                        enabled: false,
+                        style: GoogleFonts.poppins(
+                            fontSize: 13, color: context.textPrimary),
+                        decoration: _inputDecoration(
+                          hint: "User Name",
+                          icon: Icons.alternate_email_rounded,
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 14),
+
                   // Phone Number
                   Text(
                     "Phone Number *",
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF334155),
+                      color: context.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
+                    style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                     decoration: _inputDecoration(
                       hint: "Enter phone number",
                       icon: Icons.phone_outlined,
@@ -664,13 +735,14 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF334155),
+                      color: context.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _altPhoneController,
                     keyboardType: TextInputType.phone,
+                    style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                     decoration: _inputDecoration(
                       hint: "Enter alternate phone (optional)",
                       icon: Icons.phone_iphone,
@@ -684,12 +756,14 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF334155),
+                      color: context.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     initialValue: _selectedGender,
+                    dropdownColor: context.cardBg,
+                    style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                     decoration: _inputDecoration(
                       hint: "Select Gender",
                       icon: Icons.wc,
@@ -709,7 +783,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF334155),
+                      color: context.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -717,6 +791,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     controller: _dobController,
                     readOnly: true,
                     onTap: _pickDate,
+                    style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                     decoration: _inputDecoration(
                       hint: "Select DOB",
                       icon: Icons.calendar_today_outlined,
@@ -777,24 +852,24 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.cardBg,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: context.borderColor),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.shield_outlined,
-                          color: Color(0xFF003366), size: 22),
+                      Icon(Icons.shield_outlined,
+                          color: context.accentBlue, size: 22),
                       const SizedBox(width: 8),
                       Text(
                         "Change Admin Password",
                         style: GoogleFonts.poppins(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
+                          color: context.textPrimary,
                         ),
                       ),
                     ],
@@ -804,7 +879,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     "Your new password must be at least 6 characters long and match confirmation.",
                     style: GoogleFonts.poppins(
                       fontSize: 12,
-                      color: const Color(0xFF64748B),
+                      color: context.textMuted,
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -815,13 +890,14 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF334155),
+                      color: context.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _currentPassController,
                     obscureText: _obscureCurrent,
+                    style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                     decoration: _passwordInputDecoration(
                       hint: "Enter your existing password",
                       isObscured: _obscureCurrent,
@@ -840,13 +916,14 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF334155),
+                      color: context.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _newPassController,
                     obscureText: _obscureNew,
+                    style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                     decoration: _passwordInputDecoration(
                       hint: "Enter new password (min 6 chars)",
                       isObscured: _obscureNew,
@@ -870,13 +947,14 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF334155),
+                      color: context.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _confirmPassController,
                     obscureText: _obscureConfirm,
+                    style: GoogleFonts.poppins(fontSize: 13, color: context.textPrimary),
                     decoration: _passwordInputDecoration(
                       hint: "Re-enter new password",
                       isObscured: _obscureConfirm,
@@ -940,22 +1018,22 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
   InputDecoration _inputDecoration({required String hint, required IconData icon}) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: GoogleFonts.poppins(fontSize: 13, color: const Color(0xFF94A3B8)),
-      prefixIcon: Icon(icon, color: const Color(0xFF003366), size: 20),
+      hintStyle: GoogleFonts.poppins(fontSize: 13, color: context.textMuted),
+      prefixIcon: Icon(icon, color: context.accentBlue, size: 20),
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: context.inputBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: context.borderColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: context.borderColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
+        borderSide: BorderSide(color: context.accentBlue, width: 1.5),
       ),
     );
   }
@@ -967,30 +1045,30 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: GoogleFonts.poppins(fontSize: 13, color: const Color(0xFF94A3B8)),
-      prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF003366), size: 20),
+      hintStyle: GoogleFonts.poppins(fontSize: 13, color: context.textMuted),
+      prefixIcon: Icon(Icons.lock_outline, color: context.accentBlue, size: 20),
       suffixIcon: IconButton(
         icon: Icon(
           isObscured ? Icons.visibility_off : Icons.visibility,
-          color: const Color(0xFF64748B),
+          color: context.textMuted,
           size: 20,
         ),
         onPressed: onToggle,
       ),
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: context.inputBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: context.borderColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: context.borderColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF003366), width: 1.5),
+        borderSide: BorderSide(color: context.accentBlue, width: 1.5),
       ),
     );
   }

@@ -11,6 +11,11 @@ class AdminDashboardModel {
   final int totalLogins;
   final int totalDisbursed;
   final int insuranceLeads;
+  final int contactEnquiries;
+  final int rtoProcessCount;
+  final int rtoDoneCount;
+  final int pddPendingCount;
+  final bool canEditLead;
 
   final LoanCategoryStats usedCarLoans;
   final LoanCategoryStats newCarLoans;
@@ -24,6 +29,18 @@ class AdminDashboardModel {
   final List<CrmLeadModel> recentLeads;
   final List<RecentCarItem> recentCars;
   final Map<String, String> availableMonths;
+  final bool hasFilterOptions;
+  final Map<String, String> leadStatusOptions;
+  final Map<String, String> pddDaysOptions;
+  final Map<String, String> dealersOptions;
+  final Map<String, String> zsmOptions;
+  final Map<String, String> rsmOptions;
+  final Map<String, String> asmOptions;
+  final Map<String, String> smOptions;
+  final Map<String, String> agentsOptions;
+  final Map<String, String> agentRoleOptions;
+  final String? dashboardTitle;
+  final List<DashboardCardItem> cards;
 
   AdminDashboardModel({
     this.totalCars = 0,
@@ -36,6 +53,11 @@ class AdminDashboardModel {
     this.totalLogins = 0,
     this.totalDisbursed = 0,
     this.insuranceLeads = 0,
+    this.contactEnquiries = 0,
+    this.rtoProcessCount = 0,
+    this.rtoDoneCount = 0,
+    this.pddPendingCount = 0,
+    this.canEditLead = false,
     LoanCategoryStats? usedCarLoans,
     LoanCategoryStats? newCarLoans,
     LoanCategoryStats? btTopupLoans,
@@ -47,6 +69,18 @@ class AdminDashboardModel {
     List<CrmLeadModel>? recentLeads,
     List<RecentCarItem>? recentCars,
     Map<String, String>? availableMonths,
+    this.hasFilterOptions = false,
+    Map<String, String>? leadStatusOptions,
+    Map<String, String>? pddDaysOptions,
+    Map<String, String>? dealersOptions,
+    Map<String, String>? zsmOptions,
+    Map<String, String>? rsmOptions,
+    Map<String, String>? asmOptions,
+    Map<String, String>? smOptions,
+    Map<String, String>? agentsOptions,
+    Map<String, String>? agentRoleOptions,
+    this.dashboardTitle,
+    List<DashboardCardItem>? cards,
   })  : usedCarLoans = usedCarLoans ??
             LoanCategoryStats(name: "Used Car Loan", colorHex: "#2563eb"),
         newCarLoans = newCarLoans ??
@@ -65,18 +99,34 @@ class AdminDashboardModel {
             LoanCategoryStats(name: "Loan Against Property", colorHex: "#f59e0b"),
         recentLeads = recentLeads ?? const [],
         recentCars = recentCars ?? const [],
-        availableMonths = availableMonths ?? const {};
+        availableMonths = availableMonths ?? const {},
+        leadStatusOptions = leadStatusOptions ?? const {},
+        pddDaysOptions = pddDaysOptions ?? const {},
+        dealersOptions = dealersOptions ?? const {},
+        zsmOptions = zsmOptions ?? const {},
+        rsmOptions = rsmOptions ?? const {},
+        asmOptions = asmOptions ?? const {},
+        smOptions = smOptions ?? const {},
+        agentsOptions = agentsOptions ?? const {},
+        agentRoleOptions = agentRoleOptions ?? const {},
+        cards = cards ?? const [];
 
   factory AdminDashboardModel.fromJson(Map<String, dynamic> json) {
     final rootData = json['data'] is Map ? json['data'] as Map<String, dynamic> : json;
     final stats = rootData['stats'] is Map ? rootData['stats'] as Map<String, dynamic> : rootData;
     final loansData = rootData['loan_types_breakdown'] ?? rootData['loan_types'] ?? rootData['loans'] ?? {};
 
-    // Parse leads if present
+    // Parse leads if present (supports plain List or paginated {data: [...]})
     List<CrmLeadModel> parsedLeads = [];
-    if (rootData['leads'] is List) {
-      parsedLeads = (rootData['leads'] as List)
-          .map((e) => CrmLeadModel.fromJson(e as Map<String, dynamic>))
+    final dynamic rawLeadsSource =
+        rootData['leads'] ?? rootData['recent_leads'] ?? json['leads'];
+    final dynamic rawLeadsList = (rawLeadsSource is Map)
+        ? (rawLeadsSource['data'] ?? rawLeadsSource['items'])
+        : rawLeadsSource;
+    if (rawLeadsList is List) {
+      parsedLeads = rawLeadsList
+          .whereType<Map>()
+          .map((e) => CrmLeadModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
 
@@ -101,6 +151,96 @@ class AdminDashboardModel {
       });
     }
 
+    // Parse filter_options (role-based maps & hierarchy lists)
+    Map<String, String> parseStringMap(dynamic raw) {
+      final map = <String, String>{};
+      if (raw is Map) {
+        raw.forEach((k, v) {
+          final key = k.toString().trim();
+          final val = v?.toString().trim() ?? '';
+          if (key.isNotEmpty && val.isNotEmpty) {
+            map[key] = val;
+          }
+        });
+      }
+      return map;
+    }
+
+    Map<String, String> parseOptionCollection(dynamic raw) {
+      if (raw is Map) return parseStringMap(raw);
+      final map = <String, String>{};
+      if (raw is List) {
+        for (final item in raw) {
+          if (item is Map) {
+            final idVal =
+                (item['id'] ?? item['value'] ?? item['code'] ?? item['key'])
+                    ?.toString()
+                    .trim();
+            final labelVal = (item['full_name'] ??
+                    item['name'] ??
+                    item['company_name'] ??
+                    item['dealership_name'] ??
+                    item['role_name'] ??
+                    item['title'] ??
+                    item['label'] ??
+                    item['username'])
+                ?.toString()
+                .trim();
+            final key = (idVal != null && idVal.isNotEmpty) ? idVal : labelVal;
+            final label =
+                (labelVal != null && labelVal.isNotEmpty) ? labelVal : key;
+            if (key != null &&
+                key.isNotEmpty &&
+                label != null &&
+                label.isNotEmpty) {
+              map[key] = label;
+            }
+          } else if (item != null) {
+            final s = item.toString().trim();
+            if (s.isNotEmpty && s.toLowerCase() != 'null') {
+              map[s] = s;
+            }
+          }
+        }
+      }
+      return map;
+    }
+
+    final rawFilterOptions = rootData['filter_options'] is Map
+        ? rootData['filter_options'] as Map
+        : (json['filter_options'] is Map ? json['filter_options'] as Map : null);
+    final parsedLeadStatusOptions =
+        parseStringMap(rawFilterOptions?['lead_statuses']);
+    final parsedPddDaysOptions =
+        parseStringMap(rawFilterOptions?['pdd_days_options']);
+    final parsedDealersOptions =
+        parseOptionCollection(rawFilterOptions?['dealers_list']);
+    final parsedZsmOptions =
+        parseOptionCollection(rawFilterOptions?['zsm_list']);
+    final parsedRsmOptions =
+        parseOptionCollection(rawFilterOptions?['rsm_list']);
+    final parsedAsmOptions =
+        parseOptionCollection(rawFilterOptions?['asm_list']);
+    final parsedSmOptions =
+        parseOptionCollection(rawFilterOptions?['sm_list']);
+    final parsedAgentsOptions =
+        parseOptionCollection(rawFilterOptions?['agents_list']);
+    final parsedAgentRoleOptions =
+        parseOptionCollection(rawFilterOptions?['agent_roles']);
+
+    // Parse dynamic dashboard_title & cards if present
+    final rawTitle = rootData['dashboard_title']?.toString().trim();
+    final String? parsedDashboardTitle =
+        (rawTitle != null && rawTitle.isNotEmpty) ? rawTitle : null;
+
+    List<DashboardCardItem> parsedCards = [];
+    if (rootData['cards'] is List) {
+      parsedCards = (rootData['cards'] as List)
+          .whereType<Map>()
+          .map((e) => DashboardCardItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+
     return AdminDashboardModel(
       totalCars: _parseInt(stats['total_cars'], 0),
       availableCars: _parseInt(stats['available_cars'], 0),
@@ -108,10 +248,31 @@ class AdminDashboardModel {
       ownerListedCars: _parseInt(stats['owner_cars'] ?? stats['owner_listed_cars'], 0),
       myInventory: _parseInt(stats['my_inventory'] ?? stats['total_cars'], 0),
       totalBrands: _parseInt(stats['total_brands'] ?? stats['brands'], 0),
-      totalLeads: _parseInt(stats['total_leads'], 0),
-      totalLogins: _parseInt(stats['total_login'] ?? stats['total_logins'], 0),
-      totalDisbursed: _parseInt(stats['total_disbursed'], 0),
-      insuranceLeads: _parseInt(stats['insurance_leads'], 0),
+      totalLeads: _parseInt(
+          stats['total_leads'] ?? stats['total_loan_leads'], 0),
+      totalLogins: _parseInt(
+          stats['total_login'] ??
+              stats['total_logins'] ??
+              stats['files_logged_in'] ??
+              stats['logged_in_files'],
+          0),
+      totalDisbursed: _parseInt(
+          stats['total_disbursed'] ?? stats['disbursed_leads'], 0),
+      insuranceLeads: _parseInt(
+          stats['insurance_leads'] ?? stats['insurance_count'], 0),
+      contactEnquiries: _parseInt(
+          stats['contact_enquiries'] ??
+              stats['contact_leads'] ??
+              stats['contacts'] ??
+              stats['total_contacts'],
+          0),
+      rtoProcessCount: _parseInt(
+          stats['rto_process_count'] ?? stats['rto_process'], 0),
+      rtoDoneCount: _parseInt(stats['rto_done_count'] ?? stats['rto_done'], 0),
+      pddPendingCount: _parseInt(
+          stats['pdd_pending_count'] ?? stats['pdd_pending'], 0),
+      canEditLead: (json['user_role_flags'] is Map &&
+          json['user_role_flags']['can_edit_lead'] == true),
       usedCarLoans: LoanCategoryStats.fromJson(loansData['USED_CAR_LOAN'] ?? loansData['used_car_loan']),
       newCarLoans: LoanCategoryStats.fromJson(loansData['NEW_CAR_LOAN'] ?? loansData['new_car_loan']),
       btTopupLoans: LoanCategoryStats.fromJson(loansData['BT_TOPUP_LOAN'] ?? loansData['bt_topup_loan']),
@@ -123,6 +284,18 @@ class AdminDashboardModel {
       recentLeads: parsedLeads,
       recentCars: parsedCars,
       availableMonths: parsedMonths,
+      hasFilterOptions: rawFilterOptions != null,
+      leadStatusOptions: parsedLeadStatusOptions,
+      pddDaysOptions: parsedPddDaysOptions,
+      dealersOptions: parsedDealersOptions,
+      zsmOptions: parsedZsmOptions,
+      rsmOptions: parsedRsmOptions,
+      asmOptions: parsedAsmOptions,
+      smOptions: parsedSmOptions,
+      agentsOptions: parsedAgentsOptions,
+      agentRoleOptions: parsedAgentRoleOptions,
+      dashboardTitle: parsedDashboardTitle,
+      cards: parsedCards,
     );
   }
 
@@ -130,6 +303,35 @@ class AdminDashboardModel {
     if (val == null) return defaultVal;
     if (val is int) return val;
     return int.tryParse(val.toString()) ?? defaultVal;
+  }
+}
+
+class DashboardCardItem {
+  final String key;
+  final String label;
+  final String value;
+  final String icon;
+  final String color;
+  final String? subtitle;
+
+  DashboardCardItem({
+    required this.key,
+    required this.label,
+    required this.value,
+    this.icon = '',
+    this.color = 'primary',
+    this.subtitle,
+  });
+
+  factory DashboardCardItem.fromJson(Map<String, dynamic> json) {
+    return DashboardCardItem(
+      key: json['key']?.toString() ?? '',
+      label: json['label']?.toString() ?? json['title']?.toString() ?? '',
+      value: json['value']?.toString() ?? '0',
+      icon: json['icon']?.toString() ?? '',
+      color: json['color']?.toString() ?? 'primary',
+      subtitle: json['subtitle']?.toString(),
+    );
   }
 }
 
