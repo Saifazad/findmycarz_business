@@ -244,6 +244,7 @@ class LeadsViewModel extends ChangeNotifier {
     int runningCases = 0;
     int unassignedCases = 0;
     bool hasRtoStatsFromLeads = false;
+    bool hasSummaryFromLeads = false;
 
     int parseInt(dynamic v) => int.tryParse(v?.toString() ?? '') ?? 0;
     double parseDouble(dynamic v) => double.tryParse(v?.toString() ?? '') ?? 0;
@@ -268,6 +269,7 @@ class LeadsViewModel extends ChangeNotifier {
           if (currentPage == 1) {
             final summary = body['summary'];
             if (summary is Map) {
+              hasSummaryFromLeads = true;
               totalLeads = parseInt(summary['total_leads'] ?? summary['total']);
               newLeads = parseInt(summary['new_leads'] ?? summary['new']);
               inPipeline = parseInt(summary['in_process'] ??
@@ -337,27 +339,29 @@ class LeadsViewModel extends ChangeNotifier {
             : (body['stats'] is Map
                 ? Map<String, dynamic>.from(body['stats'] as Map)
                 : body);
-        final sTotal = parseInt(statsMap['total_leads'] ?? statsMap['total']);
-        if (sTotal > 0 || totalLeads == 0) totalLeads = sTotal;
+        if (!hasSummaryFromLeads) {
+          final sTotal = parseInt(statsMap['total_leads'] ?? statsMap['total']);
+          if (sTotal > 0 || totalLeads == 0) totalLeads = sTotal;
 
-        final sNew = parseInt(statsMap['new_leads'] ?? statsMap['new']);
-        if (sNew > 0 || newLeads == 0) newLeads = sNew;
+          final sNew = parseInt(statsMap['new_leads'] ?? statsMap['new']);
+          if (sNew > 0 || newLeads == 0) newLeads = sNew;
 
-        final sPipe = parseInt(statsMap['in_process'] ??
-            statsMap['in_pipeline'] ??
-            statsMap['in_process_leads'] ??
-            statsMap['pipeline']);
-        if (sPipe > 0 || inPipeline == 0) inPipeline = sPipe;
+          final sPipe = parseInt(statsMap['in_process'] ??
+              statsMap['in_pipeline'] ??
+              statsMap['in_process_leads'] ??
+              statsMap['pipeline']);
+          if (sPipe > 0 || inPipeline == 0) inPipeline = sPipe;
 
-        final sDisb = parseDouble(statsMap['total_disbursed_amount'] ??
-            statsMap['disbursed_amount'] ??
-            statsMap['disbursed']);
-        if (sDisb > 0 || disbursedAmount == 0) {
-          disbursedAmount = sDisb;
-          final fmt =
-              statsMap['total_disbursed_amount_formatted']?.toString().trim();
-          if (fmt != null && fmt.isNotEmpty && fmt.toLowerCase() != 'null') {
-            disbursedFormatted = fmt;
+          final sDisb = parseDouble(statsMap['total_disbursed_amount'] ??
+              statsMap['disbursed_amount'] ??
+              statsMap['disbursed']);
+          if (sDisb > 0 || disbursedAmount == 0) {
+            disbursedAmount = sDisb;
+            final fmt =
+                statsMap['total_disbursed_amount_formatted']?.toString().trim();
+            if (fmt != null && fmt.isNotEmpty && fmt.toLowerCase() != 'null') {
+              disbursedFormatted = fmt;
+            }
           }
         }
         final rtoStats = statsMap['rto_agent_stats'] is Map
@@ -1217,6 +1221,26 @@ class LeadsViewModel extends ChangeNotifier {
       return true;
     }
     return false;
+  }
+
+  /// Fetch single lead details via GET /leads/{id}
+  Future<Map<String, dynamic>?> fetchLeadDetail(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return null;
+    try {
+      final response = await _dioClient.get('${ApiConfig.crmLeads}/$cleanId');
+      if (response.statusCode == 200 && response.data is Map) {
+        final body = Map<String, dynamic>.from(response.data as Map);
+        if (body['lead'] is Map) {
+          return Map<String, dynamic>.from(body['lead'] as Map);
+        }
+        if (body['data'] is Map) {
+          return Map<String, dynamic>.from(body['data'] as Map);
+        }
+        return body;
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<void> makePhoneCall(String phoneNumber) async {

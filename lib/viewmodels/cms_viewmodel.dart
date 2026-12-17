@@ -794,4 +794,145 @@ class CmsViewModel extends ChangeNotifier {
     }
     return [];
   }
+
+  /// Delete a car loan item via DELETE /cms/car-loans/{id}
+  Future<bool> deleteCarLoan(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+    final response =
+        await _dioClient.delete('${ApiConfig.cmsCarLoans}/$cleanId');
+    return response.statusCode == 200 || response.statusCode == 204;
+  }
+
+  /// Create a new car loan item via POST /cms/car-loans
+  Future<bool> createCarLoan({
+    required String title,
+    required String category,
+    required String description,
+    required bool isActive,
+    required String visibility,
+    required String publishDate,
+  }) async {
+    final formattedDate = _formatPublishDateForApi(publishDate);
+    final response = await _dioClient.post(
+      ApiConfig.cmsCarLoans,
+      data: {
+        'title': title,
+        'type': category,
+        'description': description,
+        'status': isActive ? 1 : 0,
+        'is_active': isActive ? 1 : 0,
+        'visibility': visibility,
+        if (formattedDate != null) 'publish_date': formattedDate,
+      },
+    );
+    return response.statusCode == 200 || response.statusCode == 201;
+  }
+
+  /// Update an existing car loan item via PUT /cms/car-loans/{id}
+  Future<bool> updateCarLoan({
+    required String id,
+    required String title,
+    required String category,
+    required String description,
+    required bool isActive,
+    required String visibility,
+    required String publishDate,
+  }) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+    final formattedDate = _formatPublishDateForApi(publishDate);
+    final response = await _dioClient.put(
+      '${ApiConfig.cmsCarLoans}/$cleanId',
+      data: {
+        'title': title,
+        'type': category,
+        'description': description,
+        'status': isActive ? 1 : 0,
+        'is_active': isActive ? 1 : 0,
+        'visibility': visibility,
+        if (formattedDate != null) 'publish_date': formattedDate,
+      },
+    );
+    return response.statusCode == 200 || response.statusCode == 201;
+  }
+
+  String? _formatPublishDateForApi(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final direct = DateTime.tryParse(trimmed);
+    if (direct != null) return direct.toUtc().toIso8601String();
+
+    // Parse UI format like "Dec 17, 2026 @ 10:37"
+    const months = {
+      'jan': 1,
+      'feb': 2,
+      'mar': 3,
+      'apr': 4,
+      'may': 5,
+      'jun': 6,
+      'jul': 7,
+      'aug': 8,
+      'sep': 9,
+      'oct': 10,
+      'nov': 11,
+      'dec': 12,
+    };
+    final match = RegExp(
+      r'^([A-Za-z]{3})\s+(\d{1,2}),\s*(\d{4})(?:\s*@\s*(\d{1,2}):(\d{2}))?$',
+    ).firstMatch(trimmed);
+    if (match != null) {
+      final month = months[match.group(1)!.toLowerCase()];
+      final day = int.tryParse(match.group(2)!);
+      final year = int.tryParse(match.group(3)!);
+      final hour = int.tryParse(match.group(4) ?? '0') ?? 0;
+      final minute = int.tryParse(match.group(5) ?? '0') ?? 0;
+      if (month != null && day != null && year != null) {
+        return DateTime(year, month, day, hour, minute)
+            .toUtc()
+            .toIso8601String();
+      }
+    }
+    return null;
+  }
+
+  /// Toggle car loan status via POST /cms/car-loans/{id}/toggle-status
+  Future<bool?> toggleCarLoanStatus(CarLoanContentItem item) async {
+    final cleanId = item.id.trim();
+    if (cleanId.isEmpty) return null;
+
+    final targetActive = !item.isActive;
+    final response = await _dioClient.post(
+      ApiConfig.cmsCarLoanToggleStatus(cleanId),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      bool updatedActive = targetActive;
+      final body = response.data;
+      if (body is Map) {
+        final map = Map<String, dynamic>.from(body);
+        final nested = map['car_loan'] is Map
+            ? Map<String, dynamic>.from(map['car_loan'] as Map)
+            : (map['data'] is Map
+                ? Map<String, dynamic>.from(map['data'] as Map)
+                : map);
+        final raw = nested['is_active'] ??
+            nested['status'] ??
+            map['is_active'] ??
+            map['status'];
+        if (raw is bool) {
+          updatedActive = raw;
+        } else if (raw != null) {
+          final s = raw.toString().trim().toLowerCase();
+          if (s == '1' || s == 'true' || s == 'active') {
+            updatedActive = true;
+          } else if (s == '0' || s == 'false' || s == 'inactive') {
+            updatedActive = false;
+          }
+        }
+      }
+      return updatedActive;
+    }
+    return null;
+  }
 }
