@@ -84,6 +84,7 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
   String? _passbookPath;
 
   final List<String> _extraDocuments = [];
+  final Map<String, int> _extraDocIdsByName = {};
 
   // 4. Outward Payout Matrix (Bank x Loan Category Rates)
   // Map<BankId, Map<CategoryCode, TextEditingController>>
@@ -550,9 +551,14 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
             _passbookUploaded = true;
             _passbookUrl = url;
           } else {
-            final extraName = d['document_name'] ?? d['name'] ?? 'Document';
-            if (!_extraDocuments.contains(extraName.toString())) {
-              _extraDocuments.add(extraName.toString());
+            final extraName =
+                (d['document_name'] ?? d['name'] ?? 'Document').toString();
+            final docId = int.tryParse((d['id'] ?? '').toString());
+            if (docId != null && docId > 0) {
+              _extraDocIdsByName[extraName] = docId;
+            }
+            if (!_extraDocuments.contains(extraName)) {
+              _extraDocuments.add(extraName);
             }
           }
         }
@@ -1500,8 +1506,36 @@ class _AddAdministratorScreenState extends State<AddAdministratorScreen> {
                     extraDocuments: _extraDocuments,
                     onAddExtraDocument: () => setState(() => _extraDocuments
                         .add("Extra Document #${_extraDocuments.length + 1}")),
-                    onRemoveExtraDocument: (doc) =>
-                        setState(() => _extraDocuments.remove(doc)),
+                    onRemoveExtraDocument: (doc) async {
+                      final docId = _extraDocIdsByName[doc];
+                      if (docId != null && docId > 0) {
+                        final ok = await context
+                            .read<AdministratorsViewModel>()
+                            .deleteDocument(docId);
+                        if (!mounted) return;
+                        if (ok) {
+                          setState(() {
+                            _extraDocIdsByName.remove(doc);
+                            _extraDocuments.remove(doc);
+                          });
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text("Document removed"),
+                              backgroundColor: Color(0xFF10B981),
+                            ),
+                          );
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text("Failed to delete server document"),
+                              backgroundColor: Color(0xFFEF4444),
+                            ),
+                          );
+                        }
+                      } else {
+                        setState(() => _extraDocuments.remove(doc));
+                      }
+                    },
                   ),
                   Step4PayoutMatrixTab(
                     banks: meta?.payoutBanks ?? [],

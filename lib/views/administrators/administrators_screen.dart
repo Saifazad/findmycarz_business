@@ -869,39 +869,108 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
               ] else ...[
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Container(
-                    height: 34,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: badgeText.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isActive
-                                ? Icons.check_circle_outline_rounded
-                                : Icons.cancel_outlined,
-                            size: 13,
-                            color: badgeText,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            badgeLabel,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () async {
+                      final actionWord = isActive ? "deactivate" : "activate";
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dCtx) => AlertDialog(
+                          backgroundColor: context.cardBg,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                          title: Text(
+                            "${isActive ? 'Deactivate' : 'Activate'} Staff?",
                             style: GoogleFonts.poppins(
-                              fontSize: 11.5,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: badgeText,
+                              color: context.textPrimary,
                             ),
                           ),
-                        ],
+                          content: Text(
+                            "Are you sure you want to $actionWord ${admin.fullName}?",
+                            style: GoogleFonts.poppins(
+                                fontSize: 13, color: context.textSecondary),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dCtx, false),
+                              child: const Text("Cancel"),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isActive
+                                    ? const Color(0xFFDC2626)
+                                    : const Color(0xFF10B981),
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () => Navigator.pop(dCtx, true),
+                              child: Text(isActive ? "Deactivate" : "Activate"),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !context.mounted) return;
+                      try {
+                        final ok = await context
+                            .read<AdministratorsViewModel>()
+                            .toggleAdministratorStatus(admin.id);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(ok
+                                ? "${admin.fullName} status updated"
+                                : "Failed to update status"),
+                            backgroundColor: ok
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFEF4444),
+                          ),
+                        );
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                                e.toString().replaceFirst('Exception: ', '')),
+                            backgroundColor: const Color(0xFFEF4444),
+                          ),
+                        );
+                      }
+                    },
+                    child: Container(
+                      height: 34,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: badgeText.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isActive
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.cancel_outlined,
+                              size: 13,
+                              color: badgeText,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              badgeLabel,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: badgeText,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

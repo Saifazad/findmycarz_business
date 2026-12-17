@@ -466,15 +466,36 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                               backgroundColor: const Color(0xFF0284C7),
                               foregroundColor: Colors.white,
                             ),
-                            onPressed: () {
+                            onPressed: () async {
+                              final messenger = ScaffoldMessenger.of(context);
                               Navigator.pop(ctx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content:
-                                      Text('Status updated to $selectedStatus'),
-                                  backgroundColor: AppColors.primary,
-                                ),
-                              );
+                              try {
+                                await vm.updateLeadStatus(
+                                  lead.id,
+                                  selectedStatus,
+                                  remarkCtrl.text.trim(),
+                                  nextCallDate: nextFollowUpCtrl.text.trim(),
+                                );
+                                if (mounted) {
+                                  _loadLeadsFromApi();
+                                }
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        'Status updated to $selectedStatus'),
+                                    backgroundColor: const Color(0xFF10B981),
+                                  ),
+                                );
+                              } catch (e) {
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(e
+                                        .toString()
+                                        .replaceFirst('Exception: ', '')),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
                             },
                             icon: const Icon(Icons.check_circle_outline,
                                 size: 16),
@@ -2255,14 +2276,37 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                   backgroundColor: const Color(0xFFDC2626),
                                   foregroundColor: Colors.white,
                                 ),
-                                onPressed: () {
+                                onPressed: () async {
+                                  final messenger =
+                                      ScaffoldMessenger.of(context);
                                   Navigator.pop(ctx);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text("Lead $code deleted"),
-                                      backgroundColor: const Color(0xFFDC2626),
-                                    ),
-                                  );
+                                  try {
+                                    await vm.deleteLead(lead.id);
+                                    if (mounted) {
+                                      setState(() {
+                                        _apiLeads
+                                            .removeWhere((l) => l.id == lead.id);
+                                      });
+                                      _loadLeadsFromApi();
+                                    }
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text("Lead $code deleted"),
+                                        backgroundColor:
+                                            const Color(0xFFDC2626),
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(e
+                                            .toString()
+                                            .replaceFirst('Exception: ', '')),
+                                        backgroundColor:
+                                            const Color(0xFFDC2626),
+                                      ),
+                                    );
+                                  }
                                 },
                                 child: const Text("Delete"),
                               ),
@@ -2306,11 +2350,14 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
 
   Future<void> _openAssignLeadModal(CrmLeadModel lead) async {
     bool isLoading = true;
+    bool isSubmitting = false;
     String? errorMsg;
     List<Map<String, dynamic>> roleTypes = [];
     List<Map<String, dynamic>> allAdmins = [];
     String? selectedRoleId;
     String? selectedAdminId;
+    final messenger = ScaffoldMessenger.of(context);
+    final leadsVM = context.read<LeadsViewModel>();
 
     await showDialog(
       context: context,
@@ -2565,15 +2612,50 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                         width: double.infinity,
                         height: 44,
                         child: ElevatedButton.icon(
-                          onPressed: selectedAdminId == null
+                          onPressed: (selectedAdminId == null || isSubmitting)
                               ? null
-                              : () {
-                                  Navigator.of(ctx).pop();
+                              : () async {
+                                  setModalState(() => isSubmitting = true);
+                                  try {
+                                    await leadsVM.assignLead(
+                                      leadId: lead.id,
+                                      adminId: selectedAdminId!,
+                                    );
+                                    if (ctx.mounted) Navigator.of(ctx).pop();
+                                    messenger.showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                            'Lead assigned successfully!'),
+                                        backgroundColor: Color(0xFF10B981),
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    if (modalCtx.mounted) {
+                                      setModalState(() => isSubmitting = false);
+                                    }
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(e
+                                            .toString()
+                                            .replaceFirst('Exception: ', '')),
+                                        backgroundColor:
+                                            const Color(0xFFDC2626),
+                                      ),
+                                    );
+                                  }
                                 },
-                          icon:
-                              const Icon(Icons.check_circle_outline, size: 18),
+                          icon: isSubmitting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.check_circle_outline, size: 18),
                           label: Text(
-                            'Assign Now',
+                            isSubmitting ? 'Assigning...' : 'Assign Now',
                             style: GoogleFonts.poppins(
                                 fontSize: 14, fontWeight: FontWeight.w600),
                           ),

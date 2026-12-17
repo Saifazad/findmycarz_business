@@ -2531,7 +2531,76 @@ class _AdministratorDashboardScreenState
                     (lead.canDelete ?? false)) ...[
                   const SizedBox(width: 8),
                   InkWell(
-                    onTap: () {},
+                    onTap: () {
+                      showDialog<void>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          backgroundColor: _isDarkMode
+                              ? const Color(0xFF1E293B)
+                              : Colors.white,
+                          title: Text(
+                            "Delete Lead",
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.bold,
+                              color: _isDarkMode
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                          ),
+                          content: Text(
+                            "Are you sure you want to delete this lead?",
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              color: _isDarkMode
+                                  ? Colors.white70
+                                  : const Color(0xFF475569),
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text("Cancel"),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFEF4444),
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                final leadsVm = context.read<LeadsViewModel>();
+                                final dashVm =
+                                    context.read<AdminDashboardViewModel>();
+                                Navigator.pop(ctx);
+                                try {
+                                  await leadsVm.deleteLead(lead.id);
+                                  if (mounted) {
+                                    dashVm.fetchDashboardStats(
+                                        forceRefresh: true);
+                                  }
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text("Lead deleted successfully"),
+                                      backgroundColor: Color(0xFFEF4444),
+                                    ),
+                                  );
+                                } catch (e) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(e
+                                          .toString()
+                                          .replaceFirst('Exception: ', '')),
+                                      backgroundColor: const Color(0xFFEF4444),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: const Text("Delete"),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       padding: const EdgeInsets.all(7),

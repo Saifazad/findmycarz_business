@@ -14,6 +14,7 @@ import '../../viewmodels/leads_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import 'create_loan_lead_screen.dart';
 import 'edit_loan_lead_screen.dart';
+import 'lead_documents_screen.dart';
 import 'lead_timeline_screen.dart';
 
 class LoginLeadsScreen extends StatefulWidget {
@@ -1741,9 +1742,11 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                     bgColor: const Color(0xFFECFDF5),
                     borderColor: const Color(0xFFA7F3D0),
                     iconColor: const Color(0xFF10B981),
-                    onTap: () => DocumentViewerModal.openUrl(
+                    onTap: () => Navigator.push(
                       context,
-                      ApiConfig.leadDocuments(lead.id),
+                      MaterialPageRoute(
+                        builder: (_) => LeadDocumentsScreen(lead: lead),
+                      ),
                     ),
                   ),
                 ],
@@ -1790,7 +1793,60 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   bgColor: const Color(0xFFFEF2F2),
                   borderColor: const Color(0xFFFECACA),
                   iconColor: const Color(0xFFEF4444),
-                  onTap: () => _showActionMessage("Lead $code delete requested"),
+                  onTap: () {
+                    showDialog<void>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        backgroundColor: ctx.cardBg,
+                        title: Text("Delete Lead",
+                            style: TextStyle(color: ctx.textPrimary)),
+                        content: Text(
+                            "Are you sure you want to delete lead $code?",
+                            style: TextStyle(color: ctx.textSecondary)),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text("Cancel"),
+                          ),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFDC2626),
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              Navigator.pop(ctx);
+                              try {
+                                await vm.deleteLead(lead.id);
+                                if (mounted) {
+                                  vm.fetchLeads(
+                                    type: _apiTypeParam(widget.loanType),
+                                    month: widget.month,
+                                  );
+                                }
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text("Lead $code deleted"),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                  ),
+                                );
+                              } catch (e) {
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(e
+                                        .toString()
+                                        .replaceFirst('Exception: ', '')),
+                                    backgroundColor: const Color(0xFFDC2626),
+                                  ),
+                                );
+                              }
+                            },
+                            child: const Text("Delete"),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ],
             ],
@@ -1845,11 +1901,14 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
 
   Future<void> _openAssignLeadModal(CrmLeadModel lead) async {
     bool isLoading = true;
+    bool isSubmitting = false;
     String? errorMsg;
     List<Map<String, dynamic>> roleTypes = [];
     List<Map<String, dynamic>> allAdmins = [];
     String? selectedRoleId;
     String? selectedAdminId;
+    final messenger = ScaffoldMessenger.of(context);
+    final leadsVM = context.read<LeadsViewModel>();
 
     await showDialog(
       context: context,
@@ -2079,14 +2138,50 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                         width: double.infinity,
                         height: 44,
                         child: ElevatedButton.icon(
-                          onPressed: selectedAdminId == null
+                          onPressed: (selectedAdminId == null || isSubmitting)
                               ? null
-                              : () {
-                                  Navigator.of(ctx).pop();
+                              : () async {
+                                  setModalState(() => isSubmitting = true);
+                                  try {
+                                    await leadsVM.assignLead(
+                                      leadId: lead.id,
+                                      adminId: selectedAdminId!,
+                                    );
+                                    if (ctx.mounted) Navigator.of(ctx).pop();
+                                    messenger.showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                            'Lead assigned successfully!'),
+                                        backgroundColor: Color(0xFF10B981),
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    if (modalCtx.mounted) {
+                                      setModalState(() => isSubmitting = false);
+                                    }
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(e
+                                            .toString()
+                                            .replaceFirst('Exception: ', '')),
+                                        backgroundColor:
+                                            const Color(0xFFDC2626),
+                                      ),
+                                    );
+                                  }
                                 },
-                          icon: const Icon(Icons.check_circle_outline, size: 18),
+                          icon: isSubmitting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.check_circle_outline, size: 18),
                           label: Text(
-                            'Assign Now',
+                            isSubmitting ? 'Assigning...' : 'Assign Now',
                             style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600),
                           ),
                           style: ElevatedButton.styleFrom(

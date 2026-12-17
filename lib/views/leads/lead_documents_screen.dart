@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -71,6 +72,241 @@ class _LeadDocumentsScreenState extends State<LeadDocumentsScreen> {
         _error = e.toString().replaceFirst('Exception: ', '');
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _showUploadDocumentDialog() async {
+    final targetId = widget.lead.id.trim().isNotEmpty
+        ? widget.lead.id.trim()
+        : (widget.lead.leadCode?.trim().replaceFirst('#', '') ?? '');
+    if (targetId.isEmpty) return;
+
+    final nameCtrl = TextEditingController();
+    String? pickedPath;
+    String? pickedName;
+    bool isUploading = false;
+
+    const presets = [
+      'PAN Card',
+      'Aadhaar Card',
+      'RC Copy',
+      'Bank Statement',
+      'Salary Slip',
+      'Customer Photo',
+      'Agreement',
+      'Other',
+    ];
+
+    await showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDlgState) {
+            return AlertDialog(
+              backgroundColor: context.cardBg,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+              title: Text(
+                "Upload Document",
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: context.textPrimary,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: presets.map((p) {
+                        return ActionChip(
+                          label: Text(p, style: GoogleFonts.poppins(fontSize: 11)),
+                          onPressed: isUploading
+                              ? null
+                              : () => setDlgState(() => nameCtrl.text = p),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: nameCtrl,
+                      enabled: !isUploading,
+                      decoration: InputDecoration(
+                        labelText: "Document Name",
+                        hintText: "e.g. PAN Card",
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: isUploading
+                          ? null
+                          : () async {
+                              final res = await FilePicker.pickFiles(
+                                type: FileType.custom,
+                                allowedExtensions: const [
+                                  'jpg',
+                                  'jpeg',
+                                  'png',
+                                  'webp',
+                                  'pdf',
+                                ],
+                              );
+                              if (res.isNotEmpty && res.single.path != null) {
+                                setDlgState(() {
+                                  pickedPath = res.single.path;
+                                  pickedName = res.single.name;
+                                  if (nameCtrl.text.trim().isEmpty) {
+                                    nameCtrl.text =
+                                        res.single.name.split('.').first;
+                                  }
+                                });
+                              }
+                            },
+                      icon: const Icon(Icons.attach_file_rounded, size: 18),
+                      label: Text(
+                        pickedName ?? "Choose Image or PDF",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isUploading ? null : () => Navigator.pop(ctx),
+                  child: const Text("Cancel"),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: isUploading
+                      ? null
+                      : () async {
+                          final docTitle = nameCtrl.text.trim();
+                          if (docTitle.isEmpty || pickedPath == null) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                    "Please enter document name and select a file"),
+                                backgroundColor: Color(0xFFEF4444),
+                              ),
+                            );
+                            return;
+                          }
+                          setDlgState(() => isUploading = true);
+                          final ok = await this
+                              .context
+                              .read<LeadsViewModel>()
+                              .uploadLeadDocument(
+                                leadId: targetId,
+                                documentName: docTitle,
+                                filePath: pickedPath!,
+                              );
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+                          if (ok) {
+                            await _loadDocuments();
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Document uploaded successfully"),
+                                backgroundColor: Color(0xFF10B981),
+                              ),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Failed to upload document"),
+                                backgroundColor: Color(0xFFEF4444),
+                              ),
+                            );
+                          }
+                        },
+                  child: isUploading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text("Upload"),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmDeleteDocument(Map<String, String> doc) async {
+    final docId = (doc['id'] ?? '').trim();
+    if (docId.isEmpty) return;
+    final title = doc['title'] ?? 'this document';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: context.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: Text(
+          "Delete Document?",
+          style: GoogleFonts.poppins(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: context.textPrimary,
+          ),
+        ),
+        content: Text(
+          "Are you sure you want to delete \"$title\"?",
+          style: GoogleFonts.poppins(fontSize: 13, color: context.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    final ok = await context.read<LeadsViewModel>().deleteLeadDocument(docId);
+    if (!mounted) return;
+    if (ok) {
+      await _loadDocuments();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Document deleted"),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Failed to delete document"),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
     }
   }
 
@@ -191,6 +427,15 @@ class _LeadDocumentsScreenState extends State<LeadDocumentsScreen> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _showUploadDocumentDialog,
+                      tooltip: "Upload Document",
+                      icon: const Icon(
+                        Icons.upload_file_rounded,
+                        color: Colors.white,
+                        size: 22,
                       ),
                     ),
                     IconButton(
@@ -643,6 +888,33 @@ class _LeadDocumentsScreenState extends State<LeadDocumentsScreen> {
                   ),
                 ),
               ),
+              if ((doc['id'] ?? '').isNotEmpty) ...[
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () => _confirmDeleteDocument(doc),
+                  borderRadius: BorderRadius.circular(9),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: context.isDark
+                          ? const Color(0xFFDC2626).withValues(alpha: 0.2)
+                          : const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: context.isDark
+                            ? const Color(0xFFDC2626).withValues(alpha: 0.45)
+                            : const Color(0xFFFECACA),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 17,
+                      color: Color(0xFFDC2626),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ],

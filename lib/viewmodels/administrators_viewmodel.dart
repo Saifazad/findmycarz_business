@@ -529,6 +529,29 @@ class AdministratorsViewModel extends ChangeNotifier {
     return true;
   }
 
+  /// 7.1 POST /api/admin/roles/:id/toggle-status
+  Future<bool> toggleRoleStatus(int id) async {
+    final res = await _dioClient.post(ApiConfig.roleToggleStatus(id.toString()));
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      await fetchRoles(forceRefresh: true);
+      return true;
+    }
+    return false;
+  }
+
+  /// 7.2 POST /api/admin/roles/reorder
+  Future<bool> reorderRoles(List<int> roleIds) async {
+    final res = await _dioClient.post(
+      ApiConfig.rolesToggleReorder,
+      data: {'order': roleIds, 'role_ids': roleIds},
+    );
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      await fetchRoles(forceRefresh: true);
+      return true;
+    }
+    return false;
+  }
+
   /// 8. DELETE /api/admin/administrators/:id
   Future<bool> deleteAdministrator(int id) async {
     _administrators.removeWhere((a) => a.id == id);
@@ -542,17 +565,48 @@ class AdministratorsViewModel extends ChangeNotifier {
     return true;
   }
 
-  /// 9. POST /api/admin/administrators/:id/approve (Approve unapproved staff)
+  /// 9. POST /api/admin/administrators/:id/toggle-status (Approve or toggle staff status)
   Future<bool> approveAdministrator(int id) async {
     _administrators.removeWhere((a) => a.id == id);
     notifyListeners();
 
     try {
-      await _dioClient.post("${ApiConfig.administrators}/$id/approve");
+      await _dioClient.post("${ApiConfig.administrators}/$id/toggle-status");
     } catch (_) {}
 
     await fetchAdministrators(page: _currentPage);
     return true;
+  }
+
+  Future<bool> toggleAdministratorStatus(int id) async {
+    final res =
+        await _dioClient.post("${ApiConfig.administrators}/$id/toggle-status");
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      if (res.data is Map && res.data['status'] == false) {
+        throw Exception(
+            res.data['message']?.toString() ?? 'Failed to toggle status');
+      }
+      await fetchAdministrators(page: _currentPage);
+      return true;
+    }
+    return false;
+  }
+
+  /// Delete an administrator KYC document via DELETE /api/admin/administrators/documents/{docId}
+  Future<bool> deleteDocument(int docId) async {
+    try {
+      final res =
+          await _dioClient.delete("${ApiConfig.administrators}/documents/$docId");
+      if (res.statusCode == 200 || res.statusCode == 204) {
+        if (res.data is Map && res.data['status'] == false) {
+          return false;
+        }
+        return true;
+      }
+    } catch (e) {
+      debugPrint("[ADMIN_API] deleteDocument error: $e");
+    }
+    return false;
   }
 
   /// 10. PUT /api/admin/administrators/:id (Update Administrator Profile & Permissions)

@@ -8,6 +8,7 @@ import '../../core/constants/api_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../administrators/modals/document_viewer_modal.dart';
 import '../../models/inventory_vehicle_model.dart';
+import '../../viewmodels/administrators_viewmodel.dart';
 import '../../viewmodels/inventory_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/crm_drawer.dart';
@@ -321,36 +322,17 @@ class _CarsScreenState extends State<CarsScreen> {
                             ),
                           ),
                           onPressed: () {
-                            if (formKey.currentState?.validate() ?? false) {
-                              final newCar = InventoryVehicle(
-                                id: uidCtrl.text.trim(),
-                                makeModel:
-                                    makeModelCtrl.text.trim().toUpperCase(),
-                                subtitle: subtitleCtrl.text.trim(),
-                                image: "assets/images/car1.webp",
-                                condition: condition,
-                                year: yearCtrl.text.trim(),
-                                availability: "Available",
-                                company: companyCtrl.text.trim(),
-                                agent: agentCtrl.text.trim(),
-                                phone: phoneCtrl.text.trim(),
-                                location: locationCtrl.text.trim(),
-                                date: "Today",
-                                status: status,
-                                visibility: "Public",
-                              );
-                              context
-                                  .read<InventoryViewModel>()
-                                  .addVehicle(newCar);
-                              _pagingController.refresh();
-                              Navigator.pop(ctx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text("Vehicle added successfully!"),
-                                  backgroundColor: Color(0xFF10B981),
-                                ),
-                              );
-                            }
+                            Navigator.pop(ctx);
+                            Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => const AddCarScreen()),
+                            ).then((added) {
+                              if (added == true && mounted) {
+                                _pagingController.refresh();
+                                context.read<InventoryViewModel>().fetchStats();
+                              }
+                            });
                           },
                           child: Text(
                             "Save Vehicle",
@@ -1487,7 +1469,24 @@ class _CarsScreenState extends State<CarsScreen> {
 
                 const SizedBox(width: 8),
 
-                // Action Icons: Edit, Delete, History
+                // Action Icons: Assign, Edit, Delete, History
+                InkWell(
+                  onTap: () => _assignVehicle(vehicle),
+                  child: Tooltip(
+                    message: "Assign Staff / Dealer",
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.person_add_alt_1_outlined,
+                        size: 17,
+                        color: _isDarkMode
+                            ? Colors.grey.shade400
+                            : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 InkWell(
                   onTap: () => _editVehicle(vehicle),
                   child: Padding(
@@ -1745,6 +1744,181 @@ class _CarsScreenState extends State<CarsScreen> {
         setState(() => _togglingFieldKeys.remove(toggleKey));
       }
     }
+  }
+
+  Future<void> _assignVehicle(InventoryVehicle v) async {
+    final targetId = _resolveTargetCarId(v);
+    if (targetId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Vehicle ID missing for assignment"),
+          backgroundColor: Color(0xFFEF4D56),
+        ),
+      );
+      return;
+    }
+
+    final adminsVm = context.read<AdministratorsViewModel>();
+    if (adminsVm.administrators.isEmpty) {
+      await adminsVm.fetchAdministrators();
+    }
+    if (!mounted) return;
+
+    int? selectedAdminId;
+    bool isSaving = false;
+    String searchText = '';
+
+    await showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDlgState) {
+            final filtered = adminsVm.administrators.where((a) {
+              if (searchText.trim().isEmpty) return true;
+              final q = searchText.trim().toLowerCase();
+              return a.fullName.toLowerCase().contains(q) ||
+                  (a.role?.name ?? '').toLowerCase().contains(q) ||
+                  a.administratorId.toLowerCase().contains(q);
+            }).toList();
+
+            return AlertDialog(
+              backgroundColor:
+                  _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+              title: Text(
+                "Assign Vehicle (${v.id})",
+                style: GoogleFonts.poppins(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _isDarkMode ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+              content: SizedBox(
+                width: 340,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      onChanged: (val) => setDlgState(() => searchText = val),
+                      decoration: InputDecoration(
+                        hintText: "Search staff / dealer...",
+                        prefixIcon: const Icon(Icons.search, size: 18),
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 240),
+                      child: filtered.isEmpty
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Text(
+                                  "No administrators found",
+                                  style: GoogleFonts.poppins(fontSize: 12),
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              shrinkWrap: true,
+                              itemCount: filtered.length,
+                              itemBuilder: (_, i) {
+                                final admin = filtered[i];
+                                final isSelected = selectedAdminId == admin.id;
+                                return ListTile(
+                                  dense: true,
+                                  selected: isSelected,
+                                  leading: Icon(
+                                    isSelected
+                                        ? Icons.radio_button_checked
+                                        : Icons.radio_button_off,
+                                    size: 18,
+                                    color: isSelected
+                                        ? const Color(0xFF0284C7)
+                                        : Colors.grey,
+                                  ),
+                                  title: Text(
+                                    admin.fullName,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    "${admin.administratorId} • ${admin.role?.name ?? 'Staff'}",
+                                    style: GoogleFonts.poppins(fontSize: 11),
+                                  ),
+                                  onTap: isSaving
+                                      ? null
+                                      : () => setDlgState(
+                                            () => selectedAdminId = admin.id,
+                                          ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving ? null : () => Navigator.pop(ctx),
+                  child: const Text("Cancel"),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0284C7),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: (isSaving || selectedAdminId == null)
+                      ? null
+                      : () async {
+                          setDlgState(() => isSaving = true);
+                          final ok = await this
+                              .context
+                              .read<InventoryViewModel>()
+                              .assignCar(
+                                carId: targetId,
+                                assignedTo: selectedAdminId,
+                              );
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+                          if (ok) {
+                            _pagingController.refresh();
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Vehicle assigned successfully"),
+                                backgroundColor: Color(0xFF10B981),
+                              ),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Failed to assign vehicle"),
+                                backgroundColor: Color(0xFFEF4D56),
+                              ),
+                            );
+                          }
+                        },
+                  child: isSaving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text("Assign"),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _editVehicle(InventoryVehicle v) async {
