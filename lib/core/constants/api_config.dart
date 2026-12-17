@@ -55,6 +55,8 @@ class ApiConfig {
       "$cmsTestimonials/$id/toggle-status";
   static const String cmsFlashNews = "/cms/flash-news";
   static const String cmsCarLoans = "/cms/car-loans";
+  static String cmsCarLoanToggleStatus(String id) =>
+      "$cmsCarLoans/$id/toggle-status";
   static const String masterBrands = "/master/brands";
   static const String masterModels = "/master/models";
   static const String masterCities = "/master/cities";

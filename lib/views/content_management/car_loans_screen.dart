@@ -86,6 +86,42 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
     }
   }
 
+  Future<void> _toggleLoanStatus(CarLoanContentItem item) async {
+    try {
+      final vm = context.read<CmsViewModel>();
+      final updated = await vm.toggleCarLoanStatus(item);
+      if (!mounted) return;
+      if (updated != null) {
+        setState(() {
+          item.isActive = updated;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              updated ? "Status updated to Active" : "Status updated to Inactive",
+            ),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Failed to update status."),
+            backgroundColor: Color(0xFFEF4D56),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Failed to update status: $e"),
+          backgroundColor: const Color(0xFFEF4D56),
+        ),
+      );
+    }
+  }
+
   void _deleteLoanContent(CarLoanContentItem item) {
     showDialog(
       context: context,
@@ -177,18 +213,41 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    onPressed: () {
-                      setState(() {
-                        _loanContents.removeWhere((l) => l.id == item.id);
-                      });
-                      _pagingController.refresh();
+                    onPressed: () async {
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Loan content deleted successfully!"),
-                          backgroundColor: Color(0xFFEF4D56),
-                        ),
-                      );
+                      try {
+                        final vm = context.read<CmsViewModel>();
+                        final success = await vm.deleteCarLoan(item.id);
+                        if (!mounted) return;
+                        if (success) {
+                          setState(() {
+                            _loanContents.removeWhere((l) => l.id == item.id);
+                          });
+                          _pagingController.refresh();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content:
+                                  Text("Loan content deleted successfully!"),
+                              backgroundColor: Color(0xFFEF4D56),
+                            ),
+                          );
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text("Failed to delete loan content."),
+                              backgroundColor: Color(0xFFEF4D56),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text("Failed to delete loan content: $e"),
+                            backgroundColor: const Color(0xFFEF4D56),
+                          ),
+                        );
+                      }
                     },
                     child: Text(
                       "Delete",
@@ -539,23 +598,27 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
               const Spacer(),
 
               // Active / Inactive Badge
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                decoration: BoxDecoration(
-                  color: item.isActive
-                      ? AppColors.chipActiveBg
-                      : AppColors.chipInactiveBg,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  item.isActive ? "Active" : "Inactive",
-                  style: GoogleFonts.poppins(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
+              InkWell(
+                onTap: () => _toggleLoanStatus(item),
+                borderRadius: BorderRadius.circular(4),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                  decoration: BoxDecoration(
                     color: item.isActive
-                        ? AppColors.chipActiveText
-                        : AppColors.chipInactiveText,
+                        ? AppColors.chipActiveBg
+                        : AppColors.chipInactiveBg,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    item.isActive ? "Active" : "Inactive",
+                    style: GoogleFonts.poppins(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                      color: item.isActive
+                          ? AppColors.chipActiveText
+                          : AppColors.chipInactiveText,
+                    ),
                   ),
                 ),
               ),
