@@ -48,7 +48,7 @@ class LeadsViewModel extends ChangeNotifier {
   List<Map<String, String>> _ajaxCars = [];
   List<Map<String, String>> _ajaxStates = [];
   List<Map<String, String>> _ajaxCities = [];
-  List<Map<String, String>> _metaCities = [];
+  final List<Map<String, String>> _metaCities = [];
   bool _isLoadingCities = false;
   DateTime? _lastFetched;
 
@@ -724,35 +724,28 @@ class LeadsViewModel extends ChangeNotifier {
     return _ajaxCars;
   }
 
-  /// Fetch states list for Create Lead from GET /administrators/meta/options
+  /// Fetch states list for Create Lead from lightweight GET /administrators/meta/states
   Future<List<Map<String, String>>> fetchLeadStates() async {
+    if (_ajaxStates.isNotEmpty) return _ajaxStates;
     try {
-      final response = await _dioClient.get(ApiConfig.administratorsMeta);
+      final response =
+          await _dioClient.get(ApiConfig.administratorsMetaStates);
       if (response.statusCode == 200 && response.data != null) {
         final body = _decodeIfJsonString(response.data);
-        final rawList = body is Map
-            ? (body['states'] ??
-                (body['data'] is Map ? body['data']['states'] : null) ??
-                const [])
-            : const [];
+        final rawList = body is List
+            ? body
+            : (body is Map
+                ? (body['data'] is List
+                    ? body['data']
+                    : (body['states'] ??
+                        (body['data'] is Map ? body['data']['states'] : null) ??
+                        const []))
+                : const []);
         if (rawList is List) {
           _ajaxStates = _parseIdNameList(
             rawList,
             nameKeys: const ['state_name', 'name', 'title', 'label'],
             idKeys: const ['id', 'state_id'],
-          );
-        }
-        final rawCities = body is Map
-            ? (body['cities'] ??
-                (body['data'] is Map ? body['data']['cities'] : null) ??
-                const [])
-            : const [];
-        if (rawCities is List) {
-          _metaCities = _parseIdNameList(
-            rawCities,
-            nameKeys: const ['city_name', 'name', 'title', 'text', 'label'],
-            idKeys: const ['id', 'city_id'],
-            extraKey: 'state_id',
           );
         }
         notifyListeners();

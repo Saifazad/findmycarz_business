@@ -213,9 +213,17 @@ class AdministratorsViewModel extends ChangeNotifier {
     await fetchAdministrators(page: _currentPage + 1, isLoadMore: true);
   }
 
-  /// 2. GET /api/admin/administrators/meta/options
-  Future<bool> fetchMetaOptions({bool forceRefresh = false}) async {
-    if (!forceRefresh && _metaOptions != null) return true;
+  /// 2. GET /api/admin/administrators/meta/options (with single-flight deduplication)
+  Future<bool> fetchMetaOptions({bool forceRefresh = false}) {
+    if (!forceRefresh && _metaOptions != null) return Future.value(true);
+    if (!forceRefresh && _inFlightMetaFuture != null) {
+      return _inFlightMetaFuture!;
+    }
+    _inFlightMetaFuture = _loadMetaOptions();
+    return _inFlightMetaFuture!;
+  }
+
+  Future<bool> _loadMetaOptions() async {
     _isLoadingMeta = true;
     notifyListeners();
 
@@ -226,19 +234,29 @@ class AdministratorsViewModel extends ChangeNotifier {
         final data = response.data['data'] ?? response.data;
         _metaOptions = AdministratorMetaModel.fromJson(data);
         _isLoadingMeta = false;
+        _inFlightMetaFuture = null;
         notifyListeners();
         return true;
       }
     } catch (_) {}
 
     _isLoadingMeta = false;
+    _inFlightMetaFuture = null;
     notifyListeners();
     return false;
   }
 
-  /// 3. GET /api/admin/roles
-  Future<bool> fetchRoles({bool forceRefresh = false}) async {
-    if (!forceRefresh && _roles.isNotEmpty) return true;
+  /// 3. GET /api/admin/roles (with single-flight deduplication)
+  Future<bool> fetchRoles({bool forceRefresh = false}) {
+    if (!forceRefresh && _roles.isNotEmpty) return Future.value(true);
+    if (!forceRefresh && _inFlightRolesFuture != null) {
+      return _inFlightRolesFuture!;
+    }
+    _inFlightRolesFuture = _loadRoles();
+    return _inFlightRolesFuture!;
+  }
+
+  Future<bool> _loadRoles() async {
     _isLoadingRoles = true;
     notifyListeners();
 
@@ -250,12 +268,14 @@ class AdministratorsViewModel extends ChangeNotifier {
         _roles = parsed.data;
         _totalRoles = parsed.totalRoles;
         _isLoadingRoles = false;
+        _inFlightRolesFuture = null;
         notifyListeners();
         return true;
       }
     } catch (_) {}
 
     _isLoadingRoles = false;
+    _inFlightRolesFuture = null;
     notifyListeners();
     return false;
   }

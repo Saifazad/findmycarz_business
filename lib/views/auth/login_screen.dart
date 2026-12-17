@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../viewmodels/admin_dashboard_viewmodel.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../dashboard/admin_dashboard_screen.dart';
@@ -39,6 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
 
     if (success) {
+      context.read<AdminDashboardViewModel>().resetForNewSession();
       if (authVM.isSuperAdmin) {
         Navigator.pushReplacement(
           context,

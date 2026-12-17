@@ -242,7 +242,15 @@ class AuthViewModel extends ChangeNotifier {
   static const String _kCode = "business_admin_code";
   static const String _kModularAccess = "business_modular_access";
 
-  Future<void> init() async {
+  Future<void>? _initFuture;
+  bool _initialized = false;
+
+  Future<void> init() {
+    if (_initialized) return Future.value();
+    return _initFuture ??= _runInit();
+  }
+
+  Future<void> _runInit() async {
     final prefs = await SharedPreferences.getInstance();
     _token = prefs.getString(_kToken);
     final savedRole = prefs.getString(_kRole);
@@ -265,12 +273,16 @@ class AuthViewModel extends ChangeNotifier {
     if (_token != null && _token!.isNotEmpty) {
       _isLoggedIn = true;
       _role = _parseRole(savedRole);
-      // Fetch fresh profile and validate token with backend
+      // Validate token and fetch profile FIRST before any metadata lookup
       final valid = await fetchMe();
-      if (!valid && _token == null) {
+      final latestToken = prefs.getString(_kToken);
+      if (!valid && (latestToken == null || latestToken.isEmpty)) {
+        _token = null;
         _isLoggedIn = false;
       }
     }
+    _initialized = true;
+    _initFuture = null;
     notifyListeners();
   }
 
@@ -337,23 +349,28 @@ class AuthViewModel extends ChangeNotifier {
   }
 
   static final Map<int, String> _moduleLookup = {};
+  static Future<void>? _moduleLookupFuture;
 
-  Future<bool> fetchMe() async {
-    bool success = false;
-    final previousAvatar = _avatarUrl;
-
-    // 0. Ensure dynamic module lookup (id -> module_name) is populated from meta/options
-    if (_moduleLookup.isEmpty) {
+  Future<void> _ensureModuleLookup() {
+    if (_moduleLookup.isNotEmpty) return Future.value();
+    return _moduleLookupFuture ??= () async {
       try {
-        final metaRes = await _dioClient.get(ApiConfig.administratorsMeta);
+        final metaRes =
+            await _dioClient.get(ApiConfig.administratorsMetaModularAccess);
         if (metaRes.statusCode == 200 && metaRes.data != null) {
-          final data = metaRes.data['data'] ?? metaRes.data;
-          final rawMods = [
-            if (data['modules'] is List) ...(data['modules'] as List),
-            if (data['modules_access'] is List)
-              ...(data['modules_access'] as List),
-            if (data['lead_modules'] is List) ...(data['lead_modules'] as List),
-          ];
+          final rawData = metaRes.data['data'] ?? metaRes.data;
+          final rawMods = rawData is List
+              ? rawData
+              : (rawData is Map
+                  ? [
+                      if (rawData['modules'] is List)
+                        ...(rawData['modules'] as List),
+                      if (rawData['modules_access'] is List)
+                        ...(rawData['modules_access'] as List),
+                      if (rawData['lead_modules'] is List)
+                        ...(rawData['lead_modules'] as List),
+                    ]
+                  : const []);
           for (var m in rawMods) {
             if (m is Map) {
               final id =
@@ -367,10 +384,18 @@ class AuthViewModel extends ChangeNotifier {
             }
           }
         }
-      } catch (_) {}
-    }
+      } catch (_) {
+      } finally {
+        _moduleLookupFuture = null;
+      }
+    }();
+  }
 
-    // 1. Primary: GET /api/admin/profile (Returns complete admin profile & modules_access in Web CRM)
+  Future<bool> fetchMe() async {
+    bool success = false;
+    final previousAvatar = _avatarUrl;
+
+    // 1. Primary: GET /api/admin/profile (Verify valid token BEFORE fetching any metadata)
     try {
       final profRes = await _dioClient.get(ApiConfig.profile);
       if (profRes.statusCode == 200 && profRes.data != null) {
@@ -386,23 +411,31 @@ class AuthViewModel extends ChangeNotifier {
       }
     } catch (_) {}
 
-    // 2. Secondary: GET /api/admin/auth/me (Combine any additional role or admin metadata)
-    try {
-      final meRes = await _dioClient.get(ApiConfig.authMe);
-      if (meRes.statusCode == 200 && meRes.data != null) {
-        final data = meRes.data;
-        final admin = data['administrator'] ??
-            data['user'] ??
-            data['profile'] ??
-            data['data'];
-        if (admin is Map<String, dynamic>) {
-          _extractProfileAndPermissions(admin, topLevelData: data);
-          success = true;
+    // 2. Secondary: GET /api/admin/auth/me (Needed for staff reporting manager/code/capabilities, or as fallback if /profile failed)
+    if (!success || !isSuperAdmin) {
+      try {
+        final meRes = await _dioClient.get(ApiConfig.authMe);
+        if (meRes.statusCode == 200 && meRes.data != null) {
+          final data = meRes.data;
+          final admin = data['administrator'] ??
+              data['user'] ??
+              data['profile'] ??
+              data['data'];
+          if (admin is Map<String, dynamic>) {
+            _extractProfileAndPermissions(admin, topLevelData: data);
+            success = true;
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
     if (success) {
+      // Populate lightweight module ID -> name lookup ONLY for non-superadmin staff if numeric IDs remain
+      final hasUnresolvedNumericModuleKeys =
+          _modularAccess.keys.any((k) => int.tryParse(k) != null);
+      if (!isSuperAdmin && hasUnresolvedNumericModuleKeys) {
+        await _ensureModuleLookup();
+      }
       _evictAvatarCache(previousAvatar);
       if (_avatarUrl != previousAvatar) {
         _evictAvatarCache(_avatarUrl);
@@ -572,6 +605,8 @@ class AuthViewModel extends ChangeNotifier {
     _capabilities = {};
     _modularAccess = {};
     _role = UserRole.unknown;
+    _initialized = false;
+    _initFuture = null;
     notifyListeners();
   }
 
