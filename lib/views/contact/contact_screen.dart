@@ -166,6 +166,139 @@ class _ContactScreenState extends State<ContactScreen> {
     );
   }
 
+  Future<void> _showUpdateStatusDialog(ContactEnquiry enq) async {
+    const statuses = [
+      'New',
+      'Contacted',
+      'Follow Up',
+      'In Progress',
+      'Resolved',
+      'Closed',
+    ];
+    String selectedStatus = statuses.firstWhere(
+      (s) => s.toLowerCase() == enq.status.trim().toLowerCase(),
+      orElse: () => statuses.first,
+    );
+    final remarksCtrl = TextEditingController(text: enq.remarks);
+    bool isSaving = false;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor:
+                  _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+              title: Text(
+                "Update Enquiry Status",
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: _isDarkMode ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: selectedStatus,
+                    dropdownColor:
+                        _isDarkMode ? const Color(0xFF0F172A) : Colors.white,
+                    decoration: InputDecoration(
+                      labelText: "Status",
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    items: statuses
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: isSaving
+                        ? null
+                        : (val) {
+                            if (val != null) {
+                              setDialogState(() => selectedStatus = val);
+                            }
+                          },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: remarksCtrl,
+                    maxLines: 3,
+                    enabled: !isSaving,
+                    decoration: InputDecoration(
+                      labelText: "Remarks (Optional)",
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving ? null : () => Navigator.pop(ctx),
+                  child: const Text("Cancel"),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0284C7),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          setDialogState(() => isSaving = true);
+                          final ok = await this
+                              .context
+                              .read<LeadsViewModel>()
+                              .updateContactStatus(
+                                enq.id,
+                                selectedStatus,
+                                remarks: remarksCtrl.text.trim().isNotEmpty
+                                    ? remarksCtrl.text.trim()
+                                    : null,
+                              );
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+                          if (ok) {
+                            _pagingController.refresh();
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Enquiry status updated"),
+                                backgroundColor: Color(0xFF10B981),
+                              ),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Failed to update status"),
+                                backgroundColor: Color(0xFFEF4444),
+                              ),
+                            );
+                          }
+                        },
+                  child: isSaving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text("Update"),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _deleteSelected() {
     final selectedIds =
         _enquiries.where((e) => e.isSelected).map((e) => e.id).toList();
@@ -1037,6 +1170,48 @@ class _ContactScreenState extends State<ContactScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: secondaryText,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Tappable Status Pill
+              InkWell(
+                onTap: () => _showUpdateStatusDialog(enq),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _isDarkMode
+                        ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                        : const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: _isDarkMode
+                          ? const Color(0xFF10B981).withValues(alpha: 0.45)
+                          : const Color(0xFFA7F3D0),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.sync_alt_rounded,
+                        size: 13.5,
+                        color: Color(0xFF059669),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        enq.status.isNotEmpty ? enq.status : "New",
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: _isDarkMode
+                              ? const Color(0xFF34D399)
+                              : const Color(0xFF047857),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

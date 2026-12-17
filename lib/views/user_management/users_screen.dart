@@ -57,6 +57,33 @@ class _UsersScreenState extends State<UsersScreen> {
     super.dispose();
   }
 
+  Future<void> _toggleUserStatus(RegisteredUser user) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final vm = context.read<UsersViewModel>();
+    try {
+      await vm.toggleUserStatus(user.id);
+      if (mounted) {
+        setState(() {
+          user.status = user.status == "Active" ? "Inactive" : "Active";
+        });
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+              "User '${user.name}' marked as ${user.status}."),
+          backgroundColor: const Color(0xFF10B981),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    }
+  }
+
   void _deleteUser(RegisteredUser user) {
     showDialog(
       context: context,
@@ -145,19 +172,34 @@ class _UsersScreenState extends State<UsersScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    onPressed: () {
-                      setState(() {
-                        _users.removeWhere((u) => u.id == user.id);
-                      });
-                      _pagingController.refresh();
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final vm = context.read<UsersViewModel>();
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content:
-                              Text("User '${user.name}' deleted successfully!"),
-                          backgroundColor: const Color(0xFFDC2626),
-                        ),
-                      );
+                      try {
+                        await vm.deleteUser(user.id);
+                        if (mounted) {
+                          setState(() {
+                            _users.removeWhere((u) => u.id == user.id);
+                          });
+                          _pagingController.refresh();
+                        }
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                                "User '${user.name}' deleted successfully!"),
+                            backgroundColor: const Color(0xFFDC2626),
+                          ),
+                        );
+                      } catch (e) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                                e.toString().replaceFirst('Exception: ', '')),
+                            backgroundColor: const Color(0xFFDC2626),
+                          ),
+                        );
+                      }
                     },
                     child: Text(
                       "Delete",
@@ -218,6 +260,149 @@ class _UsersScreenState extends State<UsersScreen> {
               _buildModalDetailRow("City / Location", user.city),
               _buildModalDetailRow("Status", user.status),
               _buildModalDetailRow("Joined On", user.registrationDate),
+              const SizedBox(height: 12),
+              FutureBuilder<Map<String, dynamic>?>(
+                future: context.read<UsersViewModel>().fetchUserDetail(user.id),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.2),
+                        ),
+                      ),
+                    );
+                  }
+                  final detail = snapshot.data;
+                  if (detail == null) return const SizedBox.shrink();
+                  final userMap = detail['user'] is Map
+                      ? Map<String, dynamic>.from(detail['user'] as Map)
+                      : <String, dynamic>{};
+                  final carsRaw = detail['cars'];
+                  final cars = carsRaw is List
+                      ? carsRaw
+                          .whereType<Map>()
+                          .map((e) => Map<String, dynamic>.from(e))
+                          .toList()
+                      : <Map<String, dynamic>>[];
+
+                  final address = (userMap['address'] ?? '').toString().trim();
+                  final state = (userMap['state'] ?? '').toString().trim();
+                  final pincode = (userMap['pincode'] ?? '').toString().trim();
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (address.isNotEmpty)
+                        _buildModalDetailRow("Address", address),
+                      if (state.isNotEmpty)
+                        _buildModalDetailRow("State", state),
+                      if (pincode.isNotEmpty)
+                        _buildModalDetailRow("Pincode", pincode),
+                      const Divider(height: 20),
+                      Text(
+                        "Owner-Listed Vehicles (${cars.length})",
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _isDarkMode
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (cars.isEmpty)
+                        Text(
+                          "No vehicles listed by this user.",
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            color: _isDarkMode
+                                ? Colors.grey.shade400
+                                : const Color(0xFF64748B),
+                          ),
+                        )
+                      else
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 180),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: cars.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 6),
+                            itemBuilder: (_, idx) {
+                              final car = cars[idx];
+                              final make =
+                                  (car['make'] ?? car['brand'] ?? '')
+                                      .toString();
+                              final model = (car['model'] ?? '').toString();
+                              final title = ('$make $model').trim().isNotEmpty
+                                  ? '$make $model'.trim()
+                                  : (car['title'] ?? 'Vehicle #${car['id']}')
+                                      .toString();
+                              final year =
+                                  (car['year'] ?? car['mfg_year'] ?? '')
+                                      .toString();
+                              final status =
+                                  (car['status'] ?? 'Listed').toString();
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: _isDarkMode
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: _isDarkMode
+                                        ? Colors.white12
+                                        : const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.directions_car_outlined,
+                                      size: 16,
+                                      color: Color(0xFF00A3FF),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        year.isNotEmpty
+                                            ? "$title ($year)"
+                                            : title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: _isDarkMode
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      status,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF10B981),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
@@ -675,21 +860,25 @@ class _UsersScreenState extends State<UsersScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 9, vertical: 3.5),
-                    decoration: BoxDecoration(
-                      color: user.status == "Active"
-                          ? const Color(0xFF0F766E)
-                          : const Color(0xFFDC2626),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      user.status,
-                      style: GoogleFonts.poppins(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                  InkWell(
+                    onTap: () => _toggleUserStatus(user),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: user.status == "Active"
+                            ? const Color(0xFF0F766E)
+                            : const Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        user.status,
+                        style: GoogleFonts.poppins(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),

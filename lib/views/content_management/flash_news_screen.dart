@@ -497,41 +497,73 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                                 ),
                                 const Spacer(),
 
-                                // Active / Inactive Badge with Bullet Dot
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 9, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: item.isActive
-                                        ? AppColors.chipActiveBg
-                                        : AppColors.chipInactiveBg,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: BoxDecoration(
-                                          color: item.isActive
-                                              ? AppColors.chipActiveText
-                                              : AppColors.chipInactiveText,
-                                          shape: BoxShape.circle,
+                                // Active / Inactive Badge with Bullet Dot (Tappable Toggle)
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () async {
+                                    final vm = context.read<CmsViewModel>();
+                                    final newStatus =
+                                        await vm.toggleFlashNewsStatus(item);
+                                    if (!context.mounted) return;
+                                    if (newStatus != null) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            newStatus
+                                                ? "Flash news activated"
+                                                : "Flash news deactivated",
+                                          ),
+                                          backgroundColor:
+                                              const Color(0xFF10B981),
                                         ),
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        item.isActive ? "Active" : "Inactive",
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: item.isActive
-                                              ? AppColors.chipActiveText
-                                              : AppColors.chipInactiveText,
+                                      );
+                                    } else {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                              "Failed to update status"),
+                                          backgroundColor: Color(0xFFEF4444),
                                         ),
-                                      ),
-                                    ],
+                                      );
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 9, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: item.isActive
+                                          ? AppColors.chipActiveBg
+                                          : AppColors.chipInactiveBg,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                            color: item.isActive
+                                                ? AppColors.chipActiveText
+                                                : AppColors.chipInactiveText,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          item.isActive ? "Active" : "Inactive",
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: item.isActive
+                                                ? AppColors.chipActiveText
+                                                : AppColors.chipInactiveText,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],

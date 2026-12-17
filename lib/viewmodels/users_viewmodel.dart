@@ -227,4 +227,54 @@ class UsersViewModel extends ChangeNotifier {
     }
     return [];
   }
+
+  /// Toggle user active/blocked status via POST /users/{id}/toggle-status
+  Future<bool> toggleUserStatus(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+    final response =
+        await _dioClient.post('${ApiConfig.users}/$cleanId/toggle-status');
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.data is Map && response.data['success'] == false) {
+        throw Exception(
+            response.data['message']?.toString() ?? 'Failed to update status');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /// Delete a registered user via DELETE /users/{id}
+  Future<bool> deleteUser(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return false;
+    final response = await _dioClient.delete('${ApiConfig.users}/$cleanId');
+    if (response.statusCode == 200 || response.statusCode == 204) {
+      if (response.data is Map && response.data['success'] == false) {
+        throw Exception(
+            response.data['message']?.toString() ?? 'Failed to delete user');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /// Fetch full user profile and owner-listed vehicles via GET /users/{id}
+  Future<Map<String, dynamic>?> fetchUserDetail(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return null;
+    try {
+      final response = await _dioClient.get('${ApiConfig.users}/$cleanId');
+      if (response.statusCode == 200 && response.data is Map) {
+        final root = Map<String, dynamic>.from(response.data as Map);
+        final data = root['data'] is Map
+            ? Map<String, dynamic>.from(root['data'] as Map)
+            : root;
+        return data;
+      }
+    } catch (e) {
+      debugPrint('Fetch User Detail Error: $e');
+    }
+    return null;
+  }
 }
