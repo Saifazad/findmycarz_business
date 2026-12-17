@@ -25,6 +25,7 @@ class ApiConfig {
   static const String insuranceLeads = "/leads/insurance";
   static const String contactLeads = "/leads/contact";
   static const String updateLeadStatus = "/leads/update-status";
+  static const String leadsStaffAdministrators = "/leads/staff/administrators";
   static const String leadAjaxCars = "$siteUrl/fmc@1357admin/leads/ajax/cars";
   static const String leadAjaxCities =
       "$siteUrl/fmc@1357admin/leads/ajax/cities";

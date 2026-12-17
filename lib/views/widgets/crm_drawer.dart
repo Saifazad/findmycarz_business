@@ -136,6 +136,116 @@ class CrmDrawer extends StatelessWidget {
     );
   }
 
+  static const Set<String> _knownModuleKeys = {
+    'dashboard',
+    'administrator',
+    'administrators',
+    'my_deals',
+    'my deals',
+    'cars',
+    'my_inventory',
+    'my inventory',
+    'owner_listed_cars',
+    'owner listed cars',
+    'car_loans',
+    'car loans',
+    'loan_against_property',
+    'loan against property',
+    'insurance',
+    'contact',
+    'blogs',
+    'car_loans_content',
+    'car loans content',
+    'testimonials',
+    'flash_news',
+    'flash news',
+    'users',
+    'crm_role_hierarchy',
+    'crm role hierarchy',
+    'payout',
+    'payout_management',
+    'payout management',
+    'disbursement_report',
+    'disbursement report',
+    'inward_payout',
+    'inward payout',
+    'inward_payout_rules',
+    'inward payout rules',
+    'inward_payout_list',
+    'inward payout list',
+    'outward_payout',
+    'outward payout',
+    'outward_payout_list',
+    'outward payout list',
+  };
+
+  List<Widget> _buildDynamicExtraModules(
+    BuildContext context,
+    dynamic activeAccess,
+    bool isDark,
+  ) {
+    if (activeAccess is! Map) return const [];
+    final extraKeys = <String>[];
+    for (final entry in activeAccess.entries) {
+      final rawKey = entry.key.toString().trim();
+      final normKey = rawKey.toLowerCase().replaceAll('_', ' ');
+      if (_knownModuleKeys.contains(rawKey.toLowerCase()) ||
+          _knownModuleKeys.contains(normKey)) {
+        continue;
+      }
+      final val = entry.value;
+      bool enabled = false;
+      if (val is bool) {
+        enabled = val;
+      } else if (val is num) {
+        enabled = val > 0;
+      } else if (val is String) {
+        enabled = val == '1' || val.toLowerCase() == 'true';
+      } else if (val is Map) {
+        enabled = val.values.any((v) =>
+            v == true ||
+            v == 1 ||
+            v == '1' ||
+            v?.toString().toLowerCase() == 'true');
+      } else if (val is List) {
+        enabled = val.isNotEmpty;
+      }
+      if (enabled) {
+        extraKeys.add(rawKey);
+      }
+    }
+    if (extraKeys.isEmpty) return const [];
+
+    String formatLabel(String key) {
+      return key
+          .replaceAll('_', ' ')
+          .split(' ')
+          .where((w) => w.isNotEmpty)
+          .map((w) => w[0].toUpperCase() + w.substring(1))
+          .join(' ');
+    }
+
+    return [
+      _buildSectionTitle("-- OTHER MODULES", isDark),
+      ...extraKeys.map(
+        (k) => _buildDrawerTile(
+          icon: Icons.extension_outlined,
+          title: formatLabel(k),
+          isDark: isDark,
+          onTap: () {
+            Navigator.pop(context);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('${formatLabel(k)} module'),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          },
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = context.watch<ThemeViewModel>().isDarkMode;
@@ -167,6 +277,8 @@ class CrmDrawer extends StatelessWidget {
     final bool canAccessTestimonials = hasAccess("Testimonials");
     final bool canAccessUsers = hasAccess("Users");
     final bool canAccessAdmin = hasAccess("Administrator");
+    final bool canAccessMyDeals =
+        (isImpersonating || !authVM.isSuperAdmin) && hasAccess("My Deals");
 
     final displayName = isImpersonating
         ? ((adminVM.impersonatedProfileName?.isNotEmpty ?? false)
@@ -310,6 +422,23 @@ class CrmDrawer extends StatelessWidget {
                       }
                     },
                   ),
+                  if (canAccessMyDeals) ...[
+                    _buildSectionTitle("-- MY DEALS", isDark),
+                    _buildDrawerTile(
+                      icon: Icons.mark_email_unread_outlined,
+                      title: "My Deals",
+                      isDark: isDark,
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const LeadsListScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                   if (canAccessAdmin)
                     _buildDrawerTile(
                       icon: Icons.admin_panel_settings,
@@ -524,69 +653,85 @@ class CrmDrawer extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _buildSectionTitle("-- PAYOUT MANAGEMENT", isDark),
-                            _buildDrawerTile(
-                              icon: Icons.show_chart_rounded,
-                              title: "Disbursement Report",
-                              isDark: isDark,
-                              onTap: () {
-                                Navigator.pop(context);
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const DisbursementReportScreen(),
-                                  ),
-                                );
-                              },
-                            ),
-                            _buildDrawerTile(
-                              icon: Icons.description_outlined,
-                              title: "Inward Payout Rules",
-                              isDark: isDark,
-                              onTap: () {
-                                Navigator.pop(context);
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const InwardPayoutRulesScreen(),
-                                  ),
-                                );
-                              },
-                            ),
-                            _buildDrawerTile(
-                              icon: Icons.list_alt_rounded,
-                              title: "Inward Payout List",
-                              isDark: isDark,
-                              trailing: _buildCountBadge(
-                                  counts[0], const Color(0xFF14B8A6)),
-                              onTap: () {
-                                Navigator.pop(context);
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const InwardPayoutListScreen(),
-                                  ),
-                                );
-                              },
-                            ),
-                            _buildDrawerTile(
-                              icon: Icons.payments_outlined,
-                              title: "Outward Payout List",
-                              isDark: isDark,
-                              trailing: _buildCountBadge(
-                                  counts[1], const Color(0xFF22C55E)),
-                              onTap: () {
-                                Navigator.pop(context);
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
+                            if (hasAccess("Disbursement Report") ||
+                                hasAccess("Payout Management") ||
+                                hasAccess("Payout"))
+                              _buildDrawerTile(
+                                icon: Icons.show_chart_rounded,
+                                title: "Disbursement Report",
+                                isDark: isDark,
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
                                       builder: (_) =>
-                                          const OutwardPayoutListScreen()),
-                                );
-                              },
-                            ),
+                                          const DisbursementReportScreen(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            if (hasAccess("Inward Payout Rules") ||
+                                hasAccess("Payout Management") ||
+                                hasAccess("Payout"))
+                              _buildDrawerTile(
+                                icon: Icons.description_outlined,
+                                title: "Inward Payout Rules",
+                                isDark: isDark,
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const InwardPayoutRulesScreen(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            if (hasAccess("Inward Payout") ||
+                                hasAccess("Inward Payout List") ||
+                                hasAccess("Payout Management") ||
+                                hasAccess("Payout"))
+                              _buildDrawerTile(
+                                icon: Icons.list_alt_rounded,
+                                title: "Inward Payout List",
+                                isDark: isDark,
+                                trailing: _buildCountBadge(
+                                    counts[0], const Color(0xFF14B8A6)),
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const InwardPayoutListScreen(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            if (hasAccess("Outward Payout") ||
+                                hasAccess("Outward Payout List") ||
+                                hasAccess("Payout Management") ||
+                                hasAccess("Payout") ||
+                                roleLabel.toLowerCase().contains('dealer') ||
+                                roleLabel.toLowerCase() == 'md')
+                              _buildDrawerTile(
+                                icon: Icons.payments_outlined,
+                                title: "Outward Payout List",
+                                isDark: isDark,
+                                trailing: _buildCountBadge(
+                                    counts[1], const Color(0xFF22C55E)),
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                        builder: (_) =>
+                                            const OutwardPayoutListScreen()),
+                                  );
+                                },
+                              ),
                           ],
                         );
                       },

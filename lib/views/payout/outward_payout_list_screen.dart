@@ -249,7 +249,8 @@ class _OutwardPayoutListScreenState extends State<OutwardPayoutListScreen> {
                               value: '$disbursedLeads',
                               subtitle: 'Verified disbursed cases',
                               bgColor: isDark
-                                  ? const Color(0xFF064E3B).withValues(alpha: 0.35)
+                                  ? const Color(0xFF064E3B)
+                                      .withValues(alpha: 0.35)
                                   : const Color(0xFFECFDF5),
                               accentColor: const Color(0xFF059669),
                               icon: Icons.check_circle_outline_rounded,
@@ -263,7 +264,8 @@ class _OutwardPayoutListScreenState extends State<OutwardPayoutListScreen> {
                               value: _fmtCurrency(disbursedVolume),
                               subtitle: '',
                               bgColor: isDark
-                                  ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                                  ? const Color(0xFF1E3A8A)
+                                      .withValues(alpha: 0.35)
                                   : const Color(0xFFEFF6FF),
                               accentColor: const Color(0xFF2563EB),
                               icon: Icons.payments_outlined,
@@ -281,7 +283,8 @@ class _OutwardPayoutListScreenState extends State<OutwardPayoutListScreen> {
                               value: _fmtCurrency(totalOutward),
                               subtitle: '',
                               bgColor: isDark
-                                  ? const Color(0xFF064E3B).withValues(alpha: 0.35)
+                                  ? const Color(0xFF064E3B)
+                                      .withValues(alpha: 0.35)
                                   : const Color(0xFFECFDF5),
                               accentColor: const Color(0xFF059669),
                               icon: Icons.account_balance_wallet_outlined,
@@ -295,7 +298,8 @@ class _OutwardPayoutListScreenState extends State<OutwardPayoutListScreen> {
                               value: '$avgRate%',
                               subtitle: '',
                               bgColor: isDark
-                                  ? const Color(0xFF78350F).withValues(alpha: 0.35)
+                                  ? const Color(0xFF78350F)
+                                      .withValues(alpha: 0.35)
                                   : const Color(0xFFFFFBEB),
                               accentColor: const Color(0xFFD97706),
                               icon: Icons.percent_rounded,
@@ -309,7 +313,8 @@ class _OutwardPayoutListScreenState extends State<OutwardPayoutListScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          color:
+                              isDark ? const Color(0xFF1E293B) : Colors.white,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isDark
@@ -345,7 +350,8 @@ class _OutwardPayoutListScreenState extends State<OutwardPayoutListScreen> {
                                     fontSize: 12,
                                     color: const Color(0xFF94A3B8),
                                   ),
-                                  prefixIcon: const Icon(Icons.search, size: 17),
+                                  prefixIcon:
+                                      const Icon(Icons.search, size: 17),
                                   contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 10),
                                   border: OutlineInputBorder(
@@ -389,20 +395,9 @@ class _OutwardPayoutListScreenState extends State<OutwardPayoutListScreen> {
                             ),
                             const SizedBox(height: 10),
                             Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                Expanded(
-                                  child: _buildDropdown(
-                                    isDark: isDark,
-                                    label: 'Dealer',
-                                    value: _selectedDealer,
-                                    items: _dealerOptions,
-                                    allLabel: '-- All Dealers --',
-                                    onChanged: (v) => setState(
-                                        () => _selectedDealer = v ?? 'all'),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
                                 SizedBox(
                                   height: 40,
                                   child: ElevatedButton.icon(
@@ -478,11 +473,14 @@ class _OutwardPayoutListScreenState extends State<OutwardPayoutListScreen> {
                         ..._items.asMap().entries.map((entry) {
                           final idx = entry.key + 1;
                           final item = entry.value;
-                          final rawLeadId =
-                              (item['lead_id'] ?? item['lead_code'] ?? item['id'] ?? idx)
-                                  .toString();
-                          final leadCode =
-                              rawLeadId.startsWith('#') ? rawLeadId : '#$rawLeadId';
+                          final rawLeadId = (item['lead_id'] ??
+                                  item['lead_code'] ??
+                                  item['id'] ??
+                                  idx)
+                              .toString();
+                          final leadCode = rawLeadId.startsWith('#')
+                              ? rawLeadId
+                              : '#$rawLeadId';
                           final rtoStatus = (item['status_label'] ??
                                   item['rto_status'] ??
                                   item['status'] ??
@@ -520,11 +518,10 @@ class _OutwardPayoutListScreenState extends State<OutwardPayoutListScreen> {
                               item['approved_amount'] ??
                               item['disbursed_amount'] ??
                               0;
-                          final inwardAmt =
-                              payoutData['total_payout_amount'] ??
-                                  item['total_payout_amount'] ??
-                                  item['inward_payout'] ??
-                                  0;
+                          final inwardAmt = payoutData['total_payout_amount'] ??
+                              item['total_payout_amount'] ??
+                              item['inward_payout'] ??
+                              0;
                           final outwardAmt = payoutData['outward_amount'] ??
                               payoutData['outward_payout_amount'] ??
                               payoutData['outward_payout'] ??
