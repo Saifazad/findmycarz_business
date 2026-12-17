@@ -541,7 +541,7 @@ class InventoryViewModel extends ChangeNotifier {
     return const [];
   }
 
-  /// Create a master data item via POST /fmc@1357admin/api/master-data/store
+  /// Create a master data item via POST /master-data/store
   Future<bool> _createMasterDataItem({
     required String type,
     required String name,
@@ -576,7 +576,7 @@ class InventoryViewModel extends ChangeNotifier {
     }
 
     final response = await _dioClient.post(
-      '${ApiConfig.siteUrl}/fmc@1357admin/api/master-data/store',
+      ApiConfig.masterDataStore,
       data: FormData.fromMap(formMap),
     );
 
@@ -777,7 +777,7 @@ class InventoryViewModel extends ChangeNotifier {
     );
   }
 
-  /// Delete a master data item via POST /fmc@1357admin/api/master-data/delete
+  /// Delete a master data item via POST /master-data/delete
   Future<bool> _deleteMasterDataItem({
     required String type,
     required String id,
@@ -786,7 +786,7 @@ class InventoryViewModel extends ChangeNotifier {
     if (cleanId.isEmpty) return false;
 
     final response = await _dioClient.post(
-      '${ApiConfig.siteUrl}/fmc@1357admin/api/master-data/delete',
+      ApiConfig.masterDataDelete,
       data: {
         'type': type,
         'table': type,
@@ -1388,18 +1388,46 @@ class InventoryViewModel extends ChangeNotifier {
     throw Exception("Failed to update vehicle field (${response.statusCode})");
   }
 
-  /// Verify RC and fetch vehicle details via POST /api/vehicle/verify-rc
+  /// Assign a vehicle to a dealer/staff member via POST /api/admin/cars/{id}/assign
+  Future<bool> assignCar({
+    required String carId,
+    int? assignedTo,
+  }) async {
+    final cleanId = carId.trim();
+    if (cleanId.isEmpty) return false;
+    final res = await _dioClient.post(
+      ApiConfig.carAssign(cleanId),
+      data: {'assigned_to': assignedTo},
+    );
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      if (res.data is Map && res.data['success'] == false) {
+        throw Exception(
+            res.data['message']?.toString() ?? 'Failed to assign vehicle');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /// Verify RC and fetch vehicle details via POST /api/admin/cars/verify-rc (with public fallback)
   Future<Map<String, dynamic>?> verifyRcDetails(String rcNumber) async {
     final cleanRc = rcNumber.trim().toUpperCase();
     if (cleanRc.isEmpty) return null;
 
-    final response = await _dioClient.post(
-      '${ApiConfig.siteUrl}/api/vehicle/verify-rc',
-      data: {
-        'rc_number': cleanRc,
-        'registration_number': cleanRc,
-      },
-    );
+    final payload = {
+      'rc_number': cleanRc,
+      'registration_number': cleanRc,
+    };
+
+    Response response;
+    try {
+      response = await _dioClient.post(ApiConfig.carsVerifyRc, data: payload);
+    } catch (_) {
+      response = await _dioClient.post(
+        '${ApiConfig.siteUrl}/api/vehicle/verify-rc',
+        data: payload,
+      );
+    }
 
     if (response.statusCode == 200 && response.data != null) {
       final body = response.data;
@@ -1693,18 +1721,7 @@ class InventoryViewModel extends ChangeNotifier {
       }
     }
 
-    bool updated = false;
-    try {
-      updated = await submitWithPutFallback(ApiConfig.carWebUpdate(cleanId));
-    } catch (e) {
-      debugPrint(
-          '[CAR_LOG] WEB_UPDATE_FALLBACK id=$cleanId reason=$e');
-      updated = false;
-    }
-
-    if (!updated) {
-      updated = await submitWithPutFallback('${ApiConfig.cars}/$cleanId');
-    }
+    final updated = await submitWithPutFallback('${ApiConfig.cars}/$cleanId');
 
     if (!updated) return false;
     return await uploadCarGallery(carId: cleanId, imagePaths: imagePaths);

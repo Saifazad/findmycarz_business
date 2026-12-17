@@ -24,6 +24,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   final ScrollController _scrollController = ScrollController();
   int _currentStep = 0;
   int _highestStepReached = 0;
+  bool _isSubmitting = false;
 
   // Step Form Keys
   final _step1Key = GlobalKey<FormState>();
@@ -300,62 +301,173 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     }
   }
 
-  void _submitForm() {
+  String _mapLoanTypeCode(String label) {
+    switch (label.trim().toLowerCase()) {
+      case 'new car loan':
+        return 'NEW_CAR_LOAN';
+      case 'used car loan':
+        return 'USED_CAR_LOAN';
+      case 'loan against car':
+      case 'loan against property':
+        return 'LOAN_AGAINST_PROPERTIES';
+      case 'refinance':
+      case 'car loan refinance':
+        return 'CAR_LOAN_REFINANCE';
+      case 'bt & top-up loan':
+      case 'bt topup loan':
+        return 'BT_TOPUP_LOAN';
+      case 'personal loan':
+        return 'PERSONAL_LOAN';
+      case 'business loan':
+        return 'BUSINESS_LOAN';
+      case 'home loan':
+        return 'HOME_LOAN';
+      default:
+        return label.trim().toUpperCase().replaceAll(' ', '_');
+    }
+  }
+
+  Future<void> _submitForm() async {
+    if (_isSubmitting) return;
     if (!(_step4Key.currentState?.validate() ?? false)) return;
 
+    final vm = context.read<LeadsViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
     final customerName = _nameCtrl.text.trim().isNotEmpty
         ? _nameCtrl.text.trim()
         : "Customer";
-    final phone = _phoneCtrl.text.trim();
-    final loanAmountVal =
-        double.tryParse(_loanAmountCtrl.text.replaceAll(',', '').trim()) ?? 500000;
+    final phone = _phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
     final panVal = _panCtrl.text.trim().toUpperCase();
-    final cityVal = _cityCtrl.text.trim();
-    final vehicleVal = _vehicleInterestedCtrl.text.trim();
+    final loanAmountVal =
+        double.tryParse(_loanAmountCtrl.text.replaceAll(',', '').trim()) ?? 0;
     final monthlyIncomeVal =
         double.tryParse(_monthlyIncomeCtrl.text.replaceAll(',', '').trim());
+    final existingEmiVal =
+        double.tryParse(_existingEmiCtrl.text.replaceAll(',', '').trim());
+    final tenureVal = int.tryParse(_tenureCtrl.text.trim());
+    final roiVal = double.tryParse(_expectedInterestCtrl.text.trim());
 
-    final newLead = CrmLeadModel(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      leadCode: (1000 + DateTime.now().millisecond).toString(),
-      name: customerName,
-      phone: phone,
-      email: _emailCtrl.text.trim().isNotEmpty ? _emailCtrl.text.trim() : null,
-      panNumber: panVal.isNotEmpty ? panVal : null,
-      city: cityVal.isNotEmpty ? cityVal : null,
-      type: _loanType,
-      rawLoanType: _loanType.toUpperCase().replaceAll(' ', '_'),
-      carName: vehicleVal.isNotEmpty ? vehicleVal : null,
-      amount: loanAmountVal,
-      monthlyIncome: monthlyIncomeVal,
-      status: "New",
-      rawStatus: "NEW",
-      assignedTo: _agent != "Select agent"
-          ? _agent
-          : (_assignAdmin != "Unassigned" ? _assignAdmin : null),
-      createdAt: DateFormat("dd MMM yyyy").format(DateTime.now()),
-    );
+    String? stateId;
+    for (final st in vm.ajaxStates) {
+      if ((st['name'] ?? '').trim().toLowerCase() ==
+          _selectedState.trim().toLowerCase()) {
+        stateId = st['id'];
+        break;
+      }
+    }
+    String? cityId;
+    for (final ct in vm.ajaxCities) {
+      if ((ct['name'] ?? '').trim().toLowerCase() ==
+          _selectedCity.trim().toLowerCase()) {
+        cityId = ct['id'];
+        break;
+      }
+    }
+    String? carId;
+    final vehText = _vehicleInterestedCtrl.text.trim();
+    for (final c in vm.ajaxCars) {
+      if ((c['name'] ?? '').trim().toLowerCase() == vehText.toLowerCase()) {
+        carId = c['id'];
+        break;
+      }
+    }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle, color: Colors.white, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                "Loan lead for $customerName created successfully!",
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
+    final docsToUpload = <Map<String, String>>[];
+    for (final d in _documents) {
+      final path = (d['filePath'] ?? '').toString().trim();
+      if (d['isUploaded'] == true && path.isNotEmpty) {
+        docsToUpload.add({
+          'name': (d['title'] ?? 'Document').toString(),
+          'path': path,
+        });
+      }
+    }
+    for (final d in _extraDocuments) {
+      final path = (d['filePath'] ?? '').toString().trim();
+      final ctrl = d['controller'] as TextEditingController?;
+      if (d['isUploaded'] == true && path.isNotEmpty) {
+        docsToUpload.add({
+          'name': (ctrl?.text.trim().isNotEmpty ?? false)
+              ? ctrl!.text.trim()
+              : 'Additional Document',
+          'path': path,
+        });
+      }
+    }
+
+    final payload = <String, dynamic>{
+      'full_name': customerName,
+      'phone_number': phone,
+      'pan_number': panVal,
+      'loan_type': _mapLoanTypeCode(_loanType),
+      if (_emailCtrl.text.trim().isNotEmpty) 'email': _emailCtrl.text.trim(),
+      'required_loan_amount': loanAmountVal,
+      if (monthlyIncomeVal != null) 'monthly_income': monthlyIncomeVal,
+      if (_employmentType != 'Select an option')
+        'employment_type': _employmentType,
+      if (_incomeSourceCtrl.text.trim().isNotEmpty)
+        'income_source': _incomeSourceCtrl.text.trim(),
+      if (existingEmiVal != null) 'existing_total_emi': existingEmiVal,
+      if (tenureVal != null) 'preferred_tenure_months': tenureVal,
+      if (roiVal != null) 'expected_interest_rate': roiVal,
+      if (_bankNameCtrl.text.trim().isNotEmpty)
+        'bank_name': _bankNameCtrl.text.trim(),
+      if (_branchCtrl.text.trim().isNotEmpty)
+        'branch_name': _branchCtrl.text.trim(),
+      if (_accountNumberCtrl.text.trim().isNotEmpty)
+        'account_number': _accountNumberCtrl.text.trim(),
+      if (_ifscCodeCtrl.text.trim().isNotEmpty)
+        'ifsc_code': _ifscCodeCtrl.text.trim().toUpperCase(),
+      if (_fullAddressCtrl.text.trim().isNotEmpty)
+        'address': _fullAddressCtrl.text.trim(),
+      if (_pincodeCtrl.text.trim().isNotEmpty)
+        'pincode': _pincodeCtrl.text.trim(),
+      if (stateId != null && stateId.isNotEmpty) 'state_id': stateId,
+      if (cityId != null && cityId.isNotEmpty) 'city_id': cityId,
+      if (carId != null && carId.isNotEmpty)
+        'car_id': carId
+      else if (vehText.isNotEmpty)
+        'custom_car_name': vehText,
+      'lead_sourse': _leadSource.trim().toLowerCase().replaceAll(' ', '_'),
+    };
+
+    setState(() => _isSubmitting = true);
+    try {
+      final created = await vm.createLead(payload, documents: docsToUpload);
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.check_circle, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  "Loan lead for $customerName created successfully!",
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+          backgroundColor: const Color(0xFF10B981),
+          duration: const Duration(seconds: 3),
         ),
-        backgroundColor: const Color(0xFF10B981),
-        duration: const Duration(seconds: 3),
-      ),
-    );
-
-    Navigator.pop(context, newLead);
+      );
+      Navigator.pop(context, created ?? true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
+          ),
+          backgroundColor: AppColors.paletteRed,
+        ),
+      );
+    }
   }
 
 
@@ -681,8 +793,11 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                           // Next / Create Lead Button
                           Expanded(
                             child: ElevatedButton(
-                              onPressed:
-                                  _currentStep < 3 ? _nextStep : _submitForm,
+                              onPressed: _isSubmitting
+                                  ? null
+                                  : (_currentStep < 3
+                                      ? _nextStep
+                                      : _submitForm),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.navyStart,
                                 foregroundColor: Colors.white,
@@ -700,7 +815,9 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
                                 ),
                               ),
                               child: Text(
-                                _currentStep < 3 ? "Next" : "Save lead",
+                                _isSubmitting
+                                    ? "Saving..."
+                                    : (_currentStep < 3 ? "Next" : "Save lead"),
                                 style: GoogleFonts.poppins(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,

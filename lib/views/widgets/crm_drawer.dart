@@ -25,6 +25,8 @@ import '../payout/inward_payout_list_screen.dart';
 import '../payout/inward_payout_rules_screen.dart';
 import '../payout/outward_payout_list_screen.dart';
 import '../payout/payout_module_screen.dart';
+import '../payout/payout_operations_screen.dart';
+import '../dealers/dealers_screen.dart';
 import '../user_management/users_screen.dart';
 import '../user_management/crm_role_hierarchy_screen.dart';
 import '../profile/admin_profile_screen.dart';
@@ -453,6 +455,22 @@ class CrmDrawer extends StatelessWidget {
                         );
                       },
                     ),
+                  if (canAccessAdmin ||
+                      hasAccess("Dealers") ||
+                      hasAccess("Dealer"))
+                    _buildDrawerTile(
+                      icon: Icons.storefront_outlined,
+                      title: "Dealers & Limits",
+                      isDark: isDark,
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const DealersScreen()),
+                        );
+                      },
+                    ),
                   // CAR MANAGEMENT
                   if (canAccessCars ||
                       canAccessInventory ||
@@ -729,6 +747,23 @@ class CrmDrawer extends StatelessWidget {
                                     MaterialPageRoute(
                                         builder: (_) =>
                                             const OutwardPayoutListScreen()),
+                                  );
+                                },
+                              ),
+                            if (hasAccess("Outward Payout") ||
+                                hasAccess("Payout Management") ||
+                                hasAccess("Payout"))
+                              _buildDrawerTile(
+                                icon: Icons.calculate_outlined,
+                                title: "Payout Operations Suite",
+                                isDark: isDark,
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                        builder: (_) =>
+                                            const PayoutOperationsScreen()),
                                   );
                                 },
                               ),

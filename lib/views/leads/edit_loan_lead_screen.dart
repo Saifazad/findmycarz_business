@@ -224,24 +224,92 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
 
     setState(() => _isSaving = true);
     final vm = context.read<LeadsViewModel>();
-    final ok = await vm.updateLeadStatus(
-      widget.lead.id,
-      _selectedStatus,
-      _remarksCtrl.text.trim(),
-    );
+    bool ok = false;
+    String? errorText;
+
+    try {
+      final cleanIncome = double.tryParse(_monthlyIncomeCtrl.text
+          .replaceAll('₹', '')
+          .replaceAll(',', '')
+          .trim());
+      final cleanLoanAmt = double.tryParse(_loanAmountCtrl.text
+          .replaceAll('₹', '')
+          .replaceAll(',', '')
+          .trim());
+      final cleanEmi = double.tryParse(
+          _existingEmiCtrl.text.replaceAll(',', '').trim());
+      final cleanTenure = int.tryParse(_tenureCtrl.text.trim());
+      final cleanRoi = double.tryParse(_interestCtrl.text.trim());
+      final cleanValuation = double.tryParse(
+          _valuationCtrl.text.replaceAll(',', '').trim());
+
+      final fields = <String, dynamic>{
+        if (_nameCtrl.text.trim().isNotEmpty)
+          'full_name': _nameCtrl.text.trim(),
+        if (_phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), '').length == 10)
+          'phone_number': _phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+        if (_panCtrl.text.trim().isNotEmpty)
+          'pan_number': _panCtrl.text.trim().toUpperCase(),
+        if (_emailCtrl.text.trim().isNotEmpty) 'email': _emailCtrl.text.trim(),
+        if (cleanIncome != null) 'monthly_income': cleanIncome,
+        if (_employmentType != 'Select an option')
+          'employment_type': _employmentType,
+        if (_incomeSourceCtrl.text.trim().isNotEmpty)
+          'income_source': _incomeSourceCtrl.text.trim(),
+        if (cleanEmi != null) 'existing_total_emi': cleanEmi,
+        if (cleanLoanAmt != null) 'required_loan_amount': cleanLoanAmt,
+        if (cleanTenure != null) 'preferred_tenure_months': cleanTenure,
+        if (cleanRoi != null) 'expected_interest_rate': cleanRoi,
+        if (cleanValuation != null) 'car_valuation': cleanValuation,
+        if (_vehicleCtrl.text.trim().isNotEmpty)
+          'custom_car_name': _vehicleCtrl.text.trim(),
+        if (_rcCtrl.text.trim().isNotEmpty) 'reg_number': _rcCtrl.text.trim(),
+        if (_bankNameCtrl.text.trim().isNotEmpty)
+          'bank_name': _bankNameCtrl.text.trim(),
+        if (_ifscCtrl.text.trim().isNotEmpty)
+          'ifsc_code': _ifscCtrl.text.trim().toUpperCase(),
+        if (_branchCtrl.text.trim().isNotEmpty)
+          'branch_name': _branchCtrl.text.trim(),
+        if (_accountNoCtrl.text.trim().isNotEmpty)
+          'account_number': _accountNoCtrl.text.trim(),
+        if (_fullAddressCtrl.text.trim().isNotEmpty)
+          'address': _fullAddressCtrl.text.trim(),
+        if (_pincodeCtrl.text.trim().isNotEmpty)
+          'pincode': _pincodeCtrl.text.trim(),
+      };
+
+      ok = await vm.updateLead(widget.lead.id, fields);
+      if (ok &&
+          (_selectedStatus != widget.lead.status ||
+              _remarksCtrl.text.trim().isNotEmpty)) {
+        try {
+          await vm.updateLeadStatus(
+            widget.lead.id,
+            _selectedStatus,
+            _remarksCtrl.text.trim(),
+          );
+        } catch (_) {}
+      }
+    } catch (e) {
+      errorText = e.toString().replaceFirst('Exception: ', '');
+      ok = false;
+    }
+
     if (!mounted) return;
     setState(() => _isSaving = false);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          ok ? "Lead updated successfully" : "Could not update lead",
+          ok
+              ? "Lead updated successfully"
+              : (errorText ?? "Could not update lead"),
         ),
         backgroundColor: ok ? const Color(0xFF059669) : const Color(0xFFDC2626),
       ),
     );
     if (ok) {
-      Navigator.pop(context);
+      Navigator.pop(context, true);
     }
   }
 

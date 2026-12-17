@@ -24,6 +24,7 @@ class _BankPayoutRulesDetailScreenState
   bool _isLoading = true;
   String? _error;
   List<Map<String, dynamic>> _rules = [];
+  List<Map<String, dynamic>> _categories = [];
   Map<String, dynamic> _summary = {};
 
   @override
@@ -50,6 +51,7 @@ class _BankPayoutRulesDetailScreenState
       final res = await _dioClient.get('${ApiConfig.inwardRules}/$bankId');
       final body = res.data;
       final list = <Map<String, dynamic>>[];
+      final cats = <Map<String, dynamic>>[];
       Map<String, dynamic> summaryMap = {};
 
       if (body is Map) {
@@ -57,6 +59,12 @@ class _BankPayoutRulesDetailScreenState
         if (data is Map) {
           if (data['summary'] is Map) {
             summaryMap = Map<String, dynamic>.from(data['summary']);
+          }
+          final rawCats = data['categories'];
+          if (rawCats is List) {
+            for (final c in rawCats) {
+              if (c is Map) cats.add(Map<String, dynamic>.from(c));
+            }
           }
           final raw = data['rules'] ?? data['items'] ?? data['data'] ?? const [];
           if (raw is List) {
@@ -84,6 +92,7 @@ class _BankPayoutRulesDetailScreenState
       if (!mounted) return;
       setState(() {
         _summary = summaryMap;
+        _categories = cats;
         _rules = list;
         _isLoading = false;
       });
@@ -562,88 +571,158 @@ class _BankPayoutRulesDetailScreenState
         (widget.bank['bank_id'] ?? widget.bank['id'] ?? '').toString().trim();
     final nameCtrl = TextEditingController();
     final rateCtrl = TextEditingController();
-    final tenureCtrl = TextEditingController();
-    final roiCtrl = TextEditingController();
+    final tenureThreshCtrl = TextEditingController(text: '36');
+    final tenureCtrl = TextEditingController(text: '0');
+    final roiThreshCtrl = TextEditingController(text: '12');
+    final roiCtrl = TextEditingController(text: '0');
+    String? selectedCategoryId = _categories.isNotEmpty
+        ? (_categories.first['id'] ?? '').toString()
+        : null;
+    String status = 'Active';
+    final todayStr = DateTime.now().toIso8601String().split('T').first;
 
     await showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-        title: Text(
-          advanced ? 'Add New Rule (Advanced)' : 'Add New Rule',
-          style: GoogleFonts.poppins(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+      builder: (ctx) => StatefulBuilder(
+        builder: (dCtx, setDState) => AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          title: Text(
+            advanced ? 'Add New Rule (Advanced)' : 'Add New Rule',
+            style: GoogleFonts.poppins(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
           ),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Rule Name'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: rateCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Base Rate (%)'),
-              ),
-              if (advanced) ...[
-                const SizedBox(height: 10),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_categories.isNotEmpty) ...[
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedCategoryId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Product / Category'),
+                    items: _categories.map((c) {
+                      final cid = (c['id'] ?? '').toString();
+                      final cname = (c['name'] ?? c['code'] ?? cid).toString();
+                      return DropdownMenuItem(value: cid, child: Text(cname));
+                    }).toList(),
+                    onChanged: (v) => setDState(() => selectedCategoryId = v),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 TextField(
-                  controller: tenureCtrl,
-                  decoration:
-                      const InputDecoration(labelText: 'Tenure Deduction'),
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Rule Name'),
                 ),
                 const SizedBox(height: 10),
                 TextField(
-                  controller: roiCtrl,
-                  decoration: const InputDecoration(labelText: 'ROI Deduction'),
+                  controller: rateCtrl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Base Rate (%)'),
+                ),
+                if (advanced) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: tenureThreshCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'Tenure Threshold (Months)'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: tenureCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration:
+                        const InputDecoration(labelText: 'Tenure Deduction (%)'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: roiThreshCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration:
+                        const InputDecoration(labelText: 'ROI Threshold (%)'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: roiCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration:
+                        const InputDecoration(labelText: 'ROI Deduction (%)'),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: status,
+                  decoration: const InputDecoration(labelText: 'Status'),
+                  items: const ['Active', 'Inactive']
+                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setDState(() => status = v);
+                  },
                 ),
               ],
-            ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                try {
+                  await _dioClient.post(
+                    ApiConfig.inwardRulesSave,
+                    data: {
+                      if (bankId.isNotEmpty) 'bank_id': int.tryParse(bankId) ?? bankId,
+                      if (selectedCategoryId != null &&
+                          selectedCategoryId!.isNotEmpty)
+                        'category_id':
+                            int.tryParse(selectedCategoryId!) ?? selectedCategoryId,
+                      'rule_name': nameCtrl.text.trim(),
+                      'base_payout': double.tryParse(rateCtrl.text.trim()) ?? 0,
+                      'tenure_threshold':
+                          int.tryParse(tenureThreshCtrl.text.trim()) ?? 36,
+                      'tenure_deduction':
+                          double.tryParse(tenureCtrl.text.trim()) ?? 0,
+                      'roi_threshold':
+                          double.tryParse(roiThreshCtrl.text.trim()) ?? 12,
+                      'roi_deduction':
+                          double.tryParse(roiCtrl.text.trim()) ?? 0,
+                      'effective_from': todayStr,
+                      'status': status,
+                    },
+                  );
+                  if (!mounted) return;
+                  _fetchBankRules();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Payout rule saved successfully!'),
+                      backgroundColor: Color(0xFF10B981),
+                    ),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: Colors.redAccent,
+                    ),
+                  );
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              try {
-                await _dioClient.post(
-                  ApiConfig.inwardRules,
-                  data: {
-                    if (bankId.isNotEmpty) 'bank_id': bankId,
-                    'rule_name': nameCtrl.text.trim(),
-                    'base_payout': double.tryParse(rateCtrl.text.trim()) ?? 0,
-                    if (advanced && tenureCtrl.text.trim().isNotEmpty)
-                      'tenure_deduction': tenureCtrl.text.trim(),
-                    if (advanced && roiCtrl.text.trim().isNotEmpty)
-                      'roi_deduction': roiCtrl.text.trim(),
-                  },
-                );
-                if (!mounted) return;
-                _fetchBankRules();
-              } catch (e) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(e.toString().replaceFirst('Exception: ', '')),
-                    backgroundColor: Colors.redAccent,
-                  ),
-                );
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
   }
@@ -658,66 +737,150 @@ class _BankPayoutRulesDetailScreenState
     final nameCtrl = TextEditingController(
       text: (rule['rule_name'] ?? rule['name'] ?? '').toString(),
     );
+    final tenureThreshCtrl = TextEditingController(
+      text: (rule['tenure_threshold'] ?? 36).toString(),
+    );
+    final tenureDedCtrl = TextEditingController(
+      text: (rule['tenure_deduction'] ?? 0).toString(),
+    );
+    final roiThreshCtrl = TextEditingController(
+      text: (rule['roi_threshold'] ?? 12).toString(),
+    );
+    final roiDedCtrl = TextEditingController(
+      text: (rule['roi_deduction'] ?? 0).toString(),
+    );
+    String effectiveFrom = (rule['effective_from'] ?? '')
+            .toString()
+            .trim()
+            .isNotEmpty
+        ? rule['effective_from'].toString().trim().split('T').first
+        : DateTime.now().toIso8601String().split('T').first;
+    String status =
+        rule['status']?.toString() == 'Inactive' ? 'Inactive' : 'Active';
+
     await showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-        title: Text(
-          'Edit Payout Rule',
-          style: GoogleFonts.poppins(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Rule Name'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (dCtx, setDState) => AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          title: Text(
+            'Edit Payout Rule',
+            style: GoogleFonts.poppins(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: rateCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Base Rate (%)'),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Rule Name'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: rateCtrl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Base Rate (%)'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: tenureThreshCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                      labelText: 'Tenure Threshold (Months)'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: tenureDedCtrl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration:
+                      const InputDecoration(labelText: 'Tenure Deduction (%)'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: roiThreshCtrl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration:
+                      const InputDecoration(labelText: 'ROI Threshold (%)'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: roiDedCtrl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration:
+                      const InputDecoration(labelText: 'ROI Deduction (%)'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: status,
+                  decoration: const InputDecoration(labelText: 'Status'),
+                  items: const ['Active', 'Inactive']
+                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setDState(() => status = v);
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                if (ruleId.isEmpty) return;
+                try {
+                  await _dioClient.post(
+                    ApiConfig.inwardRulesSave,
+                    data: {
+                      'rule_id': int.tryParse(ruleId) ?? ruleId,
+                      'rule_name': nameCtrl.text.trim(),
+                      'base_payout': double.tryParse(rateCtrl.text.trim()) ?? 0,
+                      'tenure_threshold':
+                          int.tryParse(tenureThreshCtrl.text.trim()) ?? 36,
+                      'tenure_deduction':
+                          double.tryParse(tenureDedCtrl.text.trim()) ?? 0,
+                      'roi_threshold':
+                          double.tryParse(roiThreshCtrl.text.trim()) ?? 12,
+                      'roi_deduction':
+                          double.tryParse(roiDedCtrl.text.trim()) ?? 0,
+                      'effective_from': effectiveFrom,
+                      'status': status,
+                    },
+                  );
+                  if (!mounted) return;
+                  _fetchBankRules();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Payout rule updated successfully!'),
+                      backgroundColor: Color(0xFF10B981),
+                    ),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: Colors.redAccent,
+                    ),
+                  );
+                }
+              },
+              child: const Text('Save'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              if (ruleId.isEmpty) return;
-              try {
-                await _dioClient.put(
-                  '${ApiConfig.inwardRules}/$ruleId',
-                  data: {
-                    'rule_name': nameCtrl.text.trim(),
-                    'base_payout': double.tryParse(rateCtrl.text.trim()) ?? 0,
-                  },
-                );
-                if (!mounted) return;
-                _fetchBankRules();
-              } catch (e) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(e.toString().replaceFirst('Exception: ', '')),
-                    backgroundColor: Colors.redAccent,
-                  ),
-                );
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
   }

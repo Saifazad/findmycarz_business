@@ -653,6 +653,26 @@ class CmsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Toggle flash news active/inactive status via POST /cms/flash-news/{id}/toggle-status
+  Future<bool?> toggleFlashNewsStatus(FlashNewsItem item) async {
+    final cleanId = item.id.trim();
+    if (cleanId.isEmpty) return null;
+    final res =
+        await _dioClient.post(ApiConfig.cmsFlashNewsToggleStatus(cleanId));
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      final body = res.data;
+      bool nextActive = !item.isActive;
+      if (body is Map && body['status'] != null) {
+        final s = body['status'].toString().trim().toLowerCase();
+        nextActive = s == '1' || s == 'true' || s == 'active';
+      }
+      item.isActive = nextActive;
+      notifyListeners();
+      return nextActive;
+    }
+    return null;
+  }
+
   /// Delete a flash news item via DELETE /cms/flash-news/{id}
   Future<bool> deleteFlashNews(String id) async {
     final cleanId = id.trim();
