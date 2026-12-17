@@ -50,11 +50,19 @@ class _BlogsScreenState extends State<BlogsScreen> {
       return (state.keys!.last) + 1;
     },
     fetchPage: (pageKey) async {
-      return context.read<CmsViewModel>().fetchBlogsPage(
-            pageKey: pageKey,
-            pageSize: _entriesPerPage,
-            searchQuery: _searchQuery,
-          );
+      final vm = context.read<CmsViewModel>();
+      final items = await vm.fetchBlogsPage(
+        pageKey: pageKey,
+        pageSize: _entriesPerPage,
+        searchQuery: _searchQuery,
+      );
+      if (mounted) {
+        setState(() {
+          if (pageKey == 1) _blogs.clear();
+          _blogs.addAll(items);
+        });
+      }
+      return items;
     },
   );
 
@@ -536,8 +544,7 @@ class _BlogsScreenState extends State<BlogsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline,
-                size: 40, color: Color(0xFFDC2626)),
+            const Icon(Icons.error_outline, size: 40, color: Color(0xFFDC2626)),
             const SizedBox(height: 10),
             Text(
               msg,
