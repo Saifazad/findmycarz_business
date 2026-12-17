@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/admin_dashboard_viewmodel.dart';
-import '../../viewmodels/administrators_viewmodel.dart';
 import '../../viewmodels/leads_viewmodel.dart';
 import '../auth/login_screen.dart';
 import '../dashboard/admin_dashboard_screen.dart';
@@ -70,7 +69,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     final authVM = context.read<AuthViewModel>();
     final dashVM = context.read<AdminDashboardViewModel>();
-    final adminVM = context.read<AdministratorsViewModel>();
     final leadsVM = context.read<LeadsViewModel>();
 
     // 1. Verify user session & token validation
@@ -82,21 +80,21 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     if (!mounted) return;
 
-    // 2. Execute parallel background preloading if user is logged in
+    // 2. Execute minimal role-specific background preloading if user is logged in
     if (authVM.isLoggedIn) {
       try {
-        final List<Future> startupTasks = [
-          dashVM.fetchDashboardStats(),
-          adminVM.fetchMetaOptions(),
-          adminVM.fetchRoles(),
-        ];
+        final List<Future> startupTasks = [];
 
-        if (authVM.isAdministrator) {
+        if (authVM.isSuperAdmin) {
+          startupTasks.add(dashVM.fetchDashboardStats());
+        } else if (authVM.isAdministrator) {
           startupTasks.add(leadsVM.fetchLeads());
         }
 
-        // Parallel background preloading with a 6-second safety timeout
-        await Future.wait(startupTasks).timeout(const Duration(seconds: 6));
+        if (startupTasks.isNotEmpty) {
+          // Parallel background preloading with a 6-second safety timeout
+          await Future.wait(startupTasks).timeout(const Duration(seconds: 6));
+        }
       } catch (e) {
         debugPrint("[SPLASH_PRELOAD] Preloading data exception/timeout: $e");
       }

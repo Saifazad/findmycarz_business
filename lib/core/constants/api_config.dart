@@ -16,6 +16,10 @@ class ApiConfig {
   static const String dashboard = "/dashboard";
   static const String administrators = "/administrators";
   static const String administratorsMeta = "/administrators/meta/options";
+  static const String administratorsMetaRoles = "/administrators/meta/roles";
+  static const String administratorsMetaStates = "/administrators/meta/states";
+  static const String administratorsMetaModularAccess =
+      "/administrators/meta/modular-access";
   static const String roles = "/roles";
   static const String users = "/users";
   static const String usersHierarchy = "/users/meta/hierarchy";
