@@ -16,6 +16,7 @@ import '../widgets/crm_drawer.dart';
 import '../widgets/custom_back_button.dart';
 import 'create_loan_lead_screen.dart';
 import 'edit_loan_lead_screen.dart';
+import 'lead_documents_screen.dart';
 import 'lead_timeline_screen.dart';
 import 'leads_list_screen.dart';
 
@@ -214,12 +215,282 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-              'Copied CSV for ${leadsToExport.length} leads to clipboard'),
+          content:
+              Text('Copied CSV for ${leadsToExport.length} leads to clipboard'),
           backgroundColor: AppColors.primary,
         ),
       );
     }
+  }
+
+  void _showUpdateStatusDialog(CrmLeadModel lead) {
+    final remarkCtrl = TextEditingController();
+    final lastCallCtrl = TextEditingController();
+    final nextFollowUpCtrl = TextEditingController();
+    final vm = context.read<LeadsViewModel>();
+    final statusOptions = <String>{
+      if (lead.status.trim().isNotEmpty) lead.status.trim(),
+      ...vm.leads.map((l) => l.status.trim()).where((s) => s.isNotEmpty),
+      ..._apiLeads.map((l) => l.status.trim()).where((s) => s.isNotEmpty),
+    }.toList();
+    String selectedStatus =
+        statusOptions.isNotEmpty ? statusOptions.first : '';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Dialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          clipBehavior: Clip.antiAlias,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  color: const Color(0xFF4F46E5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.phone_in_talk_outlined,
+                          color: Colors.white, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Update Status',
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'Lead: #${lead.leadCode} | Name: ${lead.name}',
+                              style: GoogleFonts.poppins(
+                                color: Colors.white70,
+                                fontSize: 11.5,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close,
+                            color: Colors.white, size: 20),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'NEW STATUS *',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF334155),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedStatus,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                        ),
+                        items: statusOptions
+                            .map((s) =>
+                                DropdownMenuItem(value: s, child: Text(s)))
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setModalState(() => selectedStatus = val);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'LAST CALL',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF334155),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: lastCallCtrl,
+                                  readOnly: true,
+                                  onTap: () async {
+                                    final dt = await showDatePicker(
+                                      context: ctx,
+                                      initialDate: DateTime.now(),
+                                      firstDate: DateTime(2020),
+                                      lastDate: DateTime(2030),
+                                    );
+                                    if (dt != null) {
+                                      lastCallCtrl.text =
+                                          '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+                                    }
+                                  },
+                                  decoration: InputDecoration(
+                                    prefixIcon: const Icon(Icons.access_time,
+                                        size: 18),
+                                    hintText: 'Select date',
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 10),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'NEXT FOLLOW UP',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF334155),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: nextFollowUpCtrl,
+                                  readOnly: true,
+                                  onTap: () async {
+                                    final dt = await showDatePicker(
+                                      context: ctx,
+                                      initialDate: DateTime.now(),
+                                      firstDate: DateTime(2020),
+                                      lastDate: DateTime(2030),
+                                    );
+                                    if (dt != null) {
+                                      nextFollowUpCtrl.text =
+                                          '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+                                    }
+                                  },
+                                  decoration: InputDecoration(
+                                    prefixIcon: const Icon(Icons.access_time,
+                                        size: 18),
+                                    hintText: 'Select date',
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 10),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'REMARK *',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF334155),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: remarkCtrl,
+                        maxLines: 3,
+                        decoration: InputDecoration(
+                          hintText: 'Enter detailed conversation notes...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      LeadDocumentsScreen(lead: lead),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.description_outlined,
+                                size: 16),
+                            label: const Text('View Document'),
+                          ),
+                          OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Cancel'),
+                          ),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF0284C7),
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content:
+                                      Text('Status updated to $selectedStatus'),
+                                  backgroundColor: AppColors.primary,
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.check_circle_outline,
+                                size: 16),
+                            label: const Text('Update Status'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadLeadsFromApi() async {
@@ -233,14 +504,11 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     final apiStatus = _apiStatusParam();
     final apiSource = _apiSourceParam();
     try {
-      var res = await vm.fetchFilteredLeadsWithStats(
+      final res = await vm.fetchFilteredLeadsWithStats(
         type: apiType,
         status: apiStatus,
         source: apiSource,
       );
-      if (res.leads.isEmpty && (apiStatus != null || apiSource != null)) {
-        res = await vm.fetchFilteredLeadsWithStats(type: apiType);
-      }
       if (!mounted) return;
       setState(() {
         _apiLeads = res.leads;
@@ -1399,8 +1667,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 9, vertical: 3.5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                   decoration: BoxDecoration(
                     color: statusCol.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
@@ -1494,10 +1762,12 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                           label: assignedName,
                           bg: isUnassigned
                               ? (context.isDark
-                                  ? const Color(0xFF7F1D1D).withValues(alpha: 0.3)
+                                  ? const Color(0xFF7F1D1D)
+                                      .withValues(alpha: 0.3)
                                   : const Color(0xFFFEF2F2))
                               : (context.isDark
-                                  ? const Color(0xFF065F46).withValues(alpha: 0.3)
+                                  ? const Color(0xFF065F46)
+                                      .withValues(alpha: 0.3)
                                   : const Color(0xFFF0FDF4)),
                           border: isUnassigned
                               ? const Color(0xFFFECACA)
@@ -1533,7 +1803,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (lead.city != null && lead.city!.trim().isNotEmpty) ...[
+                      if (lead.city != null &&
+                          lead.city!.trim().isNotEmpty) ...[
                         const SizedBox(width: 8),
                         Icon(Icons.location_on_outlined,
                             size: 13, color: context.textMuted),
@@ -1814,201 +2085,200 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
             ),
             const SizedBox(height: 8),
 
-                    // Row 5: Call Logs & Updated Box
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: context.surfaceBg,
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(color: context.borderColor),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "CALL LOGS",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.3,
-                                    color: context.textSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  "Last: $remarksText  |  Next: $nextCallText",
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
+            // Row 5: Call Logs & Updated Box
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: context.surfaceBg,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: context.borderColor),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "CALL LOGS",
+                          style: GoogleFonts.poppins(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.3,
+                            color: context.textSecondary,
                           ),
-                          const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                "UPDATED",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.3,
-                                  color: context.textSecondary,
-                                ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          "Last: $remarksText  |  Next: $nextCallText",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: context.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        "UPDATED",
+                        style: GoogleFonts.poppins(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.3,
+                          color: context.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        updatedText,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: context.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Row 6: Action Buttons (Call, View, History, WhatsApp, Edit, Delete)
+            Row(
+              children: [
+                Expanded(
+                  child: _buildActionBtn(
+                    icon: Icons.call_outlined,
+                    bg: AppColors.primary,
+                    fg: Colors.white,
+                    onTap: () => _showUpdateStatusDialog(lead),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _buildActionBtn(
+                    icon: Icons.menu_book_outlined,
+                    bg: const Color(0xFF0284C7),
+                    fg: Colors.white,
+                    onTap: () => _showLeadDetailsDialog(lead),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _buildActionBtn(
+                    icon: Icons.history,
+                    bg: const Color(0xFFF1F5F9),
+                    fg: const Color(0xFF334155),
+                    borderColor: const Color(0xFFE2E8F0),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => LeadTimelineScreen(lead: lead),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _buildActionBtn(
+                    icon: Icons.chat_outlined,
+                    bg: const Color(0xFF059669),
+                    fg: Colors.white,
+                    onTap: () => vm.openWhatsApp(lead.phone, lead.name),
+                  ),
+                ),
+                if (context
+                        .read<AuthViewModel>()
+                        .hasActionAccess('leads', 'edit') &&
+                    (lead.canEdit == true)) ...[
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _buildActionBtn(
+                      icon: Icons.edit_outlined,
+                      bg: const Color(0xFFFFFBEB),
+                      fg: const Color(0xFFD97706),
+                      borderColor: const Color(0xFFFDE68A),
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => EditLoanLeadScreen(lead: lead),
+                          ),
+                        );
+                        if (mounted) {
+                          _loadLeadsFromApi();
+                        }
+                      },
+                    ),
+                  ),
+                ],
+                if (context
+                        .read<AuthViewModel>()
+                        .hasActionAccess('leads', 'delete') &&
+                    (lead.canDelete == true)) ...[
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _buildActionBtn(
+                      icon: Icons.delete_outline,
+                      bg: const Color(0xFFFEF2F2),
+                      fg: const Color(0xFFDC2626),
+                      borderColor: const Color(0xFFFECACA),
+                      onTap: () {
+                        showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            backgroundColor: ctx.cardBg,
+                            title: Text("Delete Lead",
+                                style: TextStyle(color: ctx.textPrimary)),
+                            content: Text(
+                                "Are you sure you want to delete lead $code?",
+                                style: TextStyle(color: ctx.textSecondary)),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text("Cancel"),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                updatedText,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: context.textPrimary,
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFDC2626),
+                                  foregroundColor: Colors.white,
                                 ),
+                                onPressed: () {
+                                  Navigator.pop(ctx);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text("Lead $code deleted"),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                    ),
+                                  );
+                                },
+                                child: const Text("Delete"),
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                    const SizedBox(height: 10),
-
-                    // Row 6: Action Buttons (Call, View, History, WhatsApp, Edit, Delete)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildActionBtn(
-                            icon: Icons.call_outlined,
-                            bg: AppColors.primary,
-                            fg: Colors.white,
-                            onTap: () => vm.makePhoneCall(lead.phone),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: _buildActionBtn(
-                            icon: Icons.menu_book_outlined,
-                            bg: const Color(0xFF0284C7),
-                            fg: Colors.white,
-                            onTap: () => _showLeadDetailsDialog(lead),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: _buildActionBtn(
-                            icon: Icons.history,
-                            bg: const Color(0xFFF1F5F9),
-                            fg: const Color(0xFF334155),
-                            borderColor: const Color(0xFFE2E8F0),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      LeadTimelineScreen(lead: lead),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: _buildActionBtn(
-                            icon: Icons.chat_outlined,
-                            bg: const Color(0xFF059669),
-                            fg: Colors.white,
-                            onTap: () => vm.openWhatsApp(lead.phone, lead.name),
-                          ),
-                        ),
-                        if (context.read<AuthViewModel>().hasActionAccess('leads', 'edit') && (lead.canEdit == true)) ...[
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: _buildActionBtn(
-                              icon: Icons.edit_outlined,
-                              bg: const Color(0xFFFFFBEB),
-                              fg: const Color(0xFFD97706),
-                              borderColor: const Color(0xFFFDE68A),
-                              onTap: () async {
-                                await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        EditLoanLeadScreen(lead: lead),
-                                  ),
-                                );
-                                if (mounted) {
-                                  _loadLeadsFromApi();
-                                }
-                              },
-                            ),
-                          ),
-                        ],
-                        if (context.read<AuthViewModel>().hasActionAccess('leads', 'delete') && (lead.canDelete == true)) ...[
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: _buildActionBtn(
-                              icon: Icons.delete_outline,
-                              bg: const Color(0xFFFEF2F2),
-                              fg: const Color(0xFFDC2626),
-                              borderColor: const Color(0xFFFECACA),
-                              onTap: () {
-                                showDialog<void>(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    backgroundColor: ctx.cardBg,
-                                    title: Text("Delete Lead",
-                                        style: TextStyle(color: ctx.textPrimary)),
-                                    content: Text(
-                                        "Are you sure you want to delete lead $code?",
-                                        style:
-                                            TextStyle(color: ctx.textSecondary)),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(ctx),
-                                        child: const Text("Cancel"),
-                                      ),
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                              const Color(0xFFDC2626),
-                                          foregroundColor: Colors.white,
-                                        ),
-                                        onPressed: () {
-                                          Navigator.pop(ctx);
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text("Lead $code deleted"),
-                                              backgroundColor:
-                                                  const Color(0xFFDC2626),
-                                            ),
-                                          );
-                                        },
-                                        child: const Text("Delete"),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-            ],
-          ),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ),
-      );
+      ),
+    );
   }
 
   Widget _buildActionBtn({
@@ -2048,14 +2318,19 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (modalCtx, setModalState) {
-            if (isLoading && errorMsg == null && roleTypes.isEmpty && allAdmins.isEmpty) {
+            if (isLoading &&
+                errorMsg == null &&
+                roleTypes.isEmpty &&
+                allAdmins.isEmpty) {
               Future.microtask(() async {
                 try {
                   final response = await DioClient().get(
                     ApiConfig.leadsStaffAdministrators,
                     queryParameters: {'lead_id': lead.id},
                   );
-                  final data = response.data is Map ? response.data['data'] ?? response.data : null;
+                  final data = response.data is Map
+                      ? response.data['data'] ?? response.data
+                      : null;
                   final List<Map<String, dynamic>> parsedRoles = [];
                   final List<Map<String, dynamic>> parsedAdmins = [];
 
@@ -2068,7 +2343,10 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                         }
                       }
                     }
-                    final rawAdmins = data['administrators'] ?? data['employees'] ?? data['staff'] ?? [];
+                    final rawAdmins = data['administrators'] ??
+                        data['employees'] ??
+                        data['staff'] ??
+                        [];
                     if (rawAdmins is List) {
                       for (final a in rawAdmins) {
                         if (a is Map) {
@@ -2076,8 +2354,11 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                         }
                       }
                     }
-                    final currentRole = data['current_role_id']?.toString() ?? data['role_id']?.toString();
-                    final currentAdmin = data['current_admin_id']?.toString() ?? data['administrator_id']?.toString() ?? data['assigned_to']?.toString();
+                    final currentRole = data['current_role_id']?.toString() ??
+                        data['role_id']?.toString();
+                    final currentAdmin = data['current_admin_id']?.toString() ??
+                        data['administrator_id']?.toString() ??
+                        data['assigned_to']?.toString();
                     selectedRoleId = currentRole;
                     selectedAdminId = currentAdmin;
                   } else if (data is List) {
@@ -2091,7 +2372,9 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                   if (parsedRoles.isEmpty && parsedAdmins.isNotEmpty) {
                     final seen = <String>{};
                     for (final a in parsedAdmins) {
-                      final rName = (a['role_name'] ?? a['role'] ?? a['department'] ?? '').toString();
+                      final rName =
+                          (a['role_name'] ?? a['role'] ?? a['department'] ?? '')
+                              .toString();
                       final rId = (a['role_id'] ?? rName).toString();
                       if (rName.isNotEmpty && seen.add(rId)) {
                         parsedRoles.add({'id': rId, 'name': rName});
@@ -2120,12 +2403,15 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
             final filteredAdmins = selectedRoleId == null
                 ? allAdmins
                 : allAdmins.where((a) {
-                    final rId = (a['role_id'] ?? a['role_name'] ?? a['role'] ?? '').toString();
+                    final rId =
+                        (a['role_id'] ?? a['role_name'] ?? a['role'] ?? '')
+                            .toString();
                     return rId == selectedRoleId || rId.isEmpty;
                   }).toList();
 
             return Dialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               backgroundColor: context.cardBg,
               insetPadding: const EdgeInsets.symmetric(horizontal: 20),
               child: Padding(
@@ -2136,7 +2422,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.person_add_alt_1_outlined, color: Color(0xFF10B981), size: 20),
+                        const Icon(Icons.person_add_alt_1_outlined,
+                            color: Color(0xFF10B981), size: 20),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -2150,7 +2437,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                         ),
                         InkWell(
                           onTap: () => Navigator.of(ctx).pop(),
-                          child: Icon(Icons.close, size: 20, color: context.textSecondary),
+                          child: Icon(Icons.close,
+                              size: 20, color: context.textSecondary),
                         ),
                       ],
                     ),
@@ -2165,13 +2453,15 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         child: Text(
                           errorMsg!,
-                          style: GoogleFonts.poppins(color: const Color(0xFFEF4444), fontSize: 13),
+                          style: GoogleFonts.poppins(
+                              color: const Color(0xFFEF4444), fontSize: 13),
                         ),
                       )
                     else ...[
                       Row(
                         children: [
-                          const Icon(Icons.badge_outlined, size: 15, color: Color(0xFF10B981)),
+                          const Icon(Icons.badge_outlined,
+                              size: 15, color: Color(0xFF10B981)),
                           const SizedBox(width: 6),
                           Text(
                             'SELECT ROLE TYPE ',
@@ -2181,24 +2471,36 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                               color: context.textSecondary,
                             ),
                           ),
-                          const Text('*', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold)),
+                          const Text('*',
+                              style: TextStyle(
+                                  color: Color(0xFFEF4444),
+                                  fontWeight: FontWeight.bold)),
                         ],
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: roleTypes.any((r) => (r['id'] ?? r['name']).toString() == selectedRoleId)
+                        value: roleTypes.any((r) =>
+                                (r['id'] ?? r['name']).toString() ==
+                                selectedRoleId)
                             ? selectedRoleId
                             : null,
-                        hint: Text('Select Role Type', style: GoogleFonts.poppins(fontSize: 13)),
+                        hint: Text('Select Role Type',
+                            style: GoogleFonts.poppins(fontSize: 13)),
                         isExpanded: true,
                         decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10)),
                         ),
                         items: roleTypes.map((r) {
                           final id = (r['id'] ?? r['name']).toString();
-                          final name = (r['name'] ?? r['label'] ?? id).toString();
-                          return DropdownMenuItem(value: id, child: Text(name, style: GoogleFonts.poppins(fontSize: 13)));
+                          final name =
+                              (r['name'] ?? r['label'] ?? id).toString();
+                          return DropdownMenuItem(
+                              value: id,
+                              child: Text(name,
+                                  style: GoogleFonts.poppins(fontSize: 13)));
                         }).toList(),
                         onChanged: (val) {
                           setModalState(() {
@@ -2210,7 +2512,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                       const SizedBox(height: 16),
                       Row(
                         children: [
-                          const Icon(Icons.person_outline, size: 15, color: Color(0xFF10B981)),
+                          const Icon(Icons.person_outline,
+                              size: 15, color: Color(0xFF10B981)),
                           const SizedBox(width: 6),
                           Text(
                             'SELECT EMPLOYEE / ADMINISTRATOR ',
@@ -2220,24 +2523,38 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                               color: context.textSecondary,
                             ),
                           ),
-                          const Text('*', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold)),
+                          const Text('*',
+                              style: TextStyle(
+                                  color: Color(0xFFEF4444),
+                                  fontWeight: FontWeight.bold)),
                         ],
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: filteredAdmins.any((a) => (a['id'] ?? a['admin_id'] ?? a['name']).toString() == selectedAdminId)
+                        value: filteredAdmins.any((a) =>
+                                (a['id'] ?? a['admin_id'] ?? a['name'])
+                                    .toString() ==
+                                selectedAdminId)
                             ? selectedAdminId
                             : null,
-                        hint: Text('Select Employee / Administrator', style: GoogleFonts.poppins(fontSize: 13)),
+                        hint: Text('Select Employee / Administrator',
+                            style: GoogleFonts.poppins(fontSize: 13)),
                         isExpanded: true,
                         decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10)),
                         ),
                         items: filteredAdmins.map((a) {
-                          final id = (a['id'] ?? a['admin_id'] ?? a['name']).toString();
-                          final name = (a['name'] ?? a['full_name'] ?? id).toString();
-                          return DropdownMenuItem(value: id, child: Text(name, style: GoogleFonts.poppins(fontSize: 13)));
+                          final id = (a['id'] ?? a['admin_id'] ?? a['name'])
+                              .toString();
+                          final name =
+                              (a['name'] ?? a['full_name'] ?? id).toString();
+                          return DropdownMenuItem(
+                              value: id,
+                              child: Text(name,
+                                  style: GoogleFonts.poppins(fontSize: 13)));
                         }).toList(),
                         onChanged: (val) {
                           setModalState(() => selectedAdminId = val);
@@ -2253,15 +2570,18 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                               : () {
                                   Navigator.of(ctx).pop();
                                 },
-                          icon: const Icon(Icons.check_circle_outline, size: 18),
+                          icon:
+                              const Icon(Icons.check_circle_outline, size: 18),
                           label: Text(
                             'Assign Now',
-                            style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600),
+                            style: GoogleFonts.poppins(
+                                fontSize: 14, fontWeight: FontWeight.w600),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF06B6D4),
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
                           ),
                         ),
                       ),
