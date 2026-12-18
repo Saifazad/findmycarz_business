@@ -859,29 +859,6 @@ class _UsersScreenState extends State<UsersScreen> {
                       color: mutedColor,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  InkWell(
-                    onTap: () => _toggleUserStatus(user),
-                    borderRadius: BorderRadius.circular(6),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 3.5),
-                      decoration: BoxDecoration(
-                        color: user.status == "Active"
-                            ? const Color(0xFF0F766E)
-                            : const Color(0xFFDC2626),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        user.status,
-                        style: GoogleFonts.poppins(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ],
