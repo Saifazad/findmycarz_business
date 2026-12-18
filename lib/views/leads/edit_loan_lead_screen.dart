@@ -1,12 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/crm_lead_model.dart';
-import '../../viewmodels/cms_viewmodel.dart';
 import '../../viewmodels/leads_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
 import '../widgets/admin_profile_avatar.dart';
@@ -58,6 +58,11 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
   final TextEditingController _ifscCtrl = TextEditingController();
   final TextEditingController _branchCtrl = TextEditingController();
   final TextEditingController _accountNoCtrl = TextEditingController();
+  bool _isFetchingIfsc = false;
+  String? _ifscStatusMsg;
+  bool _ifscStatusError = false;
+  String _lastLookedUpIfsc = '';
+  int _ifscLookupSeq = 0;
   String _selectedInventoryCar = "Select an option";
   bool _notInInventory = false;
 
@@ -66,29 +71,13 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
   final TextEditingController _pincodeCtrl = TextEditingController();
   final TextEditingController _fullAddressCtrl = TextEditingController();
   String _selectedState = "Select an option";
-  final List<String> _indianStates = const [
-    "Select an option",
-    "Andhra Pradesh",
-    "Bihar",
-    "Delhi",
-    "Gujarat",
-    "Haryana",
-    "Karnataka",
-    "Kerala",
-    "Madhya Pradesh",
-    "Maharashtra",
-    "Punjab",
-    "Rajasthan",
-    "Tamil Nadu",
-    "Telangana",
-    "Uttar Pradesh",
-    "West Bengal",
-  ];
+  String _selectedStateId = "";
+  String _selectedCityId = "";
   late final TextEditingController _remarksCtrl;
   late String _selectedStatus;
   late String _selectedLoanType;
   late String _selectedLeadSource;
-  String _selectedAgentType = "Dealer";
+  String _selectedAgentType = "All";
   String _selectedAgent = "Select Agent";
   String _selectedAdmin = "Unassigned";
   final List<Map<String, dynamic>> _docItems = [
@@ -102,38 +91,7 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
   ];
   final List<Map<String, dynamic>> _extraDocs = [];
   List<String> _apiCarOptions = [];
-  List<String> _loanTypes = [
-    "Used Car Loan",
-    "Used Car - Sale Purchase",
-    "New Car Loan",
-    "BT & Top-Up Loan",
-    "Car Loan Refinance",
-    "Personal Loan",
-    "Business Loan",
-    "Home Loan",
-    "Loan Against Property",
-  ];
-  final List<String> _agentTypes = const [
-    "Broker",
-    "Dealer",
-    "Authorized Dealer",
-    "Direct",
-    "DMA",
-    "ADMA",
-  ];
-
-  final List<String> _statusOptions = const [
-    "New",
-    "In Bank Login",
-    "Sent to Bank",
-    "Login",
-    "Approved",
-    "Disbursed",
-    "RTO Process",
-    "RTO Done",
-    "Cancelled",
-    "Rejected",
-  ];
+  List<String> _loanTypes = [];
 
   @override
   void initState() {
@@ -158,8 +116,10 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
     _cityCtrl = TextEditingController(text: l.city ?? '');
     _remarksCtrl = TextEditingController(text: l.remarks ?? '');
     _selectedStatus =
-        _statusOptions.contains(l.status) ? l.status : "In Bank Login";
-    _selectedLoanType = _loanTypes.contains(l.type) ? l.type : "Used Car Loan";
+        l.status.trim().isNotEmpty ? l.status.trim() : "New Lead";
+    _selectedLoanType =
+        l.type.trim().isNotEmpty ? l.type.trim() : "Used Car Loan";
+    _loanTypes = [_selectedLoanType];
     _selectedLeadSource = l.leadSource.trim().isNotEmpty
         ? (l.leadSource[0].toUpperCase() + l.leadSource.substring(1))
         : "Manual";
@@ -210,6 +170,66 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
     }
   }
 
+  Future<void> _onIfscChanged(String val) async {
+    final clean = val.trim().toUpperCase();
+    if (clean.length < 11) {
+      if (_isFetchingIfsc || _ifscStatusMsg != null) {
+        setState(() {
+          _isFetchingIfsc = false;
+          _ifscStatusMsg = null;
+          _ifscStatusError = false;
+          _lastLookedUpIfsc = '';
+        });
+      }
+      return;
+    }
+    if (!RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(clean)) {
+      setState(() {
+        _isFetchingIfsc = false;
+        _ifscStatusMsg = 'Invalid IFSC format (e.g. SBIN0001234)';
+        _ifscStatusError = true;
+      });
+      return;
+    }
+    if (_lastLookedUpIfsc == clean && _bankNameCtrl.text.trim().isNotEmpty) {
+      return;
+    }
+
+    _lastLookedUpIfsc = clean;
+    final seq = ++_ifscLookupSeq;
+    setState(() {
+      _isFetchingIfsc = true;
+      _ifscStatusMsg = 'Fetching bank details...';
+      _ifscStatusError = false;
+    });
+
+    final info = await context.read<LeadsViewModel>().lookupIfsc(clean);
+    if (!mounted || seq != _ifscLookupSeq) return;
+
+    if (info != null &&
+        ((info['bank'] ?? '').isNotEmpty ||
+            (info['branch'] ?? '').isNotEmpty)) {
+      setState(() {
+        _isFetchingIfsc = false;
+        if ((info['bank'] ?? '').isNotEmpty) {
+          _bankNameCtrl.text = info['bank']!;
+        }
+        if ((info['branch'] ?? '').isNotEmpty) {
+          _branchCtrl.text = info['branch']!;
+        }
+        _ifscStatusMsg =
+            'Found: ${info['bank']?.isNotEmpty == true ? info['bank'] : info['branch']}';
+        _ifscStatusError = false;
+      });
+    } else {
+      setState(() {
+        _isFetchingIfsc = false;
+        _ifscStatusMsg = 'IFSC details not found — please enter bank manually';
+        _ifscStatusError = true;
+      });
+    }
+  }
+
   Future<void> _handleNextOrSave() async {
     final keys = [_step1Key, _step2Key, _step3Key, _step4Key];
     final currentForm = keys[_currentStep].currentState;
@@ -243,6 +263,76 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
       final cleanValuation = double.tryParse(
           _valuationCtrl.text.replaceAll(',', '').trim());
 
+      String? resolvedLoanTypeCode;
+      for (final lt in vm.metaLoanTypes) {
+        if ((lt['label'] ?? '').trim().toLowerCase() ==
+            _selectedLoanType.trim().toLowerCase()) {
+          resolvedLoanTypeCode = lt['key'];
+          break;
+        }
+      }
+
+      String stateId = _selectedStateId;
+      if (stateId.isEmpty && _selectedState != 'Select an option') {
+        for (final st in vm.ajaxStates) {
+          if ((st['name'] ?? '').trim().toLowerCase() ==
+              _selectedState.trim().toLowerCase()) {
+            stateId = st['id'] ?? '';
+            break;
+          }
+        }
+      }
+
+      String cityId = _selectedCityId;
+      final cityText = _cityCtrl.text.trim().toLowerCase();
+      if (cityText.isNotEmpty) {
+        for (final ct in vm.ajaxCities) {
+          if ((ct['name'] ?? '').trim().toLowerCase() == cityText) {
+            cityId = ct['id'] ?? cityId;
+            break;
+          }
+        }
+      }
+
+      String? dealerId;
+      if (_selectedAgent != 'Select Agent') {
+        for (final d in vm.metaDealers) {
+          final lbl = (d['label'] ?? '').trim();
+          final nm = (d['name'] ?? '').trim();
+          if (lbl == _selectedAgent || nm == _selectedAgent) {
+            dealerId = d['id'];
+            break;
+          }
+        }
+      }
+
+      String? adminId;
+      if (_selectedAdmin == 'Unassigned') {
+        adminId = '0';
+      } else {
+        for (final a in vm.metaAdministrators) {
+          final lbl = (a['label'] ?? '').trim();
+          final nm = (a['name'] ?? '').trim();
+          if (lbl == _selectedAdmin || nm == _selectedAdmin) {
+            adminId = a['id'];
+            break;
+          }
+        }
+      }
+
+      String? carId;
+      if (!_notInInventory &&
+          _selectedInventoryCar.isNotEmpty &&
+          _selectedInventoryCar != 'Select an option') {
+        for (final c in vm.ajaxCars) {
+          final nm = (c['label'] ?? c['name'] ?? c['title'] ?? '').trim();
+          if (nm.toLowerCase() == _selectedInventoryCar.trim().toLowerCase()) {
+            carId = c['id'];
+            break;
+          }
+        }
+      }
+
       final fields = <String, dynamic>{
         if (_nameCtrl.text.trim().isNotEmpty)
           'full_name': _nameCtrl.text.trim(),
@@ -261,7 +351,9 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
         if (cleanTenure != null) 'preferred_tenure_months': cleanTenure,
         if (cleanRoi != null) 'expected_interest_rate': cleanRoi,
         if (cleanValuation != null) 'car_valuation': cleanValuation,
-        if (_vehicleCtrl.text.trim().isNotEmpty)
+        if (carId != null && carId.isNotEmpty)
+          'car_id': int.tryParse(carId) ?? carId
+        else if (_vehicleCtrl.text.trim().isNotEmpty)
           'custom_car_name': _vehicleCtrl.text.trim(),
         if (_rcCtrl.text.trim().isNotEmpty) 'reg_number': _rcCtrl.text.trim(),
         if (_bankNameCtrl.text.trim().isNotEmpty)
@@ -276,19 +368,56 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
           'address': _fullAddressCtrl.text.trim(),
         if (_pincodeCtrl.text.trim().isNotEmpty)
           'pincode': _pincodeCtrl.text.trim(),
+        if (stateId.isNotEmpty) 'state_id': int.tryParse(stateId) ?? stateId,
+        if (cityId.isNotEmpty) 'city_id': int.tryParse(cityId) ?? cityId,
+        if (resolvedLoanTypeCode != null && resolvedLoanTypeCode.isNotEmpty)
+          'loan_type': resolvedLoanTypeCode,
+        if (dealerId != null && dealerId.isNotEmpty)
+          'dealer_id': int.tryParse(dealerId) ?? dealerId,
+        if (adminId != null && adminId.isNotEmpty)
+          'assigned_to': int.tryParse(adminId) ?? adminId,
       };
 
-      ok = await vm.updateLead(widget.lead.id, fields);
+      final docsToUpload = <Map<String, String>>[];
+      for (final d in _docItems) {
+        final path = (d['filePath'] ?? '').toString().trim();
+        if (d['uploaded'] == true && path.isNotEmpty) {
+          docsToUpload.add({
+            'name': (d['title'] ?? 'Document').toString().trim(),
+            'path': path,
+          });
+        }
+      }
+      for (final d in _extraDocs) {
+        final path = (d['filePath'] ?? '').toString().trim();
+        final ctrl = d['controller'] as TextEditingController?;
+        if (d['uploaded'] == true && path.isNotEmpty) {
+          docsToUpload.add({
+            'name': (ctrl != null && ctrl.text.trim().isNotEmpty)
+                ? ctrl.text.trim()
+                : 'Additional Document',
+            'path': path,
+          });
+        }
+      }
+
+      ok = await vm.updateLead(
+        widget.lead.id,
+        fields,
+        documents: docsToUpload,
+      );
       if (ok &&
           (_selectedStatus != widget.lead.status ||
               _remarksCtrl.text.trim().isNotEmpty)) {
-        try {
-          await vm.updateLeadStatus(
-            widget.lead.id,
-            _selectedStatus,
-            _remarksCtrl.text.trim(),
-          );
-        } catch (_) {}
+        final statusToSend = (_selectedStatus == widget.lead.status &&
+                widget.lead.rawStatus.trim().isNotEmpty)
+            ? widget.lead.rawStatus.trim()
+            : _selectedStatus;
+        await vm.updateLeadStatus(
+          widget.lead.id,
+          statusToSend,
+          _remarksCtrl.text.trim(),
+        );
       }
     } catch (e) {
       errorText = e.toString().replaceFirst('Exception: ', '');
@@ -316,11 +445,15 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
   Future<void> _loadLeadDetail() async {
     if (!mounted) return;
     final vm = context.read<LeadsViewModel>();
-    final cmsVm = context.read<CmsViewModel>();
-    final loanItems = await cmsVm.fetchCarLoansPage(pageKey: 1, pageSize: 50);
-    if (mounted && loanItems.isNotEmpty) {
-      final apiTypes = loanItems
-          .map((e) => e.title.trim())
+    await Future.wait([
+      vm.fetchLeadMetaOptions(),
+      vm.fetchLeadAjaxCars(),
+    ]);
+    if (!mounted) return;
+
+    if (vm.metaLoanTypes.isNotEmpty) {
+      final apiTypes = vm.metaLoanTypes
+          .map((e) => (e['label'] ?? '').trim())
           .where((s) => s.isNotEmpty)
           .toSet()
           .toList();
@@ -333,23 +466,42 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
         });
       }
     }
-    final cars = await vm.fetchLeadAjaxCars();
-    if (mounted && cars.isNotEmpty) {
+    if (vm.ajaxCars.isNotEmpty) {
       setState(() {
-        _apiCarOptions = cars
+        _apiCarOptions = vm.ajaxCars
             .map((c) => (c['label'] ?? c['name'] ?? c['title'] ?? '').trim())
             .where((s) => s.isNotEmpty)
             .toSet()
             .toList();
       });
     }
+
     final data = await vm.fetchLeadDetail(widget.lead.id);
     if (!mounted || data == null) return;
 
     final applicant = data['applicant'] is Map
         ? Map<String, dynamic>.from(data['applicant'] as Map)
         : data;
+    final financials = data['financials'] is Map
+        ? Map<String, dynamic>.from(data['financials'] as Map)
+        : const <String, dynamic>{};
+    final address = data['address'] is Map
+        ? Map<String, dynamic>.from(data['address'] as Map)
+        : const <String, dynamic>{};
+    final bankDetails = data['bank_details'] is Map
+        ? Map<String, dynamic>.from(data['bank_details'] as Map)
+        : const <String, dynamic>{};
+    final custBank = bankDetails['customer_bank'] is Map
+        ? Map<String, dynamic>.from(bankDetails['customer_bank'] as Map)
+        : const <String, dynamic>{};
+    final vehDetails = data['vehicle_details'] is Map
+        ? Map<String, dynamic>.from(data['vehicle_details'] as Map)
+        : const <String, dynamic>{};
+    final assigned = data['assigned'] is Map
+        ? Map<String, dynamic>.from(data['assigned'] as Map)
+        : const <String, dynamic>{};
     final docsRaw = data['documents'] ?? data['lead_documents'] ?? data;
+
     setState(() {
       final phone = (applicant['phone_number'] ??
               applicant['phone'] ??
@@ -372,16 +524,122 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
           .trim();
       if (pan.isNotEmpty && pan != 'null') _panCtrl.text = pan;
 
-      final agentName = (data['agent_name'] ??
-              data['dealer_name'] ??
-              (data['agent'] is Map ? data['agent']['name'] : data['agent']) ??
-              (data['dealer'] is Map ? data['dealer']['name'] : data['dealer']) ??
-              widget.lead.dealerName ??
-              '')
+      final emiVal = applicant['existing_total_emi']?.toString().trim() ?? '';
+      if (emiVal.isNotEmpty && emiVal != 'null' && emiVal != '0') {
+        _existingEmiCtrl.text = emiVal;
+      }
+
+      final tenureVal =
+          financials['preferred_tenure_months']?.toString().trim() ?? '';
+      if (tenureVal.isNotEmpty && tenureVal != 'null' && tenureVal != '0') {
+        _tenureCtrl.text = tenureVal;
+      }
+      final roiVal =
+          financials['expected_interest_rate']?.toString().trim() ?? '';
+      if (roiVal.isNotEmpty && roiVal != 'null' && roiVal != '0') {
+        _interestCtrl.text = roiVal;
+      }
+
+      final regNo = (vehDetails['reg_number'] ?? '').toString().trim();
+      if (regNo.isNotEmpty && regNo != 'null' && _rcCtrl.text.trim().isEmpty) {
+        _rcCtrl.text = regNo;
+      }
+      if (vehDetails['car'] is Map) {
+        final cName = (vehDetails['car']['car_name'] ?? '').toString().trim();
+        if (cName.isNotEmpty) {
+          _selectedInventoryCar = cName;
+          _notInInventory = false;
+        }
+      }
+
+      final bankName = (custBank['bank_name'] ?? '').toString().trim();
+      if (bankName.isNotEmpty && bankName != 'null') {
+        _bankNameCtrl.text = bankName;
+      }
+      final branchName = (custBank['branch_name'] ?? '').toString().trim();
+      if (branchName.isNotEmpty && branchName != 'null') {
+        _branchCtrl.text = branchName;
+      }
+      final accNo = (custBank['account_number'] ?? '').toString().trim();
+      if (accNo.isNotEmpty && accNo != 'null') _accountNoCtrl.text = accNo;
+      final ifsc = (custBank['ifsc_code'] ?? '').toString().trim();
+      if (ifsc.isNotEmpty && ifsc != 'null') _ifscCtrl.text = ifsc;
+
+      final addr = (address['address'] ?? '').toString().trim();
+      if (addr.isNotEmpty && addr != 'null') _fullAddressCtrl.text = addr;
+      final pin = (address['pincode'] ?? '').toString().trim();
+      if (pin.isNotEmpty && pin != 'null') _pincodeCtrl.text = pin;
+      final stId = (address['state_id'] ?? '').toString().trim();
+      if (stId.isNotEmpty && stId != 'null' && stId != '0') {
+        _selectedStateId = stId;
+        for (final st in vm.ajaxStates) {
+          if ((st['id'] ?? '') == stId && (st['name'] ?? '').isNotEmpty) {
+            _selectedState = st['name']!;
+            break;
+          }
+        }
+      }
+      final ctId = (address['city_id'] ?? '').toString().trim();
+      if (ctId.isNotEmpty && ctId != 'null' && ctId != '0') {
+        _selectedCityId = ctId;
+      }
+
+      final loanTypeCode = (data['loan_type'] ?? '').toString().trim();
+      final loanTypeLabel = (data['loan_type_label'] ?? '').toString().trim();
+      for (final lt in vm.metaLoanTypes) {
+        if ((lt['key'] ?? '') == loanTypeCode &&
+            (lt['label'] ?? '').isNotEmpty) {
+          _selectedLoanType = lt['label']!;
+          if (!_loanTypes.contains(_selectedLoanType)) {
+            _loanTypes.insert(0, _selectedLoanType);
+          }
+          break;
+        }
+      }
+      if (loanTypeLabel.isNotEmpty && !_loanTypes.contains(loanTypeLabel)) {
+        _loanTypes.insert(0, loanTypeLabel);
+        _selectedLoanType = loanTypeLabel;
+      }
+
+      final dealerNode = assigned['dealer'];
+      final dealerId =
+          dealerNode is Map ? (dealerNode['id'] ?? '').toString().trim() : '';
+      final dealerName = (dealerNode is Map
+              ? (dealerNode['full_name'] ?? '')
+              : (data['agent_name'] ??
+                  data['dealer_name'] ??
+                  widget.lead.dealerName ??
+                  ''))
           .toString()
           .trim();
-      if (agentName.isNotEmpty && agentName != 'null') {
-        _selectedAgent = agentName;
+      if (dealerId.isNotEmpty) {
+        for (final d in vm.metaDealers) {
+          if ((d['id'] ?? '') == dealerId) {
+            _selectedAgent = (d['label'] ?? d['name'] ?? dealerName).trim();
+            break;
+          }
+        }
+      } else if (dealerName.isNotEmpty && dealerName != 'null') {
+        _selectedAgent = dealerName;
+      }
+
+      final adminNode = assigned['administrator'];
+      final adminId =
+          adminNode is Map ? (adminNode['id'] ?? '').toString().trim() : '';
+      final adminName = (adminNode is Map
+              ? (adminNode['full_name'] ?? '')
+              : (widget.lead.assignedTo ?? ''))
+          .toString()
+          .trim();
+      if (adminId.isNotEmpty) {
+        for (final a in vm.metaAdministrators) {
+          if ((a['id'] ?? '') == adminId) {
+            _selectedAdmin = (a['label'] ?? a['name'] ?? adminName).trim();
+            break;
+          }
+        }
+      } else if (adminName.isNotEmpty && adminName != 'null') {
+        _selectedAdmin = adminName;
       }
 
       if (docsRaw is Map) {
@@ -959,7 +1217,33 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
               _buildFieldLabel("PAN NUMBER", required: true),
               _buildInputField(
                 controller: _panCtrl,
-                hint: "Enter PAN number",
+                hint: "ABCDE1234F",
+                textCapitalization: TextCapitalization.characters,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(10),
+                  TextInputFormatter.withFunction((oldValue, newValue) {
+                    final upper = newValue.text.toUpperCase();
+                    return TextEditingValue(
+                      text: upper,
+                      selection: TextSelection(
+                        baseOffset: newValue.selection.baseOffset
+                            .clamp(0, upper.length),
+                        extentOffset: newValue.selection.extentOffset
+                            .clamp(0, upper.length),
+                      ),
+                    );
+                  }),
+                ],
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return "PAN number is required";
+                  }
+                  final pan = val.trim().toUpperCase();
+                  if (!RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(pan)) {
+                    return "Enter valid PAN (e.g. ABCDE1234F)";
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 12),
               _buildFieldLabel("EMAIL ADDRESS"),
@@ -1282,6 +1566,21 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                     _buildInputField(
                       controller: _rcCtrl,
                       hint: "MH01AB1234",
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [
+                        TextInputFormatter.withFunction((oldValue, newValue) {
+                          final upper = newValue.text.toUpperCase();
+                          return TextEditingValue(
+                            text: upper,
+                            selection: TextSelection(
+                              baseOffset: newValue.selection.baseOffset
+                                  .clamp(0, upper.length),
+                              extentOffset: newValue.selection.extentOffset
+                                  .clamp(0, upper.length),
+                            ),
+                          );
+                        }),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     _buildFieldLabel("Valuation"),
@@ -1340,7 +1639,47 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                     _buildInputField(
                       controller: _ifscCtrl,
                       hint: "Enter IFSC Code",
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(11),
+                        TextInputFormatter.withFunction((oldValue, newValue) {
+                          final upper = newValue.text.toUpperCase();
+                          return TextEditingValue(
+                            text: upper,
+                            selection: TextSelection(
+                              baseOffset: newValue.selection.baseOffset
+                                  .clamp(0, upper.length),
+                              extentOffset: newValue.selection.extentOffset
+                                  .clamp(0, upper.length),
+                            ),
+                          );
+                        }),
+                      ],
+                      onChanged: _onIfscChanged,
+                      suffixIcon: _isFetchingIfsc
+                          ? Icons.sync
+                          : (_ifscStatusMsg != null && !_ifscStatusError
+                              ? Icons.check_circle
+                              : null),
+                      suffixColor: _ifscStatusMsg != null && !_ifscStatusError
+                          ? const Color(0xFF059669)
+                          : null,
                     ),
+                    if (_ifscStatusMsg != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        _ifscStatusMsg!,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: _ifscStatusError
+                              ? const Color(0xFFDC2626)
+                              : (_isFetchingIfsc
+                                  ? AppColors.primary
+                                  : const Color(0xFF059669)),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     _buildFieldLabel("Bank Name"),
                     _buildInputField(
@@ -1407,47 +1746,78 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                     ),
                     const SizedBox(height: 12),
                     _buildFieldLabel("State"),
-                    InkWell(
-                      onTap: () => _showSearchablePickerSheet(
-                        title: "Select State",
-                        searchHint: "Search state...",
-                        options: _indianStates,
-                        selectedValue: _selectedState,
-                        onSelected: (val) =>
-                            setState(() => _selectedState = val),
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 13),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
+                    Builder(
+                      builder: (context) {
+                        final stateOptions = context
+                            .watch<LeadsViewModel>()
+                            .ajaxStates
+                            .map((s) => (s['name'] ?? '').trim())
+                            .where((s) => s.isNotEmpty)
+                            .toSet()
+                            .toList();
+                        return InkWell(
+                          onTap: () {
+                            if (stateOptions.isEmpty) return;
+                            _showSearchablePickerSheet(
+                              title: "Select State",
+                              searchHint: "Search state...",
+                              options: stateOptions,
+                              selectedValue: _selectedState,
+                              onSelected: (val) {
+                                final vm = context.read<LeadsViewModel>();
+                                final match = vm.ajaxStates.firstWhere(
+                                  (s) =>
+                                      (s['name'] ?? '').trim().toLowerCase() ==
+                                      val.trim().toLowerCase(),
+                                  orElse: () => const {},
+                                );
+                                final stId = match['id'] ?? '';
+                                setState(() {
+                                  _selectedState = val;
+                                  _selectedStateId = stId;
+                                  _selectedCityId = '';
+                                });
+                                if (stId.isNotEmpty) {
+                                  vm.fetchLeadAjaxCities(stId);
+                                }
+                              },
+                            );
+                          },
                           borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _selectedState,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: _selectedState == "Select an option"
-                                      ? const Color(0xFF64748B)
-                                      : const Color(0xFF0F172A),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 13),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _selectedState,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13,
+                                      color:
+                                          _selectedState == "Select an option"
+                                              ? const Color(0xFF64748B)
+                                              : const Color(0xFF0F172A),
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                                const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 20,
+                                  color: Color(0xFF475569),
+                                ),
+                              ],
                             ),
-                            const Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 20,
-                              color: Color(0xFF475569),
-                            ),
-                          ],
-                        ),
-                      ),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
                     _buildFieldLabel("City"),
@@ -1473,27 +1843,35 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
             ? _docItems.sublist(0, _docItems.length - 1)
             : _docItems;
         final lastDoc = _docItems.length >= 7 ? _docItems.last : null;
-        String formatAgent(String raw) =>
-            raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+        final leadsVm = context.watch<LeadsViewModel>();
+        final roleChips = <String>{
+          "All",
+          ...leadsVm.metaDealers
+              .map((d) => (d['role_name'] ?? '').trim())
+              .where((r) => r.isNotEmpty),
+        }.toList();
+        final activeRoleFilter =
+            roleChips.contains(_selectedAgentType) ? _selectedAgentType : "All";
+        final filteredDealers = activeRoleFilter == "All"
+            ? leadsVm.metaDealers
+            : leadsVm.metaDealers
+                .where((d) => (d['role_name'] ?? '').trim() == activeRoleFilter)
+                .toList();
         final agentOptions = <String>{
           "Select Agent",
-          if (_selectedAgent != "Select Agent" &&
-              formatAgent(_selectedAgent).isNotEmpty)
-            formatAgent(_selectedAgent),
-          if (widget.lead.assignedTo != null &&
-              formatAgent(widget.lead.assignedTo!).isNotEmpty)
-            formatAgent(widget.lead.assignedTo!),
-          ...context
-              .read<LeadsViewModel>()
-              .leads
-              .map((l) => formatAgent(l.dealerName ?? ''))
+          if (_selectedAgent != "Select Agent" && _selectedAgent.trim().isNotEmpty)
+            _selectedAgent.trim(),
+          ...filteredDealers
+              .map((d) => (d['label'] ?? d['name'] ?? '').trim())
               .where((name) => name.isNotEmpty),
         }.toList();
         final adminOptions = <String>{
           "Unassigned",
-          if (widget.lead.assignedTo != null &&
-              widget.lead.assignedTo!.trim().isNotEmpty)
-            widget.lead.assignedTo!.trim(),
+          if (_selectedAdmin != "Unassigned" && _selectedAdmin.trim().isNotEmpty)
+            _selectedAdmin.trim(),
+          ...leadsVm.metaAdministrators
+              .map((a) => (a['label'] ?? a['name'] ?? '').trim())
+              .where((name) => name.isNotEmpty),
         }.toList();
 
         return Form(
@@ -1727,8 +2105,8 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: _agentTypes.map((t) {
-                        final isSel = _selectedAgentType == t;
+                      children: roleChips.map((t) {
+                        final isSel = activeRoleFilter == t;
                         return InkWell(
                           onTap: () => setState(() => _selectedAgentType = t),
                           borderRadius: BorderRadius.circular(14),
@@ -1918,12 +2296,18 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
     IconData? suffixIcon,
     Color? suffixColor,
     TextInputType? keyboardType,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    List<TextInputFormatter>? inputFormatters,
+    ValueChanged<String>? onChanged,
     int maxLines = 1,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
+      inputFormatters: inputFormatters,
+      onChanged: onChanged,
       maxLines: maxLines,
       validator: validator,
       style: GoogleFonts.poppins(
@@ -2292,10 +2676,25 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
             clipBehavior: Clip.none,
             children: [
               InkWell(
-                onTap: () => setState(() => doc['uploaded'] = !isUploaded),
+                onTap: () async {
+                  final result = await FilePicker.pickFiles(
+                    type: FileType.custom,
+                    allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+                  );
+                  if (result != null &&
+                      result.isNotEmpty &&
+                      result.first.path != null) {
+                    setState(() {
+                      doc['filePath'] = result.first.path;
+                      doc['fileName'] = result.first.name;
+                      doc['uploaded'] = true;
+                    });
+                  }
+                },
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
                     color: isUploaded
                         ? const Color(0xFFECFDF5)
@@ -2322,11 +2721,18 @@ class _EditLoanLeadScreenState extends State<EditLoanLeadScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        isUploaded ? "UPLOADED" : "UPLOAD",
+                        isUploaded
+                            ? ((doc['fileName']?.toString().isNotEmpty ?? false)
+                                ? doc['fileName'].toString()
+                                : "UPLOADED")
+                            : "UPLOAD",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                         style: GoogleFonts.poppins(
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.bold,
-                          letterSpacing: 0.4,
+                          letterSpacing: 0.3,
                           color: isUploaded
                               ? const Color(0xFF059669)
                               : const Color(0xFF94A3B8),

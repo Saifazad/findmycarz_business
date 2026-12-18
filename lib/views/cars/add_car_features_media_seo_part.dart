@@ -1766,7 +1766,10 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
     required String hintText,
     String? suffixText,
     TextInputType keyboardType = TextInputType.text,
+    TextCapitalization textCapitalization = TextCapitalization.none,
     bool hasError = false,
+    bool readOnly = false,
+    List<TextInputFormatter>? inputFormatters,
     ValueChanged<String>? onChanged,
   }) {
     final borderColor =
@@ -1776,6 +1779,9 @@ extension _AddCarFeaturesMediaSeoPart on _AddCarScreenState {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
+      readOnly: readOnly,
+      inputFormatters: inputFormatters,
       onChanged: onChanged,
       style: GoogleFonts.poppins(
         fontSize: 13,

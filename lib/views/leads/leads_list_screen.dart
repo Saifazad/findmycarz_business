@@ -42,24 +42,32 @@ class PipelineStage {
 
 class _CategoryDashboardData {
   final int incomingTotal;
+  final int incomingToday;
   final int incomingNew;
   final int webEnquiry;
+  final int webEnquiryToday;
   final int webEnquiryNew;
   final int callback;
+  final int callbackToday;
   final int callbackNew;
   final int manual;
+  final int manualToday;
   final int manualNew;
   final int pipelineTotal;
   final Map<String, int> stageCounts;
 
   const _CategoryDashboardData({
     required this.incomingTotal,
+    this.incomingToday = 0,
     required this.incomingNew,
     required this.webEnquiry,
+    this.webEnquiryToday = 0,
     required this.webEnquiryNew,
     required this.callback,
+    this.callbackToday = 0,
     required this.callbackNew,
     required this.manual,
+    this.manualToday = 0,
     required this.manualNew,
     required this.pipelineTotal,
     this.stageCounts = const {},
@@ -227,7 +235,8 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     }
   }
 
-  _CategoryDashboardData _computeDashboardData(List<CrmLeadModel> leads) {
+  _CategoryDashboardData _computeDashboardData(
+      List<CrmLeadModel> leads, LeadsViewModel vm) {
     final filtered = _activeCategory == "All"
         ? leads
         : leads.where((l) => _categoryForLead(l) == _activeCategory).toList();
@@ -257,15 +266,47 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
       }
     }
 
+    final srcStats = vm.statsSources;
+    final hasSrcStats = srcStats.isNotEmpty;
+    final enqStats = srcStats['enquiry'] ?? const {};
+    final cbStats = srcStats['callback'] ?? const {};
+    final manStats = srcStats['manual'] ?? const {};
+
+    final webCount = hasSrcStats ? (enqStats['total'] ?? webEnquiry) : webEnquiry;
+    final cbCount = hasSrcStats ? (cbStats['total'] ?? callback) : callback;
+    final manCount = hasSrcStats ? (manStats['total'] ?? manual) : manual;
+    final newLeadCard = vm.statsCards['NEW_LEAD'] ?? const {};
+
+    final webToday = enqStats['today'] ?? 0;
+    final webNew = enqStats['new'] ?? webToday;
+    final cbToday = cbStats['today'] ?? 0;
+    final cbNew = cbStats['new'] ?? cbToday;
+    final manToday = manStats['today'] ?? 0;
+    final manNew = manStats['new'] ?? manToday;
+
+    final incTotal = hasSrcStats
+        ? (newLeadCard['total'] ?? (webCount + cbCount + manCount))
+        : incomingTotal;
+    final incToday = hasSrcStats
+        ? (newLeadCard['today'] ?? (webToday + cbToday + manToday))
+        : 0;
+    final incNew = hasSrcStats
+        ? (newLeadCard['new'] ?? (webNew + cbNew + manNew))
+        : 0;
+
     return _CategoryDashboardData(
-      incomingTotal: incomingTotal,
-      incomingNew: incomingTotal,
-      webEnquiry: webEnquiry,
-      webEnquiryNew: webEnquiry,
-      callback: callback,
-      callbackNew: callback,
-      manual: manual,
-      manualNew: manual,
+      incomingTotal: incTotal,
+      incomingToday: incToday,
+      incomingNew: incNew,
+      webEnquiry: webCount,
+      webEnquiryToday: webToday,
+      webEnquiryNew: webNew,
+      callback: cbCount,
+      callbackToday: cbToday,
+      callbackNew: cbNew,
+      manual: manCount,
+      manualToday: manToday,
+      manualNew: manNew,
       pipelineTotal: pipelineTotal,
       stageCounts: stageCounts,
     );
@@ -290,7 +331,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Pick Up",
-      count: 1,
+      count: 0,
       todayCount: 0,
       icon: Icons.directions_car_outlined,
       iconColor: AppColors.paletteOrange,
@@ -298,7 +339,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Doc Pending",
-      count: 3,
+      count: 0,
       todayCount: 0,
       icon: Icons.description_outlined,
       iconColor: AppColors.paletteCyan,
@@ -314,25 +355,23 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Sent to Bank",
-      count: 2,
+      count: 0,
       todayCount: 0,
-      newBadge: "+2 New",
       icon: Icons.account_balance_outlined,
       iconColor: AppColors.paletteBlue,
       iconBg: AppColors.paletteBlue,
     ),
     PipelineStage(
       title: "Login",
-      count: 3,
+      count: 0,
       todayCount: 0,
-      newBadge: "+1 New",
       icon: Icons.login_outlined,
       iconColor: AppColors.paletteCyan,
       iconBg: AppColors.paletteCyan,
     ),
     PipelineStage(
       title: "Rejected",
-      count: 3,
+      count: 0,
       todayCount: 0,
       icon: Icons.cancel_outlined,
       iconColor: AppColors.paletteRed,
@@ -340,7 +379,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Approved",
-      count: 1,
+      count: 0,
       todayCount: 0,
       icon: Icons.check_circle_outline,
       iconColor: AppColors.paletteGreen,
@@ -348,25 +387,23 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Disbursed",
-      count: 11,
+      count: 0,
       todayCount: 0,
-      newBadge: "+2 New",
       icon: Icons.verified_outlined,
       iconColor: AppColors.paletteGreen,
       iconBg: AppColors.paletteGreen,
     ),
     PipelineStage(
       title: "RTO Process (RTO Person)",
-      count: 2,
+      count: 0,
       todayCount: 0,
-      newBadge: "+2 New",
       icon: Icons.commute_outlined,
       iconColor: AppColors.paletteBlue,
       iconBg: AppColors.paletteBlue,
     ),
     PipelineStage(
       title: "RTO Done",
-      count: 11,
+      count: 0,
       todayCount: 0,
       icon: Icons.assignment_turned_in_outlined,
       iconColor: AppColors.paletteGreen,
@@ -374,7 +411,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Payment Requested",
-      count: 1,
+      count: 0,
       todayCount: 0,
       icon: Icons.payments_outlined,
       iconColor: AppColors.paletteOrange,
@@ -382,7 +419,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Payment In Process",
-      count: 1,
+      count: 0,
       todayCount: 0,
       icon: Icons.hourglass_top_outlined,
       iconColor: AppColors.paletteCyan,
@@ -398,7 +435,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Vehicle Handover",
-      count: 1,
+      count: 0,
       todayCount: 0,
       icon: Icons.key_outlined,
       iconColor: AppColors.palettePurple,
@@ -406,7 +443,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "PDD Pending",
-      count: 1,
+      count: 0,
       todayCount: 0,
       icon: Icons.pending_actions_outlined,
       iconColor: AppColors.paletteOrange,
@@ -414,7 +451,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "PDD Submitted",
-      count: 2,
+      count: 0,
       todayCount: 0,
       icon: Icons.cloud_done_outlined,
       iconColor: AppColors.paletteCyan,
@@ -422,7 +459,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Case Completed",
-      count: 1,
+      count: 0,
       todayCount: 0,
       icon: Icons.done_all_outlined,
       iconColor: AppColors.paletteGreen,
@@ -430,7 +467,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Case Cancellation",
-      count: 3,
+      count: 0,
       todayCount: 0,
       icon: Icons.remove_circle_outline,
       iconColor: AppColors.neutralMuted,
@@ -438,9 +475,8 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     ),
     PipelineStage(
       title: "Case Cancelled",
-      count: 11,
+      count: 0,
       todayCount: 0,
-      newBadge: "+7 New",
       icon: Icons.block_outlined,
       iconColor: AppColors.paletteRed,
       iconBg: AppColors.paletteRed,
@@ -575,7 +611,14 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
   Widget _buildCategoryChip(LoanCategoryFilter cat) {
     final isActive = _activeCategory == cat.label;
     return InkWell(
-      onTap: () => setState(() => _activeCategory = cat.label),
+      onTap: () {
+        setState(() => _activeCategory = cat.label);
+        unawaited(
+          context.read<LeadsViewModel>().fetchLeadsStats(
+                type: _loanTypeCodeForCategory(cat.label),
+              ),
+        );
+      },
       borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -642,9 +685,12 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     return Consumer<LeadsViewModel>(
       builder: (context, vm, _) {
         final categories = _categoryLabels.map((label) {
-          final count = label == "All"
-              ? vm.leads.length
-              : vm.leads.where((l) => _categoryForLead(l) == label).length;
+          final code = _loanTypeCodeForCategory(label) ?? 'all';
+          final count = vm.statsTypeCounts.containsKey(code)
+              ? (vm.statsTypeCounts[code] ?? 0)
+              : (label == "All"
+                  ? vm.leads.length
+                  : vm.leads.where((l) => _categoryForLead(l) == label).length);
           return LoanCategoryFilter(label: label, count: count);
         }).toList();
 
@@ -657,12 +703,23 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                 stage.title == "RTO Done")
             : _stages;
 
-        final activeData = _computeDashboardData(vm.leads);
+        final activeData = _computeDashboardData(vm.leads, vm);
         final activeStages = visibleStages.map((stage) {
+          final cardKey = _cardKeyForStage(stage.title);
+          final altKey = cardKey == 'PAYMENT_REQUESTED'
+              ? 'PAYMENT_CONFIRMATION'
+              : cardKey;
+          final statCard = vm.statsCards[cardKey] ?? vm.statsCards[altKey];
+          final stageCount = statCard != null
+              ? (statCard['total'] ?? 0)
+              : (activeData.stageCounts[stage.title] ?? 0);
+          final todayCount = statCard?['today'] ?? 0;
+          final newCount = statCard?['new'] ?? 0;
           return PipelineStage(
             title: stage.title,
-            count: activeData.stageCounts[stage.title] ?? 0,
-            todayCount: 0,
+            count: stageCount,
+            todayCount: todayCount,
+            newBadge: newCount > 0 ? "+$newCount New" : null,
             icon: stage.icon,
             iconColor: stage.iconColor,
             iconBg: stage.iconBg,
@@ -915,127 +972,221 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                   const SizedBox(height: 14),
 
                                   // 3. INCOMING LEADS Section Title
-                                  Text(
-                                    "INCOMING LEADS (${activeData.incomingTotal})",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: _isDarkMode
-                                          ? Colors.white70
-                                          : AppColors.sectionHeading,
-                                      letterSpacing: 0.5,
-                                    ),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        "INCOMING LEADS",
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: _isDarkMode
+                                              ? Colors.white70
+                                              : AppColors.sectionHeading,
+                                          letterSpacing: 0.7,
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.heroNavyStart
+                                              .withValues(
+                                                  alpha:
+                                                      _isDarkMode ? 0.35 : 0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          "${activeData.incomingTotal}",
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: _isDarkMode
+                                                ? const Color(0xFF93C5FD)
+                                                : AppColors.heroNavyStart,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   const SizedBox(height: 8),
 
-                                  // Total New Leads Big Navy Banner
+                                  // Total New Leads Premium Hero Banner
                                   InkWell(
                                     onTap: () =>
                                         _onIncomingTap("Total New Leads"),
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(14),
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 14, vertical: 11),
+                                      clipBehavior: Clip.antiAlias,
                                       decoration: BoxDecoration(
                                         gradient: const LinearGradient(
                                           colors: [
                                             AppColors.heroNavyStart,
-                                            AppColors.heroNavyEnd
+                                            AppColors.heroNavyEnd,
                                           ],
                                           begin: Alignment.topLeft,
                                           end: Alignment.bottomRight,
                                         ),
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(14),
                                         boxShadow: [
                                           BoxShadow(
                                             color: AppColors.heroNavyStart
-                                                .withValues(alpha: 0.25),
-                                            blurRadius: 10,
-                                            offset: const Offset(0, 4),
+                                                .withValues(alpha: 0.24),
+                                            blurRadius: 14,
+                                            offset: const Offset(0, 6),
                                           ),
                                         ],
                                       ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                      child: Stack(
                                         children: [
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Text(
-                                                "TOTAL NEW LEADS",
-                                                style: GoogleFonts.poppins(
-                                                  fontSize: 10.5,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.9),
-                                                  letterSpacing: 0.5,
-                                                ),
+                                          Positioned(
+                                            right: -24,
+                                            top: -28,
+                                            child: Container(
+                                              width: 108,
+                                              height: 108,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.06),
                                               ),
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 7,
-                                                        vertical: 1.5),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.2),
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                                child: Text(
-                                                  activeData.incomingNew > 0
-                                                      ? "+${activeData.incomingNew} New"
-                                                      : "0 New",
-                                                  style: GoogleFonts.poppins(
-                                                    fontSize: 9.5,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            "${activeData.incomingTotal}",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 26,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white,
-                                              height: 1.1,
                                             ),
                                           ),
-                                          const SizedBox(height: 6),
-                                          Divider(
-                                            height: 1,
-                                            thickness: 1,
-                                            color: Colors.white
-                                                .withValues(alpha: 0.2),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Text(
-                                                "Today",
-                                                style: GoogleFonts.poppins(
-                                                  fontSize: 11,
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.85),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 16, vertical: 13),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  children: [
+                                                    Row(
+                                                      children: [
+                                                        Container(
+                                                          width: 7,
+                                                          height: 7,
+                                                          decoration:
+                                                              const BoxDecoration(
+                                                            color: Color(
+                                                                0xFF34D399),
+                                                            shape:
+                                                                BoxShape.circle,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 7),
+                                                        Text(
+                                                          "TOTAL NEW LEADS",
+                                                          style: GoogleFonts
+                                                              .poppins(
+                                                            fontSize: 10.5,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: Colors.white
+                                                                .withValues(
+                                                                    alpha: 0.9),
+                                                            letterSpacing: 0.7,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 9,
+                                                          vertical: 2.5),
+                                                      decoration: BoxDecoration(
+                                                        color: activeData
+                                                                    .incomingNew >
+                                                                0
+                                                            ? const Color(
+                                                                    0xFF10B981)
+                                                                .withValues(
+                                                                    alpha: 0.25)
+                                                            : Colors.white
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.16),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(20),
+                                                        border: Border.all(
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                  alpha: 0.22),
+                                                        ),
+                                                      ),
+                                                      child: Text(
+                                                        activeData.incomingNew >
+                                                                0
+                                                            ? "+${activeData.incomingNew} New"
+                                                            : "0 New",
+                                                        style:
+                                                            GoogleFonts.poppins(
+                                                          fontSize: 10,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: Colors.white,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                              ),
-                                              Text(
-                                                "0",
-                                                style: GoogleFonts.poppins(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Colors.white,
+                                                const SizedBox(height: 8),
+                                                Row(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.end,
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  children: [
+                                                    Text(
+                                                      "${activeData.incomingTotal}",
+                                                      style:
+                                                          GoogleFonts.poppins(
+                                                        fontSize: 30,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: Colors.white,
+                                                        height: 1.0,
+                                                      ),
+                                                    ),
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 10,
+                                                          vertical: 4),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.white
+                                                            .withValues(
+                                                                alpha: 0.14),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(8),
+                                                      ),
+                                                      child: Text(
+                                                        "Today  •  ${activeData.incomingToday}",
+                                                        style:
+                                                            GoogleFonts.poppins(
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                  alpha: 0.95),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -1049,7 +1200,8 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                             Expanded(
                               child: RefreshIndicator(
                                 color: AppColors.primary,
-                                onRefresh: vm.fetchLeads,
+                                onRefresh: () =>
+                                    vm.fetchLeads(forceRefresh: true),
                                 child: SingleChildScrollView(
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
@@ -1074,7 +1226,8 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                                       0
                                                   ? "+${activeData.webEnquiryNew} New"
                                                   : "0 New",
-                                              todayCount: 0,
+                                              todayCount:
+                                                  activeData.webEnquiryToday,
                                               newCount:
                                                   activeData.webEnquiryNew,
                                               newColor: AppColors.paletteGreen,
@@ -1094,7 +1247,8 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                                       0
                                                   ? "+${activeData.callbackNew} New"
                                                   : "0 New",
-                                              todayCount: 0,
+                                              todayCount:
+                                                  activeData.callbackToday,
                                               newCount: activeData.callbackNew,
                                               newColor: AppColors.paletteOrange,
                                               onTap: () =>
@@ -1112,7 +1266,8 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                               pillText: activeData.manualNew > 0
                                                   ? "+${activeData.manualNew} New"
                                                   : "0 New",
-                                              todayCount: 0,
+                                              todayCount:
+                                                  activeData.manualToday,
                                               newCount: activeData.manualNew,
                                               newColor: AppColors.paletteBlue,
                                               onTap: () =>
@@ -1124,16 +1279,43 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                       const SizedBox(height: 20),
 
                                       // 4. PROCESSING PIPELINE Section
-                                      Text(
-                                        "PROCESSING PIPELINE (${activeData.pipelineTotal})",
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.bold,
-                                          color: _isDarkMode
-                                              ? Colors.white70
-                                              : AppColors.sectionHeading,
-                                          letterSpacing: 0.5,
-                                        ),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            "PROCESSING PIPELINE",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: _isDarkMode
+                                                  ? Colors.white70
+                                                  : AppColors.sectionHeading,
+                                              letterSpacing: 0.7,
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: _isDarkMode
+                                                  ? const Color(0xFF1E293B)
+                                                  : const Color(0xFFE2E8F0),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              "${activeData.pipelineTotal}",
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: _isDarkMode
+                                                    ? Colors.white70
+                                                    : const Color(0xFF334155),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                       const SizedBox(height: 10),
 
@@ -1187,7 +1369,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     );
   }
 
-  // Incoming Leads 3 Small Cards Widget
+  // Incoming Leads 3 Small Cards Widget (Clean, No Duplicate New Badge)
   Widget _buildIncomingSubCard({
     required String title,
     required Color titleColor,
@@ -1198,22 +1380,24 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     required Color newColor,
     VoidCallback? onTap,
   }) {
+    final hasNew = newCount > 0;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
           color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color:
-                _isDarkMode ? const Color(0xFF334155) : AppColors.cardBorder,
+            color: hasNew
+                ? newColor.withValues(alpha: 0.35)
+                : (_isDarkMode ? const Color(0xFF334155) : AppColors.cardBorder),
           ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.03),
-              blurRadius: 6,
+              blurRadius: 8,
               offset: const Offset(0, 2),
             ),
           ],
@@ -1225,43 +1409,57 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
               title,
               style: GoogleFonts.poppins(
                 fontSize: 9.5,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
                 color: titleColor,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
                   "$count",
                   style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: newColor,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: count > 0
+                        ? newColor
+                        : (_isDarkMode
+                            ? Colors.grey.shade500
+                            : const Color(0xFF94A3B8)),
                   ),
                 ),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: newColor.withValues(alpha: _isDarkMode ? 0.2 : 0.12),
-                    borderRadius: BorderRadius.circular(4),
+                    color: hasNew
+                        ? newColor.withValues(alpha: _isDarkMode ? 0.22 : 0.12)
+                        : (_isDarkMode
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF1F5F9)),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     pillText,
                     style: GoogleFonts.poppins(
                       fontSize: 8.5,
-                      fontWeight: FontWeight.w600,
-                      color: newColor,
+                      fontWeight: FontWeight.w700,
+                      color: hasNew
+                          ? newColor
+                          : (_isDarkMode
+                              ? Colors.grey.shade400
+                              : const Color(0xFF64748B)),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Divider(
               height: 1,
               thickness: 1,
@@ -1274,20 +1472,25 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  "Today: $todayCount",
+                  "Today",
                   style: GoogleFonts.poppins(
-                    fontSize: 9,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w500,
                     color: _isDarkMode
                         ? Colors.grey.shade400
                         : const Color(0xFF64748B),
                   ),
                 ),
                 Text(
-                  "New: $newCount",
+                  "$todayCount",
                   style: GoogleFonts.poppins(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: newColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: todayCount > 0
+                        ? newColor
+                        : (_isDarkMode
+                            ? Colors.grey.shade400
+                            : const Color(0xFF64748B)),
                   ),
                 ),
               ],
@@ -1298,23 +1501,28 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
     );
   }
 
-  // Processing Pipeline Stage Card (2-Column Grid Item)
+  // Processing Pipeline Stage Card (2-Column Executive Grid Item)
   Widget _buildStageCard(PipelineStage stage) {
+    final hasCount = stage.count > 0;
     return InkWell(
       onTap: () => _onStageTap(stage),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(13),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
           color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
           border: Border.all(
-            color: _isDarkMode ? const Color(0xFF334155) : AppColors.cardBorder,
+            color: stage.newBadge != null
+                ? stage.iconColor.withValues(alpha: 0.35)
+                : (_isDarkMode
+                    ? const Color(0xFF334155)
+                    : AppColors.cardBorder),
           ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.03),
-              blurRadius: 6,
+              blurRadius: 8,
               offset: const Offset(0, 2),
             ),
           ],
@@ -1322,47 +1530,56 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Row: Icon Box + Stage Name + Count
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
-                  width: 24,
-                  height: 24,
+                  width: 28,
+                  height: 28,
                   decoration: BoxDecoration(
                     color: stage.iconColor
-                        .withValues(alpha: _isDarkMode ? 0.2 : 0.12),
-                    borderRadius: BorderRadius.circular(5),
+                        .withValues(alpha: _isDarkMode ? 0.2 : 0.11),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   alignment: Alignment.center,
                   child: Icon(
                     stage.icon,
-                    size: 13,
+                    size: 15,
                     color: stage.iconColor,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    stage.title,
-                    style: GoogleFonts.poppins(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
-                      color:
-                          _isDarkMode ? Colors.white : const Color(0xFF0F172A),
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 Text(
                   "${stage.count}",
                   style: GoogleFonts.poppins(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: stage.iconColor,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: hasCount
+                        ? stage.iconColor
+                        : (_isDarkMode
+                            ? Colors.grey.shade600
+                            : const Color(0xFF94A3B8)),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 30,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  stage.title,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    height: 1.25,
+                    fontWeight: FontWeight.w600,
+                    color: _isDarkMode ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
             const SizedBox(height: 6),
             Divider(
@@ -1372,34 +1589,38 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                   ? const Color(0xFF334155)
                   : const Color(0xFFF1F5F9),
             ),
-            const SizedBox(height: 4),
-            // Bottom Row: Today: 0  +  Optional Red Badge
+            const SizedBox(height: 6),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   "Today: ${stage.todayCount}",
                   style: GoogleFonts.poppins(
-                    fontSize: 9,
-                    color: _isDarkMode
-                        ? Colors.grey.shade400
-                        : const Color(0xFF64748B),
+                    fontSize: 9.5,
+                    fontWeight: stage.todayCount > 0
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: stage.todayCount > 0
+                        ? stage.iconColor
+                        : (_isDarkMode
+                            ? Colors.grey.shade400
+                            : const Color(0xFF64748B)),
                   ),
                 ),
                 if (stage.newBadge != null)
                   Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                     decoration: BoxDecoration(
                       color: stage.iconColor
-                          .withValues(alpha: _isDarkMode ? 0.2 : 0.12),
-                      borderRadius: BorderRadius.circular(3),
+                          .withValues(alpha: _isDarkMode ? 0.22 : 0.12),
+                      borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
                       stage.newBadge!,
                       style: GoogleFonts.poppins(
-                        fontSize: 8,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
                         color: stage.iconColor,
                       ),
                     ),

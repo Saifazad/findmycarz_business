@@ -58,28 +58,15 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   final _bankNameCtrl = TextEditingController();
   final _branchCtrl = TextEditingController();
   final _accountNumberCtrl = TextEditingController();
+  bool _isFetchingIfsc = false;
+  String? _ifscStatusMsg;
+  bool _ifscStatusError = false;
+  String _lastLookedUpIfsc = '';
+  int _ifscLookupSeq = 0;
 
   // ================= STEP 3: ADDRESS & DOCUMENTS =================
   final _pincodeCtrl = TextEditingController();
   String _selectedState = "Select an option";
-  final List<String> _indianStates = [
-    "Select an option",
-    "Delhi",
-    "Uttar Pradesh",
-    "Uttarakhand",
-    "Maharashtra",
-    "Gujarat",
-    "Karnataka",
-    "Haryana",
-    "Punjab",
-    "Rajasthan",
-    "Tamil Nadu",
-    "Telangana",
-    "West Bengal",
-    "Bihar",
-    "Madhya Pradesh",
-    "Kerala",
-  ];
   String _selectedCity = "Select an option";
   final _cityCtrl = TextEditingController();
   final _fullAddressCtrl = TextEditingController();
@@ -105,46 +92,10 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   }
 
   // ================= STEP 4: LEAD CONTROLS =================
-  String _loanType = "Used Car Loan";
-  final List<String> _loanTypes = [
-    "Used Car Loan",
-    "New Car Loan",
-    "Loan Against Car",
-    "Refinance",
-    "Personal Loan",
-    "Commercial Vehicle Loan",
-  ];
-
+  String _loanType = "Used Car Loan (Sale Purchase)";
   String _leadSource = "Manual";
-  final List<String> _leadSources = [
-    "Manual",
-    "Website",
-    "Referral",
-    "Walk-in",
-    "Social Media",
-    "Partner Dealer",
-    "Call Center",
-  ];
-
   String _agent = "Select agent";
-  final List<String> _agents = [
-    "Select agent",
-    "Agent Rahul",
-    "Agent Priya",
-    "Agent Amit",
-    "Agent Vikram",
-    "Naved Akhtar",
-    "Fauziya RTO",
-  ];
-
   String _assignAdmin = "Unassigned";
-  final List<String> _admins = [
-    "Unassigned",
-    "Super Admin",
-    "Vaahan Baza – Nitin Khatri",
-    "Auto Care Mohammad Sajid",
-    "Find My Car Head Office",
-  ];
 
   // Step Titles and Subtitles matching Image 1 & Images 2-4
   final List<String> _stepTitles = [
@@ -174,9 +125,37 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
   Future<void> _refreshFormData() async {
     final vm = context.read<LeadsViewModel>();
     await Future.wait([
+      vm.fetchLeadMetaOptions(),
       vm.fetchLeadAjaxCars(),
       vm.fetchLeadStates(),
     ]);
+    if (!mounted) return;
+    setState(() {
+      if (vm.metaLoanTypes.isNotEmpty) {
+        final labels = vm.metaLoanTypes
+            .map((e) => (e['label'] ?? '').trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+        if (labels.isNotEmpty && !labels.contains(_loanType)) {
+          _loanType = labels.firstWhere(
+            (l) => l.toLowerCase().contains('used car'),
+            orElse: () => labels.first,
+          );
+        }
+      }
+      if (vm.metaLeadSources.isNotEmpty) {
+        final srcLabels = vm.metaLeadSources
+            .map((e) => (e['label'] ?? '').trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+        if (srcLabels.isNotEmpty && !srcLabels.contains(_leadSource)) {
+          _leadSource = srcLabels.firstWhere(
+            (l) => l.toLowerCase() == 'manual',
+            orElse: () => srcLabels.first,
+          );
+        }
+      }
+    });
   }
 
   @override
@@ -327,6 +306,66 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     }
   }
 
+  Future<void> _onIfscChanged(String val) async {
+    final clean = val.trim().toUpperCase();
+    if (clean.length < 11) {
+      if (_isFetchingIfsc || _ifscStatusMsg != null) {
+        setState(() {
+          _isFetchingIfsc = false;
+          _ifscStatusMsg = null;
+          _ifscStatusError = false;
+          _lastLookedUpIfsc = '';
+        });
+      }
+      return;
+    }
+    if (!RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(clean)) {
+      setState(() {
+        _isFetchingIfsc = false;
+        _ifscStatusMsg = 'Invalid IFSC format (e.g. SBIN0001234)';
+        _ifscStatusError = true;
+      });
+      return;
+    }
+    if (_lastLookedUpIfsc == clean && _bankNameCtrl.text.trim().isNotEmpty) {
+      return;
+    }
+
+    _lastLookedUpIfsc = clean;
+    final seq = ++_ifscLookupSeq;
+    setState(() {
+      _isFetchingIfsc = true;
+      _ifscStatusMsg = 'Fetching bank details...';
+      _ifscStatusError = false;
+    });
+
+    final info = await context.read<LeadsViewModel>().lookupIfsc(clean);
+    if (!mounted || seq != _ifscLookupSeq) return;
+
+    if (info != null &&
+        ((info['bank'] ?? '').isNotEmpty ||
+            (info['branch'] ?? '').isNotEmpty)) {
+      setState(() {
+        _isFetchingIfsc = false;
+        if ((info['bank'] ?? '').isNotEmpty) {
+          _bankNameCtrl.text = info['bank']!;
+        }
+        if ((info['branch'] ?? '').isNotEmpty) {
+          _branchCtrl.text = info['branch']!;
+        }
+        _ifscStatusMsg =
+            'Found: ${info['bank']?.isNotEmpty == true ? info['bank'] : info['branch']}';
+        _ifscStatusError = false;
+      });
+    } else {
+      setState(() {
+        _isFetchingIfsc = false;
+        _ifscStatusMsg = 'IFSC details not found — please enter bank manually';
+        _ifscStatusError = true;
+      });
+    }
+  }
+
   Future<void> _submitForm() async {
     if (_isSubmitting) return;
     if (!(_step4Key.currentState?.validate() ?? false)) return;
@@ -372,6 +411,49 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
       }
     }
 
+    String loanTypeCode = _mapLoanTypeCode(_loanType);
+    for (final lt in vm.metaLoanTypes) {
+      if ((lt['label'] ?? '').trim().toLowerCase() ==
+          _loanType.trim().toLowerCase()) {
+        loanTypeCode = lt['key'] ?? loanTypeCode;
+        break;
+      }
+    }
+
+    String leadSourceCode =
+        _leadSource.trim().toLowerCase().replaceAll(' ', '_');
+    for (final src in vm.metaLeadSources) {
+      if ((src['label'] ?? '').trim().toLowerCase() ==
+          _leadSource.trim().toLowerCase()) {
+        leadSourceCode = src['key'] ?? leadSourceCode;
+        break;
+      }
+    }
+
+    String? dealerId;
+    if (_agent != 'Select agent') {
+      for (final d in vm.metaDealers) {
+        final lbl = (d['label'] ?? d['name'] ?? '').trim();
+        final nm = (d['name'] ?? '').trim();
+        if (lbl == _agent || nm == _agent) {
+          dealerId = d['id'];
+          break;
+        }
+      }
+    }
+
+    String? assignedToId;
+    if (_assignAdmin != 'Unassigned') {
+      for (final a in vm.metaAdministrators) {
+        final lbl = (a['label'] ?? a['name'] ?? '').trim();
+        final nm = (a['name'] ?? '').trim();
+        if (lbl == _assignAdmin || nm == _assignAdmin) {
+          assignedToId = a['id'];
+          break;
+        }
+      }
+    }
+
     final docsToUpload = <Map<String, String>>[];
     for (final d in _documents) {
       final path = (d['filePath'] ?? '').toString().trim();
@@ -399,7 +481,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
       'full_name': customerName,
       'phone_number': phone,
       'pan_number': panVal,
-      'loan_type': _mapLoanTypeCode(_loanType),
+      'loan_type': loanTypeCode,
       if (_emailCtrl.text.trim().isNotEmpty) 'email': _emailCtrl.text.trim(),
       'required_loan_amount': loanAmountVal,
       if (monthlyIncomeVal != null) 'monthly_income': monthlyIncomeVal,
@@ -428,7 +510,11 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
         'car_id': carId
       else if (vehText.isNotEmpty)
         'custom_car_name': vehText,
-      'lead_sourse': _leadSource.trim().toLowerCase().replaceAll(' ', '_'),
+      'lead_sourse': leadSourceCode,
+      if (dealerId != null && dealerId.isNotEmpty)
+        'dealer_id': int.tryParse(dealerId) ?? dealerId,
+      if (assignedToId != null && assignedToId.isNotEmpty)
+        'assigned_to': int.tryParse(assignedToId) ?? assignedToId,
     };
 
     setState(() => _isSubmitting = true);
@@ -904,6 +990,21 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             controller: _panCtrl,
             hintText: "ABCDE1234F",
             textCapitalization: TextCapitalization.characters,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(10),
+              TextInputFormatter.withFunction((oldValue, newValue) {
+                final upper = newValue.text.toUpperCase();
+                return TextEditingValue(
+                  text: upper,
+                  selection: TextSelection(
+                    baseOffset:
+                        newValue.selection.baseOffset.clamp(0, upper.length),
+                    extentOffset:
+                        newValue.selection.extentOffset.clamp(0, upper.length),
+                  ),
+                );
+              }),
+            ],
             validator: (val) {
               if (val == null || val.trim().isEmpty) return "PAN number is required";
               final pan = val.trim().toUpperCase();
@@ -1073,6 +1174,35 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             controller: _ifscCodeCtrl,
             hintText: "SBIN0001234",
             textCapitalization: TextCapitalization.characters,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(11),
+              TextInputFormatter.withFunction((oldValue, newValue) {
+                final upper = newValue.text.toUpperCase();
+                return TextEditingValue(
+                  text: upper,
+                  selection: TextSelection(
+                    baseOffset:
+                        newValue.selection.baseOffset.clamp(0, upper.length),
+                    extentOffset:
+                        newValue.selection.extentOffset.clamp(0, upper.length),
+                  ),
+                );
+              }),
+            ],
+            onChanged: _onIfscChanged,
+            suffixIcon: _isFetchingIfsc
+                ? const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : (_ifscStatusMsg != null && !_ifscStatusError
+                    ? const Icon(Icons.check_circle,
+                        color: Color(0xFF059669), size: 18)
+                    : null),
             validator: (val) {
               if (val == null || val.trim().isEmpty) return "IFSC code is required";
               final ifsc = val.trim().toUpperCase();
@@ -1083,6 +1213,21 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             },
             isDark: isDark,
           ),
+          if (_ifscStatusMsg != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              _ifscStatusMsg!,
+              style: GoogleFonts.poppins(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: _ifscStatusError
+                    ? AppColors.paletteRed
+                    : (_isFetchingIfsc
+                        ? AppColors.primary
+                        : const Color(0xFF059669)),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           _buildTextField(
             label: "Bank name",
@@ -1158,22 +1303,18 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
             validator: (val) => val == null || val == "Select an option"
                 ? "Please select a state"
                 : null,
-            onTap: () {
+            onTap: () async {
               final leadsVm = context.read<LeadsViewModel>();
-              final List<String> stateItems;
               if (leadsVm.ajaxStates.isEmpty) {
-                stateItems = _indianStates
-                    .where((e) => e != "Select an option")
-                    .toList();
-              } else {
-                final set = <String>{};
-                for (final s in leadsVm.ajaxStates) {
-                  final n = s['name']?.trim() ?? '';
-                  if (n.isNotEmpty) set.add(n);
-                }
-                stateItems = set.toList();
+                await leadsVm.fetchLeadStates();
               }
-              _openSearchableStateSheet(stateItems, isDark: isDark);
+              if (!mounted) return;
+              final set = <String>{};
+              for (final s in leadsVm.ajaxStates) {
+                final n = s['name']?.trim() ?? '';
+                if (n.isNotEmpty) set.add(n);
+              }
+              _openSearchableStateSheet(set.toList(), isDark: isDark);
             },
           ),
           const SizedBox(height: 12),
@@ -1538,6 +1679,48 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
 
   // ================= STEP 4: LEAD CONTROLS =================
   Widget _buildStep4Content(bool isDark) {
+    final leadsVm = context.watch<LeadsViewModel>();
+    final loanTypeItems = leadsVm.metaLoanTypes
+        .map((e) => (e['label'] ?? '').trim())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList();
+    if (loanTypeItems.isEmpty) {
+      loanTypeItems.add(_loanType);
+    }
+    final activeLoanType =
+        loanTypeItems.contains(_loanType) ? _loanType : loanTypeItems.first;
+
+    final leadSourceItems = leadsVm.metaLeadSources
+        .map((e) => (e['label'] ?? '').trim())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList();
+    if (leadSourceItems.isEmpty) {
+      leadSourceItems.addAll(const ["Manual", "Enquiry", "Callback"]);
+    }
+    final activeLeadSource = leadSourceItems.contains(_leadSource)
+        ? _leadSource
+        : leadSourceItems.first;
+
+    final agentItems = <String>{
+      "Select agent",
+      ...leadsVm.metaDealers
+          .map((d) => (d['label'] ?? d['name'] ?? '').trim())
+          .where((s) => s.isNotEmpty),
+    }.toList();
+    final activeAgent =
+        agentItems.contains(_agent) ? _agent : agentItems.first;
+
+    final adminItems = <String>{
+      "Unassigned",
+      ...leadsVm.metaAdministrators
+          .map((a) => (a['label'] ?? a['name'] ?? '').trim())
+          .where((s) => s.isNotEmpty),
+    }.toList();
+    final activeAdmin =
+        adminItems.contains(_assignAdmin) ? _assignAdmin : adminItems.first;
+
     return Form(
       key: _step4Key,
       autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -1549,8 +1732,8 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           _buildDropdownField(
             label: "Loan type",
             isRequired: true,
-            value: _loanType,
-            items: _loanTypes,
+            value: activeLoanType,
+            items: loanTypeItems,
             validator: (val) => val == null || val.trim().isEmpty
                 ? "Please select loan type"
                 : null,
@@ -1563,8 +1746,8 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           _buildDropdownField(
             label: "Lead source",
             isRequired: false,
-            value: _leadSource,
-            items: _leadSources,
+            value: activeLeadSource,
+            items: leadSourceItems,
             onChanged: (val) {
               if (val != null) setState(() => _leadSource = val);
             },
@@ -1572,10 +1755,10 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           ),
           const SizedBox(height: 12),
           _buildDropdownField(
-            label: "Agent",
+            label: "Agent / Dealer",
             isRequired: false,
-            value: _agent,
-            items: _agents,
+            value: activeAgent,
+            items: agentItems,
             onChanged: (val) {
               if (val != null) setState(() => _agent = val);
             },
@@ -1585,8 +1768,8 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           _buildDropdownField(
             label: "Assign administrator",
             isRequired: false,
-            value: _assignAdmin,
-            items: _admins,
+            value: activeAdmin,
+            items: adminItems,
             onChanged: (val) {
               if (val != null) setState(() => _assignAdmin = val);
             },
@@ -1621,6 +1804,8 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
     TextCapitalization textCapitalization = TextCapitalization.none,
     int maxLines = 1,
     List<TextInputFormatter>? inputFormatters,
+    ValueChanged<String>? onChanged,
+    Widget? suffixIcon,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -1658,6 +1843,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           textCapitalization: textCapitalization,
           maxLines: maxLines,
           inputFormatters: inputFormatters,
+          onChanged: onChanged,
           validator: validator,
           style: GoogleFonts.poppins(
             fontSize: 13,
@@ -1665,6 +1851,7 @@ class _CreateLoanLeadScreenState extends State<CreateLoanLeadScreen> {
           ),
           decoration: InputDecoration(
             hintText: hintText,
+            suffixIcon: suffixIcon,
             hintStyle: GoogleFonts.poppins(
               fontSize: 12.5,
               color: isDark ? const Color(0xFF64748B) : AppColors.formPlaceholder,
