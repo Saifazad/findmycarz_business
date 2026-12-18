@@ -39,6 +39,9 @@ class ApiConfig {
   static const String leadsStaffAdministrators = "/leads/staff/administrators";
   static const String leadAjaxCars = "/leads/meta/cars";
   static const String leadAjaxCities = "/leads/meta/cities";
+  static const String leadsMetaOptions = "/leads/meta/options";
+  static const String leadsMetaStatuses = "/leads/meta/statuses";
+  static const String leadsLeadControls = "/leads/lead-controls";
   static const String leadUpdateCardSeen = "/leads/mark-card-seen";
   static String leadAssign(String leadId) => "/leads/$leadId/assign";
   static const String leadWorkflowAssign = "/leads/workflow/assign";
@@ -54,6 +57,7 @@ class ApiConfig {
 
   // Legacy / Master Fallbacks
   static const String cars = "/cars";
+  static const String carsMeta = "/cars/meta/options";
   static const String carsVerifyRc = "/cars/verify-rc";
   static String carAssign(String id) => "/cars/$id/assign";
   static const String carsReorder = "/cars/reorder";
@@ -107,6 +111,7 @@ class ApiConfig {
   static const String masterTcsRules = "/master/tcs-rules";
   static const String masterHomeSections = "/master/home-sections";
   static const String masterPublishingOptions = "/master/publishing-options";
+  static const String masterFuelTypes = "/master/fuel-types";
 
   // Timeouts
   static const int connectTimeout = 15000;

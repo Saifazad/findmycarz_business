@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/constants/api_config.dart';
+import '../core/network/api_exceptions.dart';
 import '../core/network/dio_client.dart';
 import '../models/contact_enquiry_model.dart';
 import '../models/crm_lead_model.dart';
@@ -49,10 +50,30 @@ class LeadsViewModel extends ChangeNotifier {
   List<Map<String, String>> _ajaxStates = [];
   List<Map<String, String>> _ajaxCities = [];
   final List<Map<String, String>> _metaCities = [];
+  List<Map<String, String>> _metaLoanTypes = [];
+  List<Map<String, String>> _metaLeadSources = [];
+  List<Map<String, dynamic>> _metaLeadStatuses = [];
+  List<Map<String, String>> _metaAdministrators = [];
+  List<Map<String, String>> _metaDealers = [];
+  List<Map<String, String>> _metaBanks = [];
+  Map<String, Map<String, int>> _statsSources = {};
+  Map<String, Map<String, int>> _statsCards = {};
+  Map<String, int> _statsTypeCounts = {};
   bool _isLoadingCities = false;
+  bool _isLoadingMeta = false;
   DateTime? _lastFetched;
+  String _lastFetchKey = '';
+  String? _lastFetchType;
+  String? _lastFetchMonth;
+  Future<void>? _inFlightLeadsFuture;
+  String _inFlightLeadsKey = '';
+  DateTime? _metaOptionsFetchedAt;
+  Future<void>? _inFlightMetaOptionsFuture;
+  DateTime? _metaStatusesFetchedAt;
+  Future<void>? _inFlightMetaStatusesFuture;
 
   bool get isLoading => _isLoading;
+  bool get isLoadingMeta => _isLoadingMeta;
   String? get errorMessage => _errorMessage;
   String get activeFilter => _activeFilter;
   List<CrmLeadModel> get leads => List.unmodifiable(_leads);
@@ -67,6 +88,20 @@ class LeadsViewModel extends ChangeNotifier {
   List<Map<String, String>> get ajaxCars => List.unmodifiable(_ajaxCars);
   List<Map<String, String>> get ajaxStates => List.unmodifiable(_ajaxStates);
   List<Map<String, String>> get ajaxCities => List.unmodifiable(_ajaxCities);
+  List<Map<String, String>> get metaLoanTypes =>
+      List.unmodifiable(_metaLoanTypes);
+  List<Map<String, String>> get metaLeadSources =>
+      List.unmodifiable(_metaLeadSources);
+  List<Map<String, dynamic>> get metaLeadStatuses =>
+      List.unmodifiable(_metaLeadStatuses);
+  List<Map<String, String>> get metaAdministrators =>
+      List.unmodifiable(_metaAdministrators);
+  List<Map<String, String>> get metaDealers =>
+      List.unmodifiable(_metaDealers);
+  List<Map<String, String>> get metaBanks => List.unmodifiable(_metaBanks);
+  Map<String, Map<String, int>> get statsSources => _statsSources;
+  Map<String, Map<String, int>> get statsCards => _statsCards;
+  Map<String, int> get statsTypeCounts => _statsTypeCounts;
   bool get isLoadingCities => _isLoadingCities;
 
   List<CrmLeadModel> get filteredLeads {
@@ -79,7 +114,56 @@ class LeadsViewModel extends ChangeNotifier {
     }).toList();
   }
 
-  Future<void> fetchLeads({String? type, String? month}) async {
+  Future<void> fetchLeads({
+    String? type,
+    String? month,
+    bool forceRefresh = false,
+  }) {
+    final key =
+        '${type?.trim().toLowerCase() ?? 'all'}|${month?.trim() ?? ''}';
+    if (!forceRefresh &&
+        _lastFetchKey == key &&
+        _lastFetched != null &&
+        _leads.isNotEmpty &&
+        DateTime.now().difference(_lastFetched!) <
+            const Duration(seconds: 30)) {
+      return Future.value();
+    }
+    if (!forceRefresh &&
+        _inFlightLeadsFuture != null &&
+        _inFlightLeadsKey == key) {
+      return _inFlightLeadsFuture!;
+    }
+    _inFlightLeadsKey = key;
+    _lastFetchType = type;
+    _lastFetchMonth = month;
+    _inFlightLeadsFuture =
+        _runFetchLeads(type: type, month: month, cacheKey: key);
+    return _inFlightLeadsFuture!;
+  }
+
+  Future<void> _refreshCurrentLeadsScope() {
+    return fetchLeads(
+      type: _lastFetchType,
+      month: _lastFetchMonth,
+      forceRefresh: true,
+    );
+  }
+
+  bool _shouldFallbackToRest(Object error) {
+    if (error is ApiException) {
+      return error.statusCode == 404 ||
+          error.statusCode == 405 ||
+          error.statusCode == 501;
+    }
+    return false;
+  }
+
+  Future<void> _runFetchLeads({
+    String? type,
+    String? month,
+    required String cacheKey,
+  }) async {
     _isLoading = true;
     _errorMessage = null;
     _summaryTotalLeads = 0;
@@ -197,6 +281,8 @@ class LeadsViewModel extends ChangeNotifier {
       } while (currentPage <= lastPage);
 
       _leads = allLeads;
+      _lastFetched = DateTime.now();
+      _lastFetchKey = cacheKey;
       final hasMonthFilter = month != null && month.trim().isNotEmpty;
       if (!hasMonthFilter) {
         await _fetchLeadsStatsInternal(type: type);
@@ -204,6 +290,7 @@ class LeadsViewModel extends ChangeNotifier {
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
+      _inFlightLeadsFuture = null;
       _isLoading = false;
       notifyListeners();
     }
@@ -251,8 +338,10 @@ class LeadsViewModel extends ChangeNotifier {
 
     do {
       final queryParams = <String, dynamic>{
-        'status': status?.trim() ?? '',
-        'source': source?.trim() ?? '',
+        if (status != null && status.trim().isNotEmpty)
+          'status': status.trim(),
+        if (source != null && source.trim().isNotEmpty)
+          'source': source.trim(),
         'types': resolvedTypes,
         if (currentPage > 1) 'page': currentPage,
         'per_page': 100,
@@ -324,60 +413,53 @@ class LeadsViewModel extends ChangeNotifier {
       currentPage++;
     } while (currentPage <= lastPage);
 
-    // Fetch /leads/stats for overall category/all summary & RTO counts
-    try {
-      final statsRes = await _dioClient.get(
-        ApiConfig.crmLeadsStats,
-        queryParameters: resolvedTypes.toLowerCase() != 'all'
-            ? {'type': resolvedTypes}
-            : null,
-      );
-      if (statsRes.statusCode == 200 && statsRes.data is Map) {
-        final body = Map<String, dynamic>.from(statsRes.data as Map);
-        final statsMap = body['data'] is Map
-            ? Map<String, dynamic>.from(body['data'] as Map)
-            : (body['stats'] is Map
-                ? Map<String, dynamic>.from(body['stats'] as Map)
-                : body);
-        if (!hasSummaryFromLeads) {
-          final sTotal = parseInt(statsMap['total_leads'] ?? statsMap['total']);
-          if (sTotal > 0 || totalLeads == 0) totalLeads = sTotal;
-
-          final sNew = parseInt(statsMap['new_leads'] ?? statsMap['new']);
-          if (sNew > 0 || newLeads == 0) newLeads = sNew;
-
-          final sPipe = parseInt(statsMap['in_process'] ??
-              statsMap['in_pipeline'] ??
-              statsMap['in_process_leads'] ??
-              statsMap['pipeline']);
-          if (sPipe > 0 || inPipeline == 0) inPipeline = sPipe;
-
-          final sDisb = parseDouble(statsMap['total_disbursed_amount'] ??
-              statsMap['disbursed_amount'] ??
-              statsMap['disbursed']);
-          if (sDisb > 0 || disbursedAmount == 0) {
-            disbursedAmount = sDisb;
+    // Fetch /leads/stats only if summary or RTO stats were missing from /leads
+    if (!hasSummaryFromLeads || !hasRtoStatsFromLeads) {
+      try {
+        final statsRes = await _dioClient.get(
+          ApiConfig.crmLeadsStats,
+          queryParameters: resolvedTypes.toLowerCase() != 'all'
+              ? {'type': resolvedTypes}
+              : null,
+        );
+        if (statsRes.statusCode == 200 && statsRes.data is Map) {
+          final body = Map<String, dynamic>.from(statsRes.data as Map);
+          final statsMap = body['data'] is Map
+              ? Map<String, dynamic>.from(body['data'] as Map)
+              : (body['stats'] is Map
+                  ? Map<String, dynamic>.from(body['stats'] as Map)
+                  : body);
+          if (!hasSummaryFromLeads) {
+            totalLeads = parseInt(statsMap['total_leads'] ?? statsMap['total']);
+            newLeads = parseInt(statsMap['new_leads'] ?? statsMap['new']);
+            inPipeline = parseInt(statsMap['in_process'] ??
+                statsMap['in_pipeline'] ??
+                statsMap['in_process_leads'] ??
+                statsMap['pipeline']);
+            disbursedAmount = parseDouble(statsMap['total_disbursed_amount'] ??
+                statsMap['disbursed_amount'] ??
+                statsMap['disbursed']);
             final fmt =
                 statsMap['total_disbursed_amount_formatted']?.toString().trim();
             if (fmt != null && fmt.isNotEmpty && fmt.toLowerCase() != 'null') {
               disbursedFormatted = fmt;
             }
           }
+          final rtoStats = statsMap['rto_agent_stats'] is Map
+              ? statsMap['rto_agent_stats'] as Map
+              : (body['rto_agent_stats'] is Map
+                  ? body['rto_agent_stats'] as Map
+                  : null);
+          if (!hasRtoStatsFromLeads && rtoStats != null) {
+            runningCases = parseInt(rtoStats['total_running'] ??
+                rtoStats['running_cases'] ??
+                rtoStats['running']);
+            unassignedCases =
+                parseInt(rtoStats['unassigned'] ?? rtoStats['unassigned_cases']);
+          }
         }
-        final rtoStats = statsMap['rto_agent_stats'] is Map
-            ? statsMap['rto_agent_stats'] as Map
-            : (body['rto_agent_stats'] is Map
-                ? body['rto_agent_stats'] as Map
-                : null);
-        if (!hasRtoStatsFromLeads && rtoStats != null) {
-          runningCases = parseInt(rtoStats['total_running'] ??
-              rtoStats['running_cases'] ??
-              rtoStats['running']);
-          unassignedCases =
-              parseInt(rtoStats['unassigned'] ?? rtoStats['unassigned_cases']);
-        }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
     return FilteredLeadsResponse(
       leads: results,
@@ -435,16 +517,13 @@ class LeadsViewModel extends ChangeNotifier {
                     ? Map<String, dynamic>.from(body['summary'] as Map)
                     : body;
 
-        final total = int.tryParse(
-                (statsMap['total_leads'] ?? statsMap['total'])?.toString() ??
-                    '') ??
-            0;
-        if (total > 0) _summaryTotalLeads = total;
+        final rawTotal = statsMap['total_leads'] ?? statsMap['total'];
+        final total = int.tryParse(rawTotal?.toString() ?? '');
+        if (total != null) _summaryTotalLeads = total;
 
-        final newVal = int.tryParse(
-                (statsMap['new_leads'] ?? statsMap['new'])?.toString() ?? '') ??
-            0;
-        if (newVal > 0) _summaryNewLeads = newVal;
+        final rawNew = statsMap['new_leads'] ?? statsMap['new'];
+        final newVal = int.tryParse(rawNew?.toString() ?? '');
+        if (newVal != null) _summaryNewLeads = newVal;
 
         final pipelineVal = int.tryParse((statsMap['in_process'] ??
                     statsMap['in_process_leads'] ??
@@ -456,7 +535,7 @@ class LeadsViewModel extends ChangeNotifier {
                     statsMap['pipeline_leads'])
                 ?.toString() ??
             '');
-        if (pipelineVal != null && _summaryTotalLeads == 0) {
+        if (pipelineVal != null) {
           _summaryInPipeline = pipelineVal;
         }
 
@@ -465,7 +544,7 @@ class LeadsViewModel extends ChangeNotifier {
                     statsMap['disbursed'])
                 ?.toString() ??
             '');
-        if (disbVal != null && _summaryTotalLeads == 0) {
+        if (disbVal != null) {
           _summaryDisbursedAmount = disbVal;
         }
 
@@ -493,6 +572,45 @@ class LeadsViewModel extends ChangeNotifier {
                 ?.toString() ??
             '');
         if (unassignedVal != null) _summaryUnassignedRunning = unassignedVal;
+
+        Map<String, Map<String, int>> parseStatBuckets(dynamic raw) {
+          final parsed = <String, Map<String, int>>{};
+          if (raw is Map) {
+            for (final entry in raw.entries) {
+              if (entry.value is Map) {
+                final inner = entry.value as Map;
+                parsed[entry.key.toString()] = {
+                  'total': int.tryParse('${inner['total'] ?? 0}') ?? 0,
+                  'today': int.tryParse('${inner['today'] ?? 0}') ?? 0,
+                  'new': int.tryParse(
+                          '${inner['new'] ?? inner['today'] ?? 0}') ??
+                      0,
+                };
+              }
+            }
+          }
+          return parsed;
+        }
+
+        final parsedSources = parseStatBuckets(statsMap['sources']);
+        if (parsedSources.isNotEmpty) {
+          _statsSources = parsedSources;
+        }
+        final parsedCards = parseStatBuckets(statsMap['cards']);
+        if (parsedCards.isNotEmpty) {
+          _statsCards = parsedCards;
+        }
+        final rawTypeCounts = statsMap['type_counts'];
+        if (rawTypeCounts is Map) {
+          final nextTypeCounts = <String, int>{};
+          for (final e in rawTypeCounts.entries) {
+            final v = int.tryParse('${e.value ?? 0}');
+            if (v != null) nextTypeCounts[e.key.toString()] = v;
+          }
+          if (nextTypeCounts.isNotEmpty) {
+            _statsTypeCounts = nextTypeCounts;
+          }
+        }
       }
     } catch (_) {}
   }
@@ -724,6 +842,238 @@ class LeadsViewModel extends ChangeNotifier {
     return _ajaxCars;
   }
 
+  /// Fetch dropdown metadata from GET /api/admin/leads/meta/options (with 3-min TTL)
+  Future<void> fetchLeadMetaOptions({bool forceRefresh = false}) async {
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        _metaOptionsFetchedAt != null &&
+        now.difference(_metaOptionsFetchedAt!).inMinutes < 3 &&
+        _metaLoanTypes.isNotEmpty) {
+      return;
+    }
+    if (_inFlightMetaOptionsFuture != null) {
+      return _inFlightMetaOptionsFuture!;
+    }
+    final future = _runFetchLeadMetaOptions();
+    _inFlightMetaOptionsFuture = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inFlightMetaOptionsFuture, future)) {
+        _inFlightMetaOptionsFuture = null;
+      }
+    }
+  }
+
+  Future<void> _runFetchLeadMetaOptions() async {
+    _isLoadingMeta = true;
+    notifyListeners();
+    try {
+      final response = await _dioClient.get(ApiConfig.leadsMetaOptions);
+      if (response.statusCode == 200 && response.data != null) {
+        final body = _decodeIfJsonString(response.data);
+        final data = body is Map
+            ? (body['data'] is Map ? Map<String, dynamic>.from(body['data']) : Map<String, dynamic>.from(body))
+            : <String, dynamic>{};
+
+        List<Map<String, String>> parseKeyLabels(dynamic raw) {
+          final out = <Map<String, String>>[];
+          if (raw is List) {
+            for (final item in raw) {
+              if (item is Map) {
+                final key = (item['key'] ?? item['code'] ?? item['value'] ?? '')
+                    .toString()
+                    .trim();
+                final label =
+                    (item['label'] ?? item['name'] ?? item['title'] ?? key)
+                        .toString()
+                        .trim();
+                if (key.isNotEmpty || label.isNotEmpty) {
+                  out.add({
+                    'key': key.isNotEmpty ? key : label,
+                    'label': label.isNotEmpty ? label : key,
+                  });
+                }
+              }
+            }
+          } else if (raw is Map) {
+            for (final entry in raw.entries) {
+              out.add({
+                'key': entry.key.toString().trim(),
+                'label': entry.value.toString().trim(),
+              });
+            }
+          }
+          return out;
+        }
+
+        final parsedLoanTypes = parseKeyLabels(data['loan_types']);
+        if (parsedLoanTypes.isNotEmpty) _metaLoanTypes = parsedLoanTypes;
+
+        final parsedSources = parseKeyLabels(data['lead_sources']);
+        if (parsedSources.isNotEmpty) _metaLeadSources = parsedSources;
+
+        final rawStatuses = data['lead_statuses'];
+        if (rawStatuses is List) {
+          final out = <Map<String, dynamic>>[];
+          for (final item in rawStatuses) {
+            if (item is Map) {
+              final key = (item['key'] ?? '').toString().trim();
+              final label = (item['label'] ?? key).toString().trim();
+              if (key.isNotEmpty || label.isNotEmpty) {
+                out.add({
+                  'key': key.isNotEmpty ? key : label,
+                  'label': label.isNotEmpty ? label : key,
+                  if (item['can_move_to'] is List)
+                    'can_move_to': (item['can_move_to'] as List)
+                        .map((e) => e.toString())
+                        .toList(),
+                });
+              }
+            }
+          }
+          if (out.isNotEmpty) _metaLeadStatuses = out;
+        }
+
+        List<Map<String, String>> parseStaffList(dynamic raw) {
+          final out = <Map<String, String>>[];
+          if (raw is List) {
+            for (final item in raw) {
+              if (item is Map) {
+                final id = (item['id'] ?? '').toString().trim();
+                final name = (item['full_name'] ??
+                        item['name'] ??
+                        item['username'] ??
+                        '')
+                    .toString()
+                    .trim();
+                final code =
+                    (item['administrator_id'] ?? item['code'] ?? '')
+                        .toString()
+                        .trim();
+                final roleName =
+                    (item['role_name'] ?? '').toString().trim();
+                if (id.isNotEmpty && name.isNotEmpty) {
+                  out.add({
+                    'id': id,
+                    'name': name,
+                    'code': code,
+                    'role_name': roleName,
+                    'label': code.isNotEmpty ? '$name ($code)' : name,
+                  });
+                }
+              }
+            }
+          }
+          return out;
+        }
+
+        final parsedAdmins = parseStaffList(data['administrators']);
+        if (parsedAdmins.isNotEmpty) _metaAdministrators = parsedAdmins;
+
+        final parsedDealers = parseStaffList(data['dealers'] ?? data['agents']);
+        if (parsedDealers.isNotEmpty) _metaDealers = parsedDealers;
+
+        final rawBanks = data['banks'];
+        if (rawBanks is List) {
+          _metaBanks = _parseIdNameList(
+            rawBanks,
+            nameKeys: const ['name', 'bank_name', 'title'],
+            idKeys: const ['id'],
+          );
+        }
+
+        final rawStates = data['states'];
+        if (rawStates is List) {
+          final parsedStates = _parseIdNameList(
+            rawStates,
+            nameKeys: const ['state_name', 'name', 'title', 'label'],
+            idKeys: const ['id', 'state_id'],
+          );
+          if (parsedStates.isNotEmpty) _ajaxStates = parsedStates;
+        }
+
+        final rawCities = data['cities'];
+        if (rawCities is List) {
+          _metaCities
+            ..clear()
+            ..addAll(_extractCityList(rawCities));
+        }
+
+        _metaOptionsFetchedAt = DateTime.now();
+      }
+    } catch (_) {
+      // Non-fatal; callers handle empty fallback safely
+    } finally {
+      _isLoadingMeta = false;
+      notifyListeners();
+    }
+  }
+
+  /// Fetch all lead lifecycle statuses from GET /api/admin/leads/meta/statuses
+  Future<List<Map<String, dynamic>>> fetchLeadMetaStatuses({
+    bool forceRefresh = false,
+  }) async {
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        _metaStatusesFetchedAt != null &&
+        now.difference(_metaStatusesFetchedAt!).inMinutes < 3 &&
+        _metaLeadStatuses.isNotEmpty) {
+      return _metaLeadStatuses;
+    }
+    if (_inFlightMetaStatusesFuture != null) {
+      await _inFlightMetaStatusesFuture;
+      return _metaLeadStatuses;
+    }
+    final future = () async {
+      try {
+        final response = await _dioClient.get(ApiConfig.leadsMetaStatuses);
+        if (response.statusCode == 200 && response.data != null) {
+          final body = _decodeIfJsonString(response.data);
+          final data = body is Map
+              ? (body['data'] is Map
+                  ? Map<String, dynamic>.from(body['data'])
+                  : Map<String, dynamic>.from(body))
+              : <String, dynamic>{};
+          final rawStatuses = data['statuses'];
+          if (rawStatuses is List) {
+            final out = <Map<String, dynamic>>[];
+            for (final item in rawStatuses) {
+              if (item is Map) {
+                final key = (item['key'] ?? '').toString().trim();
+                final label = (item['label'] ?? key).toString().trim();
+                if (key.isNotEmpty || label.isNotEmpty) {
+                  out.add({
+                    'key': key.isNotEmpty ? key : label,
+                    'label': label.isNotEmpty ? label : key,
+                    if (item['can_move_to'] is List)
+                      'can_move_to': (item['can_move_to'] as List)
+                          .map((e) => e.toString())
+                          .toList(),
+                  });
+                }
+              }
+            }
+            if (out.isNotEmpty) {
+              _metaLeadStatuses = out;
+              _metaStatusesFetchedAt = DateTime.now();
+              notifyListeners();
+            }
+          }
+        }
+      } catch (_) {}
+    }();
+    _inFlightMetaStatusesFuture = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inFlightMetaStatusesFuture, future)) {
+        _inFlightMetaStatusesFuture = null;
+      }
+    }
+    return _metaLeadStatuses;
+  }
+
   /// Fetch states list for Create Lead from lightweight GET /administrators/meta/states
   Future<List<Map<String, String>>> fetchLeadStates() async {
     if (_ajaxStates.isNotEmpty) return _ajaxStates;
@@ -830,6 +1180,7 @@ class LeadsViewModel extends ChangeNotifier {
         rawList,
         nameKeys: const ['city_name', 'name', 'title', 'text', 'label'],
         idKeys: const ['id', 'city_id'],
+        extraKey: 'state_id',
       );
     }
     return [];
@@ -1226,12 +1577,11 @@ class LeadsViewModel extends ChangeNotifier {
           throw Exception(
               body['message']?.toString() ?? 'Failed to assign lead');
         }
-        await fetchLeads();
+        await _refreshCurrentLeadsScope();
         return true;
       }
     } catch (e) {
-      // Fall through to RESTful assign endpoint if workflow endpoint rejects
-      if (e.toString().contains('Unauthorized')) rethrow;
+      if (!_shouldFallbackToRest(e)) rethrow;
     }
 
     // 2. Fallback: POST /api/admin/leads/{id}/assign
@@ -1248,7 +1598,7 @@ class LeadsViewModel extends ChangeNotifier {
         throw Exception(
             res.data['message']?.toString() ?? 'Failed to assign lead');
       }
-      await fetchLeads();
+      await _refreshCurrentLeadsScope();
       return true;
     }
     return false;
@@ -1270,8 +1620,10 @@ class LeadsViewModel extends ChangeNotifier {
       case 'PICKUP':
         return 'PICK_UP';
       case 'DOC_PENDING':
+      case 'DOCUMENTS_PENDING':
         return 'DOC_PENDING';
       case 'DOC_RECEIVED':
+      case 'DOCUMENTS_RECEIVED':
         return 'DOC_RECEIVED';
       case 'SENT_TO_BANK':
         return 'SENT_TO_BANK';
@@ -1280,6 +1632,8 @@ class LeadsViewModel extends ChangeNotifier {
       case 'UNDER_PROCESS':
         return 'UNDER_PROCESS';
       case 'APPROVED':
+      case 'APPROVED_/_SANCTIONED':
+      case 'APPROVED_SANCTIONED':
         return 'APPROVED';
       case 'REJECTED':
         return 'REJECTED';
@@ -1315,6 +1669,69 @@ class LeadsViewModel extends ChangeNotifier {
       default:
         return upper;
     }
+  }
+
+  /// Lookup Bank & Branch details from IFSC via Razorpay IFSC API (matching website)
+  Future<Map<String, String>?> lookupIfsc(String ifsc) async {
+    final cleanIfsc = ifsc.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(cleanIfsc)) {
+      return null;
+    }
+
+    Map<String, String>? parseIfscMap(dynamic raw) {
+      final decoded = _decodeIfJsonString(raw);
+      if (decoded is! Map) return null;
+      final map = Map<String, dynamic>.from(decoded);
+      final inner = map['data'] is Map
+          ? Map<String, dynamic>.from(map['data'] as Map)
+          : map;
+      final bank = (inner['BANK'] ?? inner['bank'] ?? inner['bank_name'] ?? '')
+          .toString()
+          .trim();
+      final branch =
+          (inner['BRANCH'] ?? inner['branch'] ?? inner['branch_name'] ?? '')
+              .toString()
+              .trim();
+      if (bank.isEmpty && branch.isEmpty) return null;
+      return {
+        'bank': bank,
+        'branch': branch,
+      };
+    }
+
+    try {
+      final externalDio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 8),
+        ),
+      );
+      final res =
+          await externalDio.get('https://ifsc.razorpay.com/$cleanIfsc');
+      if (res.statusCode == 200 && res.data != null) {
+        final parsed = parseIfscMap(res.data);
+        if (parsed != null) return parsed;
+      }
+    } catch (_) {}
+
+    // Fallback: website proxy endpoint (if Razorpay blocked/unreachable)
+    try {
+      final proxyRes = await _dioClient.post(
+        '${ApiConfig.siteUrl}/forms/submit',
+        data: {
+          'action': 'fetch_ifsc',
+          'ifsc': cleanIfsc,
+        },
+      );
+      if (proxyRes.statusCode == 200 && proxyRes.data != null) {
+        final body = _decodeIfJsonString(proxyRes.data);
+        if (body is Map && body['success'] == true) {
+          return parseIfscMap(body);
+        }
+      }
+    } catch (_) {}
+
+    return null;
   }
 
   /// Create a new loan lead via POST /api/admin/leads
@@ -1358,7 +1775,7 @@ class LeadsViewModel extends ChangeNotifier {
         created = CrmLeadModel.fromJson(
             Map<String, dynamic>.from(body['data'] as Map));
       }
-      await fetchLeads();
+      await _refreshCurrentLeadsScope();
       return created;
     }
     throw Exception('Failed to create loan lead (${res.statusCode})');
@@ -1408,7 +1825,7 @@ class LeadsViewModel extends ChangeNotifier {
         throw Exception(
             res.data['message']?.toString() ?? 'Failed to update lead');
       }
-      await fetchLeads();
+      await _refreshCurrentLeadsScope();
       return true;
     }
     return false;
@@ -1425,8 +1842,10 @@ class LeadsViewModel extends ChangeNotifier {
             res.data['message']?.toString() ?? 'Failed to delete lead');
       }
       _leads.removeWhere((l) => l.id == cleanId);
+      _lastFetched = null;
+      _lastFetchKey = '';
       notifyListeners();
-      await fetchLeadsStats();
+      await fetchLeadsStats(type: _lastFetchType);
       return true;
     }
     return false;
@@ -1531,12 +1950,18 @@ class LeadsViewModel extends ChangeNotifier {
           throw Exception(
               res.data['message']?.toString() ?? 'Failed to update status');
         }
+      } else {
+        throw Exception('Failed to update status (${res.statusCode})');
       }
-    } catch (_) {
+    } catch (e) {
+      if (!_shouldFallbackToRest(e)) rethrow;
       final res = await _dioClient.post(
         ApiConfig.leadFollowup(cleanId),
         data: payload,
       );
+      if (res.statusCode != 200 && res.statusCode != 201) {
+        throw Exception('Failed to update status (${res.statusCode})');
+      }
       if (res.data is Map && res.data['success'] == false) {
         throw Exception(
             res.data['message']?.toString() ?? 'Failed to update status');
@@ -1551,7 +1976,7 @@ class LeadsViewModel extends ChangeNotifier {
       );
       notifyListeners();
     }
-    await fetchLeads();
+    await _refreshCurrentLeadsScope();
     return true;
   }
 
