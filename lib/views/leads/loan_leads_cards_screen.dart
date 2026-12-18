@@ -228,18 +228,41 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     final lastCallCtrl = TextEditingController();
     final nextFollowUpCtrl = TextEditingController();
     final vm = context.read<LeadsViewModel>();
-    final statusOptions = <String>{
-      if (lead.status.trim().isNotEmpty) lead.status.trim(),
-      ...vm.leads.map((l) => l.status.trim()).where((s) => s.isNotEmpty),
-      ..._apiLeads.map((l) => l.status.trim()).where((s) => s.isNotEmpty),
-    }.toList();
+    List<String> buildStatusOptions() {
+      return <String>{
+        if (lead.status.trim().isNotEmpty) lead.status.trim(),
+        ...vm.metaLeadStatuses
+            .map((s) => (s['label'] ?? s['key'] ?? '').toString().trim())
+            .where((s) => s.isNotEmpty),
+        ...vm.leads.map((l) => l.status.trim()).where((s) => s.isNotEmpty),
+        ..._apiLeads.map((l) => l.status.trim()).where((s) => s.isNotEmpty),
+      }.toList();
+    }
+
+    var statusOptions = buildStatusOptions();
     String selectedStatus =
         statusOptions.isNotEmpty ? statusOptions.first : '';
+    bool triggeredStatusFetch = false;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Dialog(
+        builder: (ctx, setModalState) {
+          if (!triggeredStatusFetch && vm.metaLeadStatuses.isEmpty) {
+            triggeredStatusFetch = true;
+            vm.fetchLeadMetaStatuses().then((_) {
+              if (!ctx.mounted) return;
+              final updated = buildStatusOptions();
+              setModalState(() {
+                statusOptions = updated;
+                if (!statusOptions.contains(selectedStatus) &&
+                    statusOptions.isNotEmpty) {
+                  selectedStatus = statusOptions.first;
+                }
+              });
+            });
+          }
+          return Dialog(
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           clipBehavior: Clip.antiAlias,
@@ -509,7 +532,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
               ],
             ),
           ),
-        ),
+        );
+      },
       ),
     );
   }
@@ -525,6 +549,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     final apiStatus = _apiStatusParam();
     final apiSource = _apiSourceParam();
     try {
+      vm.fetchLeadMetaStatuses();
       final res = await vm.fetchFilteredLeadsWithStats(
         type: apiType,
         status: apiStatus,
@@ -1012,233 +1037,266 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
 
                     const SizedBox(height: 8),
 
-                    // Summary Strip from API (/leads & /leads/stats)
+                    // Summary KPI Card (4 equal columns - never clips)
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: context.cardBg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: context.borderColor),
-                      ),
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _buildSummaryMetric("Showing: ",
-                                "${filtered.length}", context.textPrimary),
-                            _buildSummaryDivider(),
-                            _buildSummaryMetric("Total: ", "$_apiTotalLeads",
-                                context.textPrimary),
-                            _buildSummaryDivider(),
-                            _buildSummaryMetric("New: ", "$_apiNewLeads",
-                                const Color(0xFF059669)),
-                            _buildSummaryDivider(),
-                            _buildSummaryMetric("In Pipeline: ",
-                                "$_apiInPipeline", const Color(0xFFD97706)),
-                            _buildSummaryDivider(),
-                            _buildSummaryMetric("Disbursed: ", disbursedText,
-                                const Color(0xFF059669)),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    // 3. RTO Agents • Running Cases Bar
-                    Container(
-                      padding: const EdgeInsets.all(10),
+                          horizontal: 8, vertical: 10),
                       decoration: BoxDecoration(
                         color: context.cardBg,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: context.borderColor),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black
+                                .withValues(alpha: isDark ? 0.18 : 0.025),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
                         children: [
-                          RichText(
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            text: TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: "RTO Agents",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: context.textPrimary,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: "  •  ",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.textMuted,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: "Running Cases",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.textSecondary,
-                                  ),
-                                ),
-                              ],
+                          Expanded(
+                            child: _buildKpiColumn(
+                              "TOTAL",
+                              "$_apiTotalLeads",
+                              context.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: InkWell(
-                                  onTap: () => setState(() {
-                                    _rtoFilter = _rtoFilter == "running"
-                                        ? "all"
-                                        : "running";
-                                  }),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 7),
-                                    decoration: BoxDecoration(
-                                      color: isDark
-                                          ? const Color(0xFF059669).withValues(
-                                              alpha: _rtoFilter == "running"
-                                                  ? 0.25
-                                                  : 0.14)
-                                          : (_rtoFilter == "running"
-                                              ? const Color(0xFFD1FAE5)
-                                              : const Color(0xFFECFDF5)),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: _rtoFilter == "running"
-                                            ? const Color(0xFF059669)
-                                            : (isDark
-                                                ? const Color(0xFF059669)
-                                                    .withValues(alpha: 0.4)
-                                                : const Color(0xFFA7F3D0)),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          "All Running",
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: isDark
-                                                ? const Color(0xFF34D399)
-                                                : const Color(0xFF047857),
-                                          ),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 1),
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFF059669),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Text(
-                                            "$runningCount",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: InkWell(
-                                  onTap: () => setState(() {
-                                    _rtoFilter = _rtoFilter == "unassigned"
-                                        ? "all"
-                                        : "unassigned";
-                                  }),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 7),
-                                    decoration: BoxDecoration(
-                                      color: isDark
-                                          ? const Color(0xFFDC2626).withValues(
-                                              alpha: _rtoFilter == "unassigned"
-                                                  ? 0.25
-                                                  : 0.14)
-                                          : (_rtoFilter == "unassigned"
-                                              ? const Color(0xFFFEE2E2)
-                                              : const Color(0xFFFEF2F2)),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: _rtoFilter == "unassigned"
-                                            ? const Color(0xFFDC2626)
-                                            : (isDark
-                                                ? const Color(0xFFDC2626)
-                                                    .withValues(alpha: 0.4)
-                                                : const Color(0xFFFECACA)),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(
-                                                Icons.warning_amber_rounded,
-                                                size: 13,
-                                                color: Color(0xFFDC2626)),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              "Unassigned",
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: isDark
-                                                    ? const Color(0xFFF87171)
-                                                    : const Color(0xFFB91C1C),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 1),
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFFDC2626),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Text(
-                                            "$unassignedCount",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                          _buildSummaryDivider(),
+                          Expanded(
+                            child: _buildKpiColumn(
+                              "NEW",
+                              "$_apiNewLeads",
+                              const Color(0xFF059669),
+                            ),
+                          ),
+                          _buildSummaryDivider(),
+                          Expanded(
+                            child: _buildKpiColumn(
+                              "PIPELINE",
+                              "$_apiInPipeline",
+                              const Color(0xFFD97706),
+                            ),
+                          ),
+                          _buildSummaryDivider(),
+                          Expanded(
+                            flex: 2,
+                            child: _buildKpiColumn(
+                              "DISBURSED",
+                              disbursedText,
+                              const Color(0xFF059669),
+                            ),
                           ),
                         ],
                       ),
                     ),
+
+                    if (_stageFilter == "RTO Process (RTO Person)" ||
+                        _stageFilter == "RTO Done" ||
+                        (context.watch<AuthViewModel>().roleName ?? '')
+                            .toLowerCase()
+                            .contains('rto')) ...[
+                      const SizedBox(height: 10),
+
+                      // 3. RTO Agents • Running Cases Bar (shown only on RTO context)
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: context.cardBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: context.borderColor),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            RichText(
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              text: TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: "RTO Agents",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: context.textPrimary,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: "  •  ",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: context.textMuted,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: "Running Cases",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: context.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setState(() {
+                                      _rtoFilter = _rtoFilter == "running"
+                                          ? "all"
+                                          : "running";
+                                    }),
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 7),
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? const Color(0xFF059669)
+                                                .withValues(
+                                                    alpha:
+                                                        _rtoFilter == "running"
+                                                            ? 0.25
+                                                            : 0.14)
+                                            : (_rtoFilter == "running"
+                                                ? const Color(0xFFD1FAE5)
+                                                : const Color(0xFFECFDF5)),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: _rtoFilter == "running"
+                                              ? const Color(0xFF059669)
+                                              : (isDark
+                                                  ? const Color(0xFF059669)
+                                                      .withValues(alpha: 0.4)
+                                                  : const Color(0xFFA7F3D0)),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            "All Running",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: isDark
+                                                  ? const Color(0xFF34D399)
+                                                  : const Color(0xFF047857),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 6, vertical: 1),
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFF059669),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Text(
+                                              "$runningCount",
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setState(() {
+                                      _rtoFilter = _rtoFilter == "unassigned"
+                                          ? "all"
+                                          : "unassigned";
+                                    }),
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 7),
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? const Color(0xFFDC2626)
+                                                .withValues(
+                                                    alpha: _rtoFilter ==
+                                                            "unassigned"
+                                                        ? 0.25
+                                                        : 0.14)
+                                            : (_rtoFilter == "unassigned"
+                                                ? const Color(0xFFFEE2E2)
+                                                : const Color(0xFFFEF2F2)),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: _rtoFilter == "unassigned"
+                                              ? const Color(0xFFDC2626)
+                                              : (isDark
+                                                  ? const Color(0xFFDC2626)
+                                                      .withValues(alpha: 0.4)
+                                                  : const Color(0xFFFECACA)),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(
+                                                  Icons.warning_amber_rounded,
+                                                  size: 13,
+                                                  color: Color(0xFFDC2626)),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                "Unassigned",
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isDark
+                                                      ? const Color(0xFFF87171)
+                                                      : const Color(0xFFB91C1C),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 6, vertical: 1),
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFFDC2626),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Text(
+                                              "$unassignedCount",
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
 
                     // 5. FILTERED RESULTS Header + Sort Toggle
@@ -1348,7 +1406,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
                                   padding:
-                                      const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                                      const EdgeInsets.fromLTRB(14, 4, 14, 92),
                                   itemCount: filtered.length,
                                   itemBuilder: (ctx, index) => _buildLeadCard(
                                       vm, filtered[index], index + 1),
@@ -1382,35 +1440,67 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     );
   }
 
-  Widget _buildSummaryMetric(String label, String value, Color valueColor) {
-    return Text.rich(
-      TextSpan(
-        text: label,
-        style: GoogleFonts.poppins(
-          fontSize: 11,
-          color: context.textMuted,
+  Widget _buildKpiColumn(String label, String value, Color valueColor) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.poppins(
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+            color: context.textMuted,
+          ),
         ),
-        children: [
-          TextSpan(
-            text: value,
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
             style: GoogleFonts.poppins(
-              fontSize: 11.5,
-              fontWeight: FontWeight.bold,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
               color: valueColor,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _buildSummaryDivider() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 4),
       width: 1,
-      height: 12,
+      height: 26,
       color: context.borderColor,
     );
+  }
+
+  String _formatCompactDateTime(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed == 'N/A') return 'N/A';
+    final dt = DateTime.tryParse(trimmed.replaceFirst(' ', 'T'));
+    if (dt == null) return trimmed;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
+    final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final min = dt.minute.toString().padLeft(2, '0');
+    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
+    return '${dt.day} ${months[dt.month - 1]}, $hour12:$min $ampm';
   }
 
   void _showLeadDetailsDialog(CrmLeadModel lead) {
@@ -1588,14 +1678,17 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     final sourceLabel = lead.leadSource.trim().isNotEmpty
         ? '${lead.leadSource[0].toUpperCase()}${lead.leadSource.substring(1)}'
         : 'N/A';
-    final remarksText =
-        (lead.remarks != null && lead.remarks!.trim().isNotEmpty)
-            ? lead.remarks!.trim()
+    final lastCallText =
+        (lead.lastCallDate != null && lead.lastCallDate!.trim().isNotEmpty)
+            ? lead.lastCallDate!.trim()
             : 'N/A';
     final nextCallText =
         (lead.nextCallDate != null && lead.nextCallDate!.trim().isNotEmpty)
             ? lead.nextCallDate!.trim()
             : 'N/A';
+    final uiNode = lead.rawJson?['ui'];
+    final nextCallIsPast =
+        uiNode is Map && (uiNode['next_call_is_past'] == true);
     final updatedText =
         (lead.updatedAt != null && lead.updatedAt!.trim().isNotEmpty)
             ? lead.updatedAt!.trim()
@@ -1613,35 +1706,37 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                 ? lead.leadMovedBy!.trim()
                 : null);
 
-    return Container(
+    return GestureDetector(
+      onTap: () => _showLeadDetailsDialog(lead),
+      child: Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: context.cardBg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: context.borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: context.isDark ? 0.25 : 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color:
+                Colors.black.withValues(alpha: context.isDark ? 0.25 : 0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Row 1 (Section 1): #Index #Code • Name + Status Pill
+            // 1. Header Row: #Index #Code • Name + Status Pill
             Row(
               children: [
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                   decoration: BoxDecoration(
                     color: context.surfaceBg,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: context.borderColor),
                   ),
                   child: Text(
                     "#$index",
@@ -1662,9 +1757,9 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                         TextSpan(
                           text: code,
                           style: GoogleFonts.poppins(
-                            fontSize: 13,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF10B981),
+                            color: const Color(0xFF059669),
                           ),
                         ),
                         TextSpan(
@@ -1677,7 +1772,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                         TextSpan(
                           text: customerName,
                           style: GoogleFonts.poppins(
-                            fontSize: 13,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                             color: context.textPrimary,
                           ),
@@ -1686,16 +1781,13 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
-                    color: statusCol.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: statusCol.withValues(alpha: 0.25),
-                    ),
+                    color: statusCol.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1710,10 +1802,11 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        lead.status,
+                        lead.status.toUpperCase(),
                         style: GoogleFonts.poppins(
-                          fontSize: 10,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w700,
+                          letterSpacing: 0.3,
                           color: statusCol,
                         ),
                       ),
@@ -1722,184 +1815,127 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 9),
+            const SizedBox(height: 10),
 
-            // Section 1: Phone + Verification + Dealer + Email + Car + Employment
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: context.surfaceBg,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: context.borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            // 2. Contact + OTP Verification + WhatsApp + Assignee Row
+            Row(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (lead.phone.isNotEmpty) {
+                      vm.makePhoneCall(lead.phone);
+                    }
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.phone_outlined,
-                        size: 14,
-                        color: Color(0xFF0284C7),
-                      ),
-                      const SizedBox(width: 6),
+                      Icon(Icons.phone_outlined,
+                          size: 14, color: context.accentBlue),
+                      const SizedBox(width: 5),
                       Text(
                         lead.phone.isNotEmpty ? lead.phone : 'N/A',
                         style: GoogleFonts.poppins(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: context.textPrimary,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (lead.isPhoneVerified != null) ...[
-                        const SizedBox(width: 5),
-                        Container(
-                          width: 15,
-                          height: 15,
-                          decoration: BoxDecoration(
-                            color: lead.isPhoneVerified!
-                                ? const Color(0xFFDCFCE7)
-                                : const Color(0xFFFEE2E2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            lead.isPhoneVerified! ? Icons.check : Icons.close,
-                            size: 10,
-                            color: lead.isPhoneVerified!
-                                ? const Color(0xFF16A34A)
-                                : const Color(0xFFEF4444),
-                          ),
-                        ),
-                      ],
-                      const Spacer(),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _openAssignLeadModal(lead),
-                        child: _buildCardTagChip(
-                          icon: Icons.person_outline,
-                          label: assignedName,
-                          bg: isUnassigned
-                              ? (context.isDark
-                                  ? const Color(0xFF7F1D1D)
-                                      .withValues(alpha: 0.3)
-                                  : const Color(0xFFFEF2F2))
-                              : (context.isDark
-                                  ? const Color(0xFF065F46)
-                                      .withValues(alpha: 0.3)
-                                  : const Color(0xFFF0FDF4)),
-                          border: isUnassigned
-                              ? const Color(0xFFFECACA)
-                              : const Color(0xFFBBF7D0),
-                          fg: isUnassigned
-                              ? const Color(0xFFDC2626)
-                              : const Color(0xFF059669),
-                        ),
                       ),
                     ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Divider(
-                      height: 1,
-                      color: context.borderColor,
+                ),
+                if (lead.isPhoneVerified != null) ...[
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: lead.isPhoneVerified! ? 'Verified' : 'Non-Verified',
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: lead.isPhoneVerified!
+                            ? const Color(0xFFDCFCE7)
+                            : const Color(0xFFFEE2E2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        lead.isPhoneVerified! ? Icons.check : Icons.close,
+                        size: 11,
+                        color: lead.isPhoneVerified!
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFFEF4444),
+                      ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      Icon(Icons.business_outlined,
-                          size: 13.5, color: context.textMuted),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          "Dealer: $dealerText",
-                          style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: context.textSecondary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (lead.city != null &&
-                          lead.city!.trim().isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Icon(Icons.location_on_outlined,
-                            size: 13, color: context.textMuted),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            lead.city!.trim(),
-                            style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: context.textSecondary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ],
+                ],
+                if (lead.phone.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => vm.openWhatsApp(lead.phone, lead.name),
+                    child: const Icon(
+                      Icons.chat_bubble_outline,
+                      size: 14,
+                      color: Color(0xFF059669),
+                    ),
                   ),
-                  const SizedBox(height: 5),
-                  Row(
-                    children: [
-                      Icon(Icons.mail_outline,
-                          size: 13.5, color: context.textMuted),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          emailText,
-                          style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: context.textSecondary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (lead.regNo != null &&
-                          lead.regNo!.trim().isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: context.cardBg,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: context.borderColor),
-                          ),
-                          child: Text(
-                            lead.regNo!.trim(),
-                            style: GoogleFonts.poppins(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: context.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+                ],
+                const Spacer(),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _openAssignLeadModal(lead),
+                  child: _buildCardTagChip(
+                    icon: Icons.person_outline,
+                    label: assignedName,
+                    bg: isUnassigned
+                        ? (context.isDark
+                            ? const Color(0xFF7F1D1D).withValues(alpha: 0.3)
+                            : const Color(0xFFFEF2F2))
+                        : (context.isDark
+                            ? const Color(0xFF065F46).withValues(alpha: 0.3)
+                            : const Color(0xFFECFDF5)),
+                    border: isUnassigned
+                        ? const Color(0xFFFECACA)
+                        : const Color(0xFFA7F3D0),
+                    fg: isUnassigned
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF059669),
                   ),
-                  if (lead.carName != null &&
-                      lead.carName!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 5),
+                ),
+              ],
+            ),
+
+            // Vehicle & RC Badge (matches Website car box + dark RC pill)
+            if ((lead.carName != null && lead.carName!.trim().isNotEmpty) ||
+                (lead.regNo != null && lead.regNo!.trim().isNotEmpty)) ...[
+              const SizedBox(height: 7),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: context.surfaceBg,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: context.borderColor),
+                ),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.directions_car_outlined,
-                            size: 13.5, color: Color(0xFF10B981)),
-                        const SizedBox(width: 6),
-                        Expanded(
+                            size: 13.5, color: Color(0xFF059669)),
+                        const SizedBox(width: 5),
+                        Flexible(
                           child: Text(
-                            lead.carName!.trim(),
+                            (lead.carName != null &&
+                                    lead.carName!.trim().isNotEmpty)
+                                ? lead.carName!.trim()
+                                : 'Vehicle Details',
                             style: GoogleFonts.poppins(
                               fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: context.textPrimary,
                             ),
                             maxLines: 1,
@@ -1908,304 +1944,371 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                         ),
                       ],
                     ),
+                    if (lead.regNo != null && lead.regNo!.trim().isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          "RC: ${lead.regNo!.trim().toUpperCase()}",
+                          style: GoogleFonts.poppins(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.4,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                   ],
-                  const SizedBox(height: 7),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      _buildCardTagChip(
-                        icon: Icons.work_outline,
-                        label: (lead.employmentType != null &&
-                                lead.employmentType!.trim().isNotEmpty)
-                            ? lead.employmentType!.trim()
-                            : 'N/A',
-                        bg: context.cardBg,
-                        border: context.borderColor,
-                        fg: context.textPrimary,
+                ),
+              ),
+            ],
+
+            // Dealer & Address Row (matches Website)
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(Icons.storefront_outlined,
+                    size: 13.5, color: context.textMuted),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    "Dealer: $dealerText",
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: context.textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (lead.city != null && lead.city!.trim().isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Icon(Icons.location_on_outlined,
+                      size: 13.5, color: context.textMuted),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    child: Text(
+                      lead.city!.trim(),
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: context.textSecondary,
                       ),
-                      _buildCardTagChip(
-                        label: secondaryProfileTag ?? 'N/A',
-                        bg: context.cardBg,
-                        border: context.borderColor,
-                        fg: context.textSecondary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+
+            if (emailText != 'N/A') ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(Icons.mail_outline,
+                      size: 13.5, color: context.textMuted),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      emailText,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: context.textSecondary,
                       ),
-                    ],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
-            ),
+            ],
+
             const SizedBox(height: 9),
 
-            // Section 2: Case Type, Loan Type, Source & Income / Req Loan
+            // 3. Unified Compact Tag Strip
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _buildCardTagChip(
+                  label: loanTypeDisplay,
+                  bg: context.isDark
+                      ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                      : const Color(0xFFEFF6FF),
+                  border: context.isDark
+                      ? const Color(0xFF1D4ED8)
+                      : const Color(0xFFDBEAFE),
+                  fg: context.accentBlue,
+                ),
+                if (lead.caseType != null && lead.caseType!.trim().isNotEmpty)
+                  _buildCardTagChip(
+                    icon: Icons.all_inclusive_rounded,
+                    label: lead.caseType!.trim(),
+                    bg: context.isDark
+                        ? const Color(0xFF065F46).withValues(alpha: 0.3)
+                        : const Color(0xFFECFDF5),
+                    border: const Color(0xFFD1FAE5),
+                    fg: const Color(0xFF059669),
+                  ),
+                if (lead.employmentType != null &&
+                    lead.employmentType!.trim().isNotEmpty)
+                  _buildCardTagChip(
+                    icon: Icons.work_outline,
+                    label: lead.employmentType!.trim(),
+                    bg: context.surfaceBg,
+                    border: context.borderColor,
+                    fg: context.textSecondary,
+                  ),
+                if (secondaryProfileTag != null)
+                  _buildCardTagChip(
+                    label: secondaryProfileTag,
+                    bg: context.surfaceBg,
+                    border: context.borderColor,
+                    fg: context.textSecondary,
+                  ),
+                if (sourceLabel != 'N/A')
+                  _buildCardTagChip(
+                    label: sourceLabel,
+                    bg: context.surfaceBg,
+                    border: context.borderColor,
+                    fg: context.textSecondary,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // 4. Unified Financial Highlight Strip (Single clean container)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
                 color: context.surfaceBg,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(11),
                 border: Border.all(color: context.borderColor),
               ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      if (lead.caseType != null &&
-                          lead.caseType!.trim().isNotEmpty)
-                        _buildCardTagChip(
-                          icon: Icons.all_inclusive_rounded,
-                          label: lead.caseType!.trim(),
-                          bg: context.isDark
-                              ? const Color(0xFF065F46).withValues(alpha: 0.3)
-                              : const Color(0xFFECFDF5),
-                          border: const Color(0xFFA7F3D0),
-                          fg: const Color(0xFF059669),
-                        ),
-                      _buildCardTagChip(
-                        label: loanTypeDisplay,
-                        bg: context.isDark
-                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
-                            : const Color(0xFFEFF6FF),
-                        border: context.isDark
-                            ? const Color(0xFF1D4ED8)
-                            : const Color(0xFFBFDBFE),
-                        fg: context.accentBlue,
-                      ),
-                      _buildCardTagChip(
-                        label: sourceLabel,
-                        bg: context.cardBg,
-                        border: context.borderColor,
-                        fg: context.textPrimary,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: context.cardBg,
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(color: context.borderColor),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "INCOME",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.4,
-                                  color: context.textSecondary,
-                                ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "MONTHLY INCOME",
+                              style: GoogleFonts.poppins(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                                color: context.textMuted,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _formatCurrency(lead.monthlyIncome),
-                                style: GoogleFonts.poppins(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: context.textPrimary,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _formatCurrency(lead.monthlyIncome),
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: context.textPrimary,
                               ),
-                            ],
-                          ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 10),
+                        width: 1,
+                        height: 28,
+                        color: context.borderColor,
+                      ),
                       Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: context.cardBg,
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(color: context.borderColor),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "REQ LOAN",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.4,
-                                  color: context.textSecondary,
-                                ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "REQUIRED LOAN",
+                              style: GoogleFonts.poppins(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                                color: context.textMuted,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _formatCurrency(lead.amount),
-                                style: GoogleFonts.poppins(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF059669),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _formatCurrency(lead.amount),
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: (lead.amount ?? 0) > 0
+                                    ? const Color(0xFF059669)
+                                    : context.textSecondary,
                               ),
-                            ],
-                          ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                   if (hasDisbursement) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: context.isDark
-                            ? const Color(0xFF10B981).withValues(alpha: 0.14)
-                            : const Color(0xFFECFDF5),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: context.isDark
-                              ? const Color(0xFF10B981).withValues(alpha: 0.35)
-                              : const Color(0xFFA7F3D0),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Divider(height: 1, color: context.borderColor),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          "DISBURSED AMOUNT",
+                          style: GoogleFonts.poppins(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.4,
+                            color: const Color(0xFF059669),
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "DISBURSEMENT AMOUNT",
-                            style: GoogleFonts.poppins(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF059669),
-                            ),
+                        Text(
+                          _formatCurrency(lead.disbursedAmount, decimals: true),
+                          style: GoogleFonts.poppins(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF059669),
                           ),
-                          Text(
-                            _formatCurrency(lead.disbursedAmount,
-                                decimals: true),
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF059669),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ],
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 9),
 
-            // Row 5: Call Logs & Updated Box
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: context.surfaceBg,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: context.borderColor),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "CALL LOGS",
-                          style: GoogleFonts.poppins(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.3,
-                            color: context.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "Last: $remarksText  |  Next: $nextCallText",
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: context.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+            // 5. Call Logs & Updated Footer (matches Website Last / Next dates + overdue highlight)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "UPDATED",
-                        style: GoogleFonts.poppins(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
-                          color: context.textSecondary,
+                      Text.rich(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        TextSpan(
+                          text: "Last: ",
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            color: context.textMuted,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: _formatCompactDateTime(lastCallText),
+                              style: GoogleFonts.poppins(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: context.textPrimary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        updatedText,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: context.textPrimary,
+                      Text.rich(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        TextSpan(
+                          text: "Next: ",
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            color: context.textMuted,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: _formatCompactDateTime(nextCallText),
+                              style: GoogleFonts.poppins(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: nextCallIsPast && nextCallText != 'N/A'
+                                    ? const Color(0xFFDC2626)
+                                    : context.accentBlue,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      "UPDATED",
+                      style: GoogleFonts.poppins(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.4,
+                        color: context.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 1.5),
+                    Text(
+                      updatedText,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
             const SizedBox(height: 10),
+            Divider(height: 1, color: context.borderColor),
+            const SizedBox(height: 10),
 
-            // Row 6: Action Buttons (Call, View, History, WhatsApp, Edit, Delete)
+            // 6. Action Buttons matching Website (Call/Status, Documents, History, Edit, Delete)
             Row(
               children: [
                 Expanded(
                   child: _buildActionBtn(
                     icon: Icons.call_outlined,
-                    bg: AppColors.primary,
-                    fg: Colors.white,
+                    tooltip: 'Call / Status',
+                    bg: context.isDark
+                        ? AppColors.primary.withValues(alpha: 0.22)
+                        : const Color(0xFFEFF6FF),
+                    fg: AppColors.primary,
+                    borderColor: context.isDark
+                        ? AppColors.primary.withValues(alpha: 0.45)
+                        : const Color(0xFFBFDBFE),
                     onTap: () => _showUpdateStatusDialog(lead),
                   ),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: _buildActionBtn(
-                    icon: Icons.menu_book_outlined,
+                    icon: Icons.folder_open_outlined,
+                    tooltip: 'View Lead Documents',
                     bg: const Color(0xFF0284C7),
                     fg: Colors.white,
-                    onTap: () => _showLeadDetailsDialog(lead),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _buildActionBtn(
-                    icon: Icons.history,
-                    bg: const Color(0xFFF1F5F9),
-                    fg: const Color(0xFF334155),
-                    borderColor: const Color(0xFFE2E8F0),
                     onTap: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => LeadTimelineScreen(lead: lead),
+                          builder: (_) => LeadDocumentsScreen(lead: lead),
                         ),
                       );
                     },
@@ -2214,10 +2317,19 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: _buildActionBtn(
-                    icon: Icons.chat_outlined,
-                    bg: const Color(0xFF059669),
-                    fg: Colors.white,
-                    onTap: () => vm.openWhatsApp(lead.phone, lead.name),
+                    icon: Icons.history_rounded,
+                    tooltip: 'Activity Timeline',
+                    bg: context.surfaceBg,
+                    fg: context.textSecondary,
+                    borderColor: context.borderColor,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => LeadTimelineScreen(lead: lead),
+                        ),
+                      );
+                    },
                   ),
                 ),
                 if (context
@@ -2322,6 +2434,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -2330,9 +2443,10 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     required Color bg,
     required Color fg,
     required VoidCallback onTap,
+    String? tooltip,
     Color? borderColor,
   }) {
-    return InkWell(
+    final button = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(9),
       child: Container(
@@ -2346,6 +2460,10 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
         child: Icon(icon, size: 17, color: fg),
       ),
     );
+    if (tooltip != null && tooltip.isNotEmpty) {
+      return Tooltip(message: tooltip, child: button);
+    }
+    return button;
   }
 
   Future<void> _openAssignLeadModal(CrmLeadModel lead) async {

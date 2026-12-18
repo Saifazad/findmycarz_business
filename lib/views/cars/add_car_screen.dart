@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -18,6 +19,7 @@ part 'add_car_manufacturer_model_part.dart';
 part 'add_car_body_color_part.dart';
 part 'add_car_sections_rules_part.dart';
 part 'add_car_features_media_seo_part.dart';
+part 'add_car_new_car_part.dart';
 
 class AddCarScreen extends StatefulWidget {
   final String carUid;
@@ -43,6 +45,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
   bool get _isEditMode =>
       widget.isEdit ||
       (widget.carUid != "#CARUID979" && widget.carUid.isNotEmpty);
+
+  bool get _isNewCar => _vehicleType.toLowerCase().contains('new');
 
   // Accordion Expand/Collapse States
   bool _seoMetadataExpanded = true;
@@ -228,6 +232,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
         _loadMasterRtoRules();
         _loadMasterTcsRules();
         _loadMasterHomeSections();
+        _loadCarsMetaOptions();
       }
     });
     if (_isEditMode) {
@@ -241,6 +246,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
   }
 
   Future<void> _refreshMasterData() async {
+    context.read<InventoryViewModel>().invalidateMasterCache();
     await Future.wait([
       _loadPublishingOptions(),
       _loadMasterBrands(),
@@ -250,6 +256,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
       _loadMasterRtoRules(),
       _loadMasterTcsRules(),
       _loadMasterHomeSections(),
+      _loadCarsMetaOptions(),
     ]);
     if (_isEditMode) {
       final apiId = widget.carApiId?.trim();
@@ -927,6 +934,36 @@ class _AddCarScreenState extends State<AddCarScreen> {
     return fallback;
   }
 
+  String _findNameById(
+      Map<String, String> idMap, String id, List<String> candidates) {
+    if (id.isEmpty) return '';
+    for (final entry in idMap.entries) {
+      if (entry.value == id && !entry.key.contains('::')) {
+        return candidates.firstWhere(
+          (c) => c.toLowerCase() == entry.key,
+          orElse: () => entry.key,
+        );
+      }
+    }
+    return '';
+  }
+
+  String _findModelNameById(String brandName, String modelId) {
+    if (brandName.isEmpty || modelId.isEmpty) return '';
+    final prefix = '${brandName.toLowerCase()}::';
+    final models = _modelsByManufacturer[brandName] ?? const <String>[];
+    for (final entry in _modelIdsByName.entries) {
+      if (entry.value == modelId && entry.key.startsWith(prefix)) {
+        final lowerName = entry.key.substring(prefix.length);
+        return models.firstWhere(
+          (m) => m.toLowerCase() == lowerName,
+          orElse: () => lowerName,
+        );
+      }
+    }
+    return '';
+  }
+
   void _applyCarDetail(Map<String, dynamic> data) {
     final merged = <String, dynamic>{};
     for (final nestedKey in const ['specifications', 'pricing', 'owner']) {
@@ -948,13 +985,35 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
     final carName =
         _pickField(merged, ['car_name', 'title', 'make_model', 'name']);
-    final brand = _pickField(merged, ['brand', 'make', 'manufacturer']);
-    final model = _pickField(merged, ['model', 'model_name']);
-    final rcNum = _pickField(
-        merged, ['rc_number', 'registration_number', 'reg_no', 'reg_number']);
+    final rawBrandName = _pickField(
+        merged, ['brand', 'make', 'manufacturer', 'brand_name', 'maker_name']);
+    final rawModelName = _pickField(
+        merged, ['model', 'model_name', 'brand_model', 'maker_model']);
+    final rcNum = _pickField(merged, [
+      'rc_number',
+      'registration_number',
+      'license_plate',
+      'reg_no',
+      'reg_number',
+    ]).toUpperCase();
     final owner = _pickField(merged, ['owner_name', 'seller_name']);
-    final year = _pickField(
+    String year = _pickField(
         merged, ['make_year', 'year', 'model_year', 'manufacturing_year']);
+    if (year.isEmpty) {
+      final rawDateForYear = _pickField(merged, [
+        'manufacturing_date',
+        'manufacturing_date_formatted',
+        'registration_date',
+        'reg_date',
+      ]);
+      if (rawDateForYear.isNotEmpty) {
+        year = RegExp(r'\b(19|20)\d{2}\b')
+                .firstMatch(rawDateForYear)
+                ?.group(0) ??
+            RegExp(r'\d{4}').firstMatch(rawDateForYear)?.group(0) ??
+            '';
+      }
+    }
     final price = _pickField(merged, [
       'used_price',
       'asking_price',
@@ -969,13 +1028,10 @@ class _AddCarScreenState extends State<AddCarScreen> {
         _pickField(merged, ['km_driven', 'kms_driven', 'driven', 'odometer']);
     final desc = _pickField(merged, ['description', 'remarks', 'notes']);
 
-    if (carName.isNotEmpty) {
-      _carNameCtrl.text = carName;
-    } else if (brand.isNotEmpty || model.isNotEmpty) {
-      _carNameCtrl.text = [brand, model].where((e) => e.isNotEmpty).join(' ');
-    }
     if (rcNum.isNotEmpty) _rcNumberCtrl.text = rcNum;
-    if (owner.isNotEmpty) _ownerNameCtrl.text = owner;
+    if (owner.isNotEmpty && owner.toUpperCase() != 'DUMMY') {
+      _ownerNameCtrl.text = owner;
+    }
     if (year.isNotEmpty) _makeYearCtrl.text = year;
     if (price.isNotEmpty) _askingPriceCtrl.text = price;
     if (discount.isNotEmpty) _discountCtrl.text = discount;
@@ -983,19 +1039,34 @@ class _AddCarScreenState extends State<AddCarScreen> {
     if (km.isNotEmpty) _kmDrivenCtrl.text = km;
     if (desc.isNotEmpty) _descriptionCtrl.text = desc;
 
+    String cleanNumeric(String val) {
+      final stripped = val.replaceAll(RegExp(r'[^0-9.]'), '');
+      return stripped.replaceFirst(RegExp(r'\.00$'), '');
+    }
+
     final engineCc = _pickField(merged, ['engine_cc', 'cubic_capacity', 'cc']);
     final grossWt = _pickField(merged, ['gross_weight']);
     final unladenWt = _pickField(merged, ['unladen_weight']);
     final cylinders = _pickField(merged, ['cylinders', 'no_of_cylinders']);
     final insComp = _pickField(merged, ['insurance_company', 'insurer']);
-    final policyNo =
-        _pickField(merged, ['policy_number', 'insurance_policy_no']);
+    final policyNo = _pickField(
+        merged, ['policy_number', 'insurance_policy', 'insurance_policy_no']);
     final engineNo = _pickField(merged, ['engine_number', 'engine_no']);
     final chassisNo = _pickField(merged, ['chassis_number', 'chassis_no']);
-    final financer = _pickField(merged, ['financer', 'financier']);
-    if (engineCc.isNotEmpty) _engineCcCtrl.text = engineCc;
-    if (grossWt.isNotEmpty) _grossWeightCtrl.text = grossWt;
-    if (unladenWt.isNotEmpty) _unladenWeightCtrl.text = unladenWt;
+    final financer =
+        _pickField(merged, ['financer', 'financier', 'hypothecated_to']);
+    if (engineCc.isNotEmpty) {
+      final cleaned = cleanNumeric(engineCc);
+      _engineCcCtrl.text = cleaned.isNotEmpty ? cleaned : engineCc;
+    }
+    if (grossWt.isNotEmpty) {
+      final cleaned = cleanNumeric(grossWt);
+      _grossWeightCtrl.text = cleaned.isNotEmpty ? cleaned : grossWt;
+    }
+    if (unladenWt.isNotEmpty) {
+      final cleaned = cleanNumeric(unladenWt);
+      _unladenWeightCtrl.text = cleaned.isNotEmpty ? cleaned : unladenWt;
+    }
     if (cylinders.isNotEmpty) _cylindersCtrl.text = cylinders;
     if (insComp.isNotEmpty) _insuranceCompanyCtrl.text = insComp;
     if (policyNo.isNotEmpty) _policyNumberCtrl.text = policyNo;
@@ -1003,11 +1074,13 @@ class _AddCarScreenState extends State<AddCarScreen> {
     if (chassisNo.isNotEmpty) _chassisNumberCtrl.text = chassisNo;
     if (financer.isNotEmpty) _financerCtrl.text = financer;
 
-    final fitness = _pickField(merged, ['fitness_valid_upto']);
+    final fitness = _pickField(merged,
+        ['fitness_valid_upto', 'fit_up_to', 'fitness_certificate_validity']);
     final regDate = _pickField(merged, ['registration_date', 'reg_date']);
     final insExp =
         _pickField(merged, ['insurance_expiry', 'insurance_valid_upto']);
-    final pucc = _pickField(merged, ['pucc_valid_upto', 'puc_valid_upto']);
+    final pucc =
+        _pickField(merged, ['pucc_valid_upto', 'pucc_upto', 'puc_valid_upto']);
     if (fitness.isNotEmpty) _fitnessValidUptoCtrl.text = fitness;
     if (regDate.isNotEmpty) _registrationDateCtrl.text = regDate;
     if (insExp.isNotEmpty) _insuranceExpiryCtrl.text = insExp;
@@ -1022,58 +1095,80 @@ class _AddCarScreenState extends State<AddCarScreen> {
     if (metaKeywords.isNotEmpty) _metaKeywordsCtrl.text = metaKeywords;
     if (metaDesc.isNotEmpty) _metaDescriptionCtrl.text = metaDesc;
 
-    if (brand.isNotEmpty) {
-      final matchedBrand = _matchDropdown(brand, _manufacturers, brand);
-      if (!_manufacturers.contains(matchedBrand)) {
-        _manufacturers.insert(0, matchedBrand);
+    String brandId = '';
+    for (final key in const ['brand', 'make', 'manufacturer']) {
+      final rawBrand = data[key];
+      if (rawBrand is Map && rawBrand['id'] != null) {
+        brandId = rawBrand['id'].toString().trim();
+        break;
       }
-      _selectedManufacturer = matchedBrand;
-      String brandId = '';
-      for (final key in const ['brand', 'make', 'manufacturer']) {
-        final rawBrand = data[key];
-        if (rawBrand is Map && rawBrand['id'] != null) {
-          brandId = rawBrand['id'].toString().trim();
+    }
+    if (brandId.isEmpty) {
+      brandId = _pickField(
+          merged, ['matched_brand_id', 'brand_id', 'manufacturer_id']);
+    }
+
+    String resolvedBrand = _findNameById(_brandIdsByName, brandId, _manufacturers);
+    if (resolvedBrand.isEmpty && rawBrandName.isNotEmpty) {
+      resolvedBrand = _matchDropdown(rawBrandName, _manufacturers, rawBrandName);
+    }
+
+    String resolvedModel = '';
+    if (resolvedBrand.isNotEmpty) {
+      if (!_manufacturers.contains(resolvedBrand)) {
+        _manufacturers.insert(0, resolvedBrand);
+      }
+      _selectedManufacturer = resolvedBrand;
+      if (brandId.isNotEmpty) {
+        _brandIdsByName[resolvedBrand.toLowerCase()] = brandId;
+      }
+      String modelId = '';
+      for (final key in const ['model', 'car_model']) {
+        final rawModel = data[key];
+        if (rawModel is Map && rawModel['id'] != null) {
+          modelId = rawModel['id'].toString().trim();
           break;
         }
       }
-      if (brandId.isEmpty) {
-        brandId = _pickField(data, ['brand_id', 'manufacturer_id']);
+      if (modelId.isEmpty) {
+        modelId = _pickField(merged, ['matched_model_id', 'model_id']);
       }
-      if (brandId.isNotEmpty) {
-        _brandIdsByName[matchedBrand.toLowerCase()] = brandId;
-      }
-      if (model.isNotEmpty) {
+      resolvedModel = _findModelNameById(_selectedManufacturer, modelId);
+      if (resolvedModel.isEmpty && rawModelName.isNotEmpty) {
         final models = _modelsByManufacturer[_selectedManufacturer] ?? [];
-        final matchedModel = _matchDropdown(model, models, model);
-        if (!models.contains(matchedModel)) {
+        resolvedModel = _matchDropdown(rawModelName, models, rawModelName);
+      }
+      if (resolvedModel.isNotEmpty) {
+        final models = _modelsByManufacturer[_selectedManufacturer] ?? [];
+        if (!models.contains(resolvedModel)) {
           _modelsByManufacturer[_selectedManufacturer] = [
-            matchedModel,
+            resolvedModel,
             ...models
           ];
         }
-        _selectedModel = matchedModel;
-        String modelId = '';
-        for (final key in const ['model', 'car_model']) {
-          final rawModel = data[key];
-          if (rawModel is Map && rawModel['id'] != null) {
-            modelId = rawModel['id'].toString().trim();
-            break;
-          }
-        }
-        if (modelId.isEmpty) {
-          modelId = _pickField(data, ['model_id']);
-        }
+        _selectedModel = resolvedModel;
         if (modelId.isNotEmpty) {
           _modelIdsByName[
-                  '${_selectedManufacturer.toLowerCase()}::${matchedModel.toLowerCase()}'] =
+                  '${_selectedManufacturer.toLowerCase()}::${resolvedModel.toLowerCase()}'] =
               modelId;
-          _modelIdsByName[matchedModel.toLowerCase()] = modelId;
+          _modelIdsByName[resolvedModel.toLowerCase()] = modelId;
         }
       }
       _loadModelsForBrand(
         _selectedManufacturer,
         explicitBrandId: brandId.isNotEmpty ? brandId : null,
       );
+    }
+
+    if (carName.isNotEmpty) {
+      _carNameCtrl.text = carName;
+    } else {
+      final displayBrand = resolvedBrand.isNotEmpty ? resolvedBrand : rawBrandName;
+      final displayModel = resolvedModel.isNotEmpty ? resolvedModel : rawModelName;
+      if (displayBrand.isNotEmpty || displayModel.isNotEmpty) {
+        _carNameCtrl.text =
+            [displayBrand, displayModel].where((e) => e.isNotEmpty).join(' ');
+      }
     }
 
     final locName = _pickField(data, [
@@ -1241,20 +1336,50 @@ class _AddCarScreenState extends State<AddCarScreen> {
       _vehicleType = addAndMatchOption(label, _vehicleTypes, _vehicleType);
     }
 
-    final trans =
+    String trans =
         _pickField(merged, ['transmission', 'gear_type', 'gearbox_type']);
+    if (trans.isEmpty &&
+        (merged.containsKey('license_plate') ||
+            merged.containsKey('request_id') ||
+            merged['brand_model'] != null)) {
+      final transSource =
+          _pickField(merged, ['brand_model', 'variant_name', 'model'])
+              .toUpperCase();
+      trans = RegExp(
+                  r'(AMT|AUTOMATIC| AT |^AT | AT$|CVT|DCT|DSG|TIPTRONIC)')
+              .hasMatch(transSource)
+          ? 'Automatic'
+          : 'Manual';
+    }
     if (trans.isNotEmpty) {
       _transmission =
           addAndMatchOption(trans, _transmissionOptions, _transmission);
     }
 
-    final fuel = _pickField(merged, ['fuel_type', 'fuel']);
+    String fuel = _pickField(merged, ['fuel_type', 'fuel']);
     if (fuel.isNotEmpty) {
+      if (fuel.toUpperCase().contains('PETROL') &&
+          fuel.toUpperCase().contains('CNG')) {
+        fuel = 'Petrol+CNG';
+      }
       _fuelType = addAndMatchOption(fuel, _fuelOptions, _fuelType);
     }
 
-    final own = _pickField(merged, ['ownership', 'owner_type', 'owner_number']);
+    String own = _pickField(
+        merged, ['ownership', 'owner_type', 'owner_number', 'owner_count']);
     if (own.isNotEmpty) {
+      final ownNum = int.tryParse(own.trim());
+      if (ownNum != null) {
+        if (ownNum == 1) {
+          own = '1st Owner';
+        } else if (ownNum == 2) {
+          own = '2nd Owner';
+        } else if (ownNum == 3) {
+          own = '3rd Owner';
+        } else {
+          own = '${ownNum}th Owner';
+        }
+      }
       _ownership = addAndMatchOption(own, _ownershipOptions, _ownership);
     }
 
@@ -1263,38 +1388,81 @@ class _AddCarScreenState extends State<AddCarScreen> {
       _rcStatus = addAndMatchOption(rcSt, _rcStatusOptions, _rcStatus);
     }
 
-    final seats = _pickField(merged, ['seating_capacity', 'seats']);
+    String seats = _pickField(merged, ['seating_capacity', 'seats']);
     if (seats.isNotEmpty) {
+      final seatNum = int.tryParse(seats.trim());
+      if (seatNum != null) {
+        seats = '$seatNum Seater';
+      }
       _seatingCapacity =
           addAndMatchOption(seats, _seatingOptions, _seatingCapacity);
     }
 
-    final rto = _pickField(merged, ['rto_code', 'rto']);
+    String rto = _pickField(merged, ['rto_code', 'rto']);
     if (rto.isNotEmpty) {
       _rtoCode = addAndMatchOption(rto, _rtoOptions, _rtoCode);
+    } else {
+      final rtoNameRaw = _pickField(merged, ['rto_name']);
+      final plateMatch = RegExp(r'^([A-Z]{2})[- ]?(\d{2})')
+          .firstMatch(rcNum.replaceAll(RegExp(r'\s+'), '').toUpperCase());
+      if (plateMatch != null) {
+        final hyphenPrefix = '${plateMatch.group(1)}-${plateMatch.group(2)}';
+        final plainPrefix = '${plateMatch.group(1)}${plateMatch.group(2)}';
+        final existingByPrefix = _rtoOptions.firstWhere(
+          (opt) {
+            final u = opt.toUpperCase();
+            return u.startsWith(hyphenPrefix) || u.startsWith(plainPrefix);
+          },
+          orElse: () => '',
+        );
+        if (existingByPrefix.isNotEmpty) {
+          _rtoCode = existingByPrefix;
+        } else {
+          final city = rtoNameRaw.split(',').first.trim();
+          final label = city.isNotEmpty ? '$hyphenPrefix ($city)' : hyphenPrefix;
+          if (!_rtoOptions.contains(label)) {
+            _rtoOptions.insert(_rtoOptions.isNotEmpty ? 1 : 0, label);
+          }
+          _rtoCode = label;
+        }
+      } else if (rtoNameRaw.isNotEmpty) {
+        _rtoCode = addAndMatchOption(rtoNameRaw, _rtoOptions, _rtoCode);
+      }
     }
 
-    final bodyType = _pickField(merged, ['body_type', 'body_type_name']);
-    if (bodyType.isNotEmpty) {
+    final rawBt = merged['body_type'];
+    final btId = rawBt is Map && rawBt['id'] != null
+        ? rawBt['id'].toString().trim()
+        : _pickField(merged, ['matched_body_type_id', 'body_type_id']);
+    final btNameById = _findNameById(_bodyTypeIdsByName, btId, _bodyTypes);
+    final bodyTypeRaw = _pickField(merged, ['body_type', 'body_type_name']);
+    final resolvedBodyType =
+        btNameById.isNotEmpty ? btNameById : bodyTypeRaw;
+    if (resolvedBodyType.isNotEmpty) {
       _selectedBodyType =
-          addAndMatchOption(bodyType, _bodyTypes, _selectedBodyType);
-      final rawBt = merged['body_type'];
-      final btId = rawBt is Map && rawBt['id'] != null
-          ? rawBt['id'].toString().trim()
-          : _pickField(merged, ['body_type_id']);
+          addAndMatchOption(resolvedBodyType, _bodyTypes, _selectedBodyType);
       if (btId.isNotEmpty) {
         _bodyTypeIdsByName[_selectedBodyType.toLowerCase()] = btId;
       }
     }
 
-    final colorName =
-        _pickField(merged, ['color', 'exterior_color', 'color_name']);
+    final rawColor = merged['color'];
+    final cId = rawColor is Map && rawColor['id'] != null
+        ? rawColor['id'].toString().trim()
+        : _pickField(merged, ['matched_color_id', 'color_id']);
+    final colorNames = _exteriorColors
+        .map((e) => e['name']?.toString() ?? '')
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final cNameById = _findNameById(_colorIdsByName, cId, colorNames);
+    final colorName = cNameById.isNotEmpty
+        ? cNameById
+        : _pickField(merged, ['color', 'exterior_color', 'color_name']);
     if (colorName.isNotEmpty) {
-      final matchedColor =
-          _exteriorColors.map((e) => e['name']?.toString() ?? '').firstWhere(
-                (n) => n.toLowerCase() == colorName.toLowerCase(),
-                orElse: () => colorName,
-              );
+      final matchedColor = colorNames.firstWhere(
+        (n) => n.toLowerCase() == colorName.toLowerCase(),
+        orElse: () => colorName,
+      );
       if (!_exteriorColors.any((e) => e['name'] == matchedColor)) {
         final colorVal = _parseColorValue('', matchedColor);
         _exteriorColors.insert(0, {
@@ -1304,10 +1472,6 @@ class _AddCarScreenState extends State<AddCarScreen> {
         });
       }
       _selectedExteriorColor = matchedColor;
-      final rawColor = merged['color'];
-      final cId = rawColor is Map && rawColor['id'] != null
-          ? rawColor['id'].toString().trim()
-          : _pickField(merged, ['color_id']);
       if (cId.isNotEmpty) {
         _colorIdsByName[matchedColor.toLowerCase()] = cId;
       }
@@ -1336,6 +1500,32 @@ class _AddCarScreenState extends State<AddCarScreen> {
         for (final f in parsedFeatures) {
           if (!_featuresList.contains(f)) {
             _featuresList.insert(0, f);
+          }
+        }
+      }
+    }
+
+    final rawSpecs = merged['technical_specifications'];
+    if (rawSpecs is List && rawSpecs.isNotEmpty) {
+      for (final s in rawSpecs) {
+        if (s is Map) {
+          final specId =
+              (s['spec_id'] ?? s['technical_specification_id'] ?? s['id'] ?? '')
+                  .toString()
+                  .trim();
+          final specName = (s['name'] ?? s['label'] ?? '').toString().trim();
+          final specVal = (s['value'] ?? '').toString().trim();
+          if (specId.isNotEmpty) {
+            if (!_selectedNewCarSpecIds.contains(specId)) {
+              _selectedNewCarSpecIds.add(specId);
+            }
+            _newCarSpecValueCtrls[specId]?.dispose();
+            _newCarSpecValueCtrls[specId] =
+                TextEditingController(text: specVal);
+            if (specName.isNotEmpty &&
+                !_newCarTechSpecMasters.any((m) => m['id'] == specId)) {
+              _newCarTechSpecMasters.add({'id': specId, 'name': specName});
+            }
           }
         }
       }
@@ -1425,6 +1615,17 @@ class _AddCarScreenState extends State<AddCarScreen> {
   String _ownership = "Select Ownership";
   String _transmission = "Select...";
   String _fuelType = "Select...";
+
+  // New Car Mode: Fuel Masters, Variants & Technical Specs State
+  final List<Map<String, String>> _newCarFuelMasters = [];
+  final List<Map<String, String>> _newCarTechSpecMasters = [];
+  final List<String> _selectedNewCarFuelIds = [];
+  final Map<String, TextEditingController> _newCarFuelMileageCtrls = {};
+  final Map<String, List<_NewCarVariantRow>> _newCarVariantsByFuel = {};
+  final List<String> _selectedNewCarSpecIds = [];
+  final Map<String, TextEditingController> _newCarSpecValueCtrls = {};
+  final TextEditingController _newCarFuelSearchCtrl = TextEditingController();
+  final TextEditingController _newCarSpecSearchCtrl = TextEditingController();
 
   // Image Upload list
   final List<String> _uploadedImages = [];
@@ -1564,12 +1765,29 @@ class _AddCarScreenState extends State<AddCarScreen> {
     _editTcsAbovePriceCtrl.dispose();
     _editTcsPercentageCtrl.dispose();
     _scheduleCtrl.dispose();
+    _newCarFuelSearchCtrl.dispose();
+    _newCarSpecSearchCtrl.dispose();
+    for (final c in _newCarFuelMileageCtrls.values) {
+      c.dispose();
+    }
+    for (final rows in _newCarVariantsByFuel.values) {
+      for (final r in rows) {
+        r.dispose();
+      }
+    }
+    for (final c in _newCarSpecValueCtrls.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _fetchRcDetails() async {
     if (_isFetchingRc) return;
-    final rc = _rcNumberCtrl.text.trim();
+    final rc =
+        _rcNumberCtrl.text.trim().replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    if (_rcNumberCtrl.text != rc) {
+      _rcNumberCtrl.text = rc;
+    }
     if (rc.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1588,7 +1806,49 @@ class _AddCarScreenState extends State<AddCarScreen> {
           await context.read<InventoryViewModel>().verifyRcDetails(rc);
       if (!mounted) return;
       if (detail != null && detail.isNotEmpty) {
-        setState(() => _applyCarDetail(detail));
+        setState(() {
+          _applyCarDetail(detail);
+          _syncAutoSlug();
+        });
+
+        final brandId = _pickField(
+            detail, ['matched_brand_id', 'brand_id', 'manufacturer_id']);
+        final modelId = _pickField(detail, ['matched_model_id', 'model_id']);
+        final rawModel =
+            _pickField(detail, ['brand_model', 'model', 'model_name']);
+        if (_selectedManufacturer != "Select" &&
+            _selectedManufacturer.isNotEmpty) {
+          await _loadModelsForBrand(
+            _selectedManufacturer,
+            explicitBrandId: brandId.isNotEmpty ? brandId : null,
+          );
+          if (mounted && (modelId.isNotEmpty || rawModel.isNotEmpty)) {
+            setState(() {
+              final models =
+                  _modelsByManufacturer[_selectedManufacturer] ?? const [];
+              String resolvedModel =
+                  _findModelNameById(_selectedManufacturer, modelId);
+              if (resolvedModel.isEmpty && rawModel.isNotEmpty) {
+                resolvedModel = _matchDropdown(rawModel, models, '');
+              }
+              if (resolvedModel.isNotEmpty) {
+                _selectedModel = resolvedModel;
+                if (modelId.isNotEmpty) {
+                  _modelIdsByName[
+                          '${_selectedManufacturer.toLowerCase()}::${resolvedModel.toLowerCase()}'] =
+                      modelId;
+                  _modelIdsByName[resolvedModel.toLowerCase()] = modelId;
+                }
+                if (_pickField(detail, ['car_name']).isEmpty) {
+                  _carNameCtrl.text =
+                      '$_selectedManufacturer $resolvedModel';
+                  _syncAutoSlug();
+                }
+              }
+            });
+          }
+        }
+
         messenger.showSnackBar(
           const SnackBar(
             content:
@@ -1701,33 +1961,72 @@ class _AddCarScreenState extends State<AddCarScreen> {
     }
   }
 
+  bool _hasValidNewCarFuelVariants() {
+    if (_selectedNewCarFuelIds.isEmpty) return false;
+    for (final ftId in _selectedNewCarFuelIds) {
+      final rows = _newCarVariantsByFuel[ftId];
+      if (rows == null || rows.isEmpty) return false;
+      for (final row in rows) {
+        if (row.nameCtrl.text.trim().isEmpty) return false;
+        final p =
+            double.tryParse(row.priceCtrl.text.replaceAll(',', '').trim()) ?? 0;
+        if (p <= 0) return false;
+      }
+    }
+    return true;
+  }
+
+  void _syncAutoSlug() {
+    if (_isEditMode) return;
+    final cleanUid =
+        widget.carUid.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final nameSlug = _carNameCtrl.text
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final prefix = _isNewCar ? 'new' : 'used';
+    final parts = [
+      prefix,
+      if (nameSlug.isNotEmpty) nameSlug,
+      if (cleanUid.isNotEmpty) cleanUid,
+    ];
+    _permanentUrlSlugCtrl.text = parts.join('-');
+  }
+
   String? _validateStep(int step) {
     switch (step) {
       case 0:
         if (_carNameCtrl.text.trim().isEmpty) {
           return "Please enter Car name.";
         }
-        if (_ownership.trim().isEmpty || _ownership.startsWith("Select")) {
+        if (!_isNewCar &&
+            (_ownership.trim().isEmpty || _ownership.startsWith("Select"))) {
           return "Please select Ownership.";
         }
         if (_makeYearCtrl.text.trim().isEmpty) {
           return "Please enter Make year.";
         }
-        if (_fuelType.trim().isEmpty || _fuelType.startsWith("Select")) {
+        if (!_isNewCar &&
+            (_fuelType.trim().isEmpty || _fuelType.startsWith("Select"))) {
           return "Please select Fuel type.";
         }
-        if (_transmission.trim().isEmpty ||
-            _transmission.startsWith("Select")) {
+        if (!_isNewCar &&
+            (_transmission.trim().isEmpty ||
+                _transmission.startsWith("Select"))) {
           return "Please select Transmission.";
         }
         return null;
       case 1:
+        if (_isNewCar) {
+          return _getNewCarFuelVariantsError();
+        }
         if (_rtoCode.trim().isEmpty || _rtoCode.startsWith("Select")) {
           return "Please select RTO code.";
         }
         return null;
       case 2:
-        if (_askingPriceCtrl.text.trim().isEmpty) {
+        if (!_isNewCar && _askingPriceCtrl.text.trim().isEmpty) {
           return "Please enter Asking price.";
         }
         if (_descriptionCtrl.text.trim().isEmpty) {
@@ -1762,6 +2061,13 @@ class _AddCarScreenState extends State<AddCarScreen> {
     final err = _validateStep(_currentStep);
     if (err != null) {
       setState(() => _validatedSteps.add(_currentStep));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err),
+          backgroundColor: const Color(0xFFDC2626),
+          duration: const Duration(seconds: 2),
+        ),
+      );
       return;
     }
     if (_currentStep < 6) {
@@ -1865,8 +2171,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
           : _extractTaggedId(_selectedLocationWithId);
 
       final fields = <String, dynamic>{
-        'vehicle_type':
-            _vehicleType.toLowerCase().contains('new') ? 'new' : 'used',
+        'vehicle_type': _isNewCar ? 'new' : 'used',
         'car_name': _carNameCtrl.text.trim(),
         'title': _carNameCtrl.text.trim(),
         if (brandId.isNotEmpty) 'brand_id': brandId,
@@ -1874,37 +2179,74 @@ class _AddCarScreenState extends State<AddCarScreen> {
         if (modelId.isNotEmpty) 'model_id': modelId,
         if (_selectedModel != "Select" && _selectedModel != "Select Model")
           'model': _selectedModel,
-        'registration_number': _rcNumberCtrl.text.trim(),
-        'owner_name': _ownerNameCtrl.text.trim(),
         'make_year': _cleanNumber(_makeYearCtrl.text),
-        'used_price': _cleanNumber(_askingPriceCtrl.text),
-        'price': _cleanNumber(_askingPriceCtrl.text),
-        'discount': _cleanNumber(_discountCtrl.text),
-        'mileage': _cleanNumber(_mileageCtrl.text),
-        'driven': _cleanNumber(_kmDrivenCtrl.text),
         'description': _descriptionCtrl.text.trim(),
-        'cubic_capacity': _cleanNumber(_engineCcCtrl.text),
-        'gross_weight': _cleanNumber(_grossWeightCtrl.text),
-        'unladen_weight': _cleanNumber(_unladenWtCtrlOrEmpty()),
-        'cylinders': _cleanNumber(_cylindersCtrl.text),
-        'insurance_company': _insuranceCompanyCtrl.text.trim(),
-        'policy_number': _policyNumberCtrl.text.trim(),
-        'engine_no': _engineNumberCtrl.text.trim(),
-        'chassis_no': _chassisNumberCtrl.text.trim(),
-        'financer': _financerCtrl.text.trim(),
-        'fitness_valid_upto': _fitnessValidUptoCtrl.text.trim(),
-        'registration_date': _registrationDateCtrl.text.trim(),
-        'insurance_expiry': _insuranceExpiryCtrl.text.trim(),
-        'pucc_valid_upto': _puccValidUptoCtrl.text.trim(),
         'car_status': _status.trim().toLowerCase(),
-        if (!_ownership.startsWith('Select')) 'ownership': _ownership,
-        if (!_fuelType.startsWith('Select')) 'fuel_type': _fuelType,
-        if (!_transmission.startsWith('Select')) 'gearbox_type': _transmission,
-        if (!_rtoCode.startsWith('Select')) 'rto': _rtoCode,
-        if (seatsNum.isNotEmpty) 'seats': seatsNum,
-        if (!_rcStatus.startsWith('Select')) 'rc_status': _rcStatus,
-        if (bodyTypeId.isNotEmpty) 'body_type_id': bodyTypeId,
-        if (_selectedBodyType != "Select") 'body_type': _selectedBodyType,
+        if (!_isNewCar) ...{
+          'registration_number': _rcNumberCtrl.text.trim(),
+          'owner_name': _ownerNameCtrl.text.trim(),
+          'used_price': _cleanNumber(_askingPriceCtrl.text),
+          'price': _cleanNumber(_askingPriceCtrl.text),
+          'discount': _cleanNumber(_discountCtrl.text),
+          'mileage': _cleanNumber(_mileageCtrl.text),
+          'driven': _cleanNumber(_kmDrivenCtrl.text),
+          'cubic_capacity': _cleanNumber(_engineCcCtrl.text),
+          'gross_weight': _cleanNumber(_grossWeightCtrl.text),
+          'unladen_weight': _cleanNumber(_unladenWtCtrlOrEmpty()),
+          'cylinders': _cleanNumber(_cylindersCtrl.text),
+          'insurance_company': _insuranceCompanyCtrl.text.trim(),
+          'policy_number': _policyNumberCtrl.text.trim(),
+          'engine_no': _engineNumberCtrl.text.trim(),
+          'chassis_no': _chassisNumberCtrl.text.trim(),
+          'financer': _financerCtrl.text.trim(),
+          'fitness_valid_upto': _fitnessValidUptoCtrl.text.trim(),
+          'registration_date': _registrationDateCtrl.text.trim(),
+          'insurance_expiry': _insuranceExpiryCtrl.text.trim(),
+          'pucc_valid_upto': _puccValidUptoCtrl.text.trim(),
+          if (!_ownership.startsWith('Select')) 'ownership': _ownership,
+          if (!_fuelType.startsWith('Select')) 'fuel_type': _fuelType,
+          if (!_transmission.startsWith('Select')) 'gearbox_type': _transmission,
+          if (!_rtoCode.startsWith('Select')) 'rto': _rtoCode,
+          if (seatsNum.isNotEmpty) 'seats': seatsNum,
+          if (!_rcStatus.startsWith('Select')) 'rc_status': _rcStatus,
+          if (bodyTypeId.isNotEmpty) 'body_type_id': bodyTypeId,
+          if (_selectedBodyType != "Select") 'body_type': _selectedBodyType,
+        },
+        if (_isNewCar && _selectedNewCarFuelIds.isNotEmpty) ...{
+          'fuel_types[]': List<String>.from(_selectedNewCarFuelIds),
+          for (final ftId in _selectedNewCarFuelIds) ...{
+            'fuel_values[$ftId][mileage]':
+                _cleanNumber(_newCarFuelMileageCtrls[ftId]?.text ?? '0').isEmpty
+                    ? '0'
+                    : _cleanNumber(_newCarFuelMileageCtrls[ftId]?.text ?? '0'),
+            if ((_newCarVariantsByFuel[ftId] ?? const []).isNotEmpty) ...{
+              'fuel_variant_name[$ftId][]': _newCarVariantsByFuel[ftId]!
+                  .map((r) => r.nameCtrl.text.trim())
+                  .toList(),
+              'fuel_variant_price[$ftId][]': _newCarVariantsByFuel[ftId]!
+                  .map((r) => _cleanNumber(r.priceCtrl.text).isEmpty
+                      ? '0'
+                      : _cleanNumber(r.priceCtrl.text))
+                  .toList(),
+              'fuel_variant_insurance_price[$ftId][]':
+                  _newCarVariantsByFuel[ftId]!
+                      .map((r) => _cleanNumber(r.insuranceCtrl.text).isEmpty
+                          ? '0'
+                          : _cleanNumber(r.insuranceCtrl.text))
+                      .toList(),
+              'fuel_variant_tcs_price[$ftId][]': _newCarVariantsByFuel[ftId]!
+                  .map((r) => _cleanNumber(r.tcsCtrl.text).isEmpty
+                      ? '0'
+                      : _cleanNumber(r.tcsCtrl.text))
+                  .toList(),
+            },
+          },
+        },
+        if (_isNewCar && _selectedNewCarSpecIds.isNotEmpty)
+          for (final specId in _selectedNewCarSpecIds)
+            if ((_newCarSpecValueCtrls[specId]?.text.trim() ?? '').isNotEmpty)
+              'selected_spec_value[$specId]':
+                  _newCarSpecValueCtrls[specId]!.text.trim(),
         if (colorId.isNotEmpty) 'color_id': colorId,
         if (_selectedExteriorColor != "Select") 'color': _selectedExteriorColor,
         if (featureValues.isNotEmpty) 'features[]': featureValues,
@@ -2009,7 +2351,9 @@ class _AddCarScreenState extends State<AddCarScreen> {
             text: TextSpan(
               children: [
                 TextSpan(
-                  text: _isEditMode ? "Edit Used Car " : "Add new car ",
+                  text: _isEditMode
+                      ? (_isNewCar ? "Edit New Car " : "Edit Used Car ")
+                      : (_isNewCar ? "Add New Car " : "Add Used Car "),
                   style: GoogleFonts.poppins(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -2078,8 +2422,16 @@ class _AddCarScreenState extends State<AddCarScreen> {
   Widget _buildStepProgressBar() {
     final steps = [
       {"title": "Basic", "icon": Icons.directions_car_filled_outlined},
-      {"title": "Specs", "icon": Icons.speed_rounded},
-      {"title": "Price", "icon": Icons.currency_rupee_rounded},
+      {
+        "title": _isNewCar ? "Variants" : "Specs",
+        "icon": _isNewCar ? Icons.local_gas_station_rounded : Icons.speed_rounded
+      },
+      {
+        "title": _isNewCar ? "Details" : "Price",
+        "icon": _isNewCar
+            ? Icons.notes_rounded
+            : Icons.currency_rupee_rounded
+      },
       {"title": "Brand", "icon": Icons.branding_watermark_outlined},
       {"title": "Features", "icon": Icons.tune_rounded},
       {"title": "Photos", "icon": Icons.photo_library_outlined},
@@ -2088,8 +2440,12 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
     final stepTitles = [
       "Vehicle Identity & Basic Info",
-      "Technical Specs, RTO & Insurance",
-      "Pricing, Odometer & Description",
+      _isNewCar
+          ? "Fuel Variants & Technical Specs"
+          : "Technical Specs, RTO & Insurance",
+      _isNewCar
+          ? "Variants Summary & Description"
+          : "Pricing, Odometer & Description",
       "Brand, Model & Exterior",
       "Features & Equipment Checklist",
       "Image Gallery (Car Photos)",
@@ -2473,9 +2829,15 @@ class _AddCarScreenState extends State<AddCarScreen> {
       children: [
         // 1. RC Auto-fetch & Vehicle Type Card
         _buildStepCard(
-          title: "Registration & Vehicle Type",
-          subtitle: "Enter registration number to auto-fill vehicle details",
-          icon: Icons.qr_code_scanner_rounded,
+          title: _isNewCar
+              ? "Vehicle Type"
+              : "Registration & Vehicle Type",
+          subtitle: _isNewCar
+              ? "New car selected — enter car info, fuel variants & tech specs"
+              : "Enter registration number to auto-fill vehicle details",
+          icon: _isNewCar
+              ? Icons.directions_car_filled_rounded
+              : Icons.qr_code_scanner_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2488,65 +2850,93 @@ class _AddCarScreenState extends State<AddCarScreen> {
                       value: _vehicleType,
                       items: _vehicleTypes,
                       onChanged: (val) {
-                        if (val != null) setState(() => _vehicleType = val);
+                        if (val != null) {
+                          setState(() {
+                            _vehicleType = val;
+                            _validatedSteps.clear();
+                            _syncAutoSlug();
+                          });
+                        }
                       },
                     ),
                   ),
-                  _buildFlexibleField(
-                    flex: 2,
-                    label: "RC verification (auto-fill fields)",
-                    labelColor: const Color(0xFF008844),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _buildTextField(
-                            controller: _rcNumberCtrl,
-                            hintText: "REGISTRATION NUMBER (E.G. DL01CA1234)",
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: _isFetchingRc ? null : _fetchRcDetails,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF06B6D4),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
+                  if (!_isNewCar)
+                    _buildFlexibleField(
+                      flex: 2,
+                      label: "RC verification (auto-fill fields)",
+                      labelColor: const Color(0xFF008844),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _buildTextField(
+                              controller: _rcNumberCtrl,
+                              hintText: "REGISTRATION NUMBER (E.G. DL01CA1234)",
+                              textCapitalization: TextCapitalization.characters,
+                              inputFormatters: [
+                                TextInputFormatter.withFunction(
+                                  (oldValue, newValue) {
+                                    final upper = newValue.text.toUpperCase();
+                                    return TextEditingValue(
+                                      text: upper,
+                                      selection: TextSelection(
+                                        baseOffset: newValue
+                                            .selection.baseOffset
+                                            .clamp(0, upper.length),
+                                        extentOffset: newValue
+                                            .selection.extentOffset
+                                            .clamp(0, upper.length),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
                             ),
                           ),
-                          child: _isFetchingRc
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed: _isFetchingRc ? null : _fetchRcDetails,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF06B6D4),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            child: _isFetchingRc
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    "Fetch details",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
-                                )
-                              : Text(
-                                  "Fetch details",
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],
           ),
         ),
 
-        // 2. Basic Information Card (Car Name, Status, Owner, Year, Fuel, Transmission)
+        // 2. Basic Information Card
         _buildStepCard(
           title: "Basic Car Information",
-          subtitle: "Car name, status, owner details, year and powertrain",
+          subtitle: _isNewCar
+              ? "Car name, availability status and launch/make year"
+              : "Car name, status, owner details, year and powertrain",
           icon: Icons.directions_car_filled_outlined,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2571,6 +2961,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                       hasError: _validatedSteps.contains(0) &&
                           _carNameCtrl.text.trim().isEmpty,
                       onChanged: (_) {
+                        _syncAutoSlug();
                         if (_validatedSteps.contains(0)) setState(() {});
                       },
                     ),
@@ -2580,25 +2971,28 @@ class _AddCarScreenState extends State<AddCarScreen> {
               const SizedBox(height: 14),
               _buildResponsiveRow(
                 children: [
-                  _buildFlexibleField(
-                    label: "Owner name",
-                    child: _buildTextField(
-                      controller: _ownerNameCtrl,
-                      hintText: "Owner name",
+                  if (!_isNewCar) ...[
+                    _buildFlexibleField(
+                      label: "Owner name",
+                      child: _buildTextField(
+                        controller: _ownerNameCtrl,
+                        hintText: "Owner name",
+                      ),
                     ),
-                  ),
-                  _buildFlexibleField(
-                    label: "Ownership *",
-                    child: _buildDropdown(
-                      value: _ownership,
-                      items: _ownershipOptions,
-                      hasError: _validatedSteps.contains(0) &&
-                          (_ownership.trim().isEmpty || _ownership == "Select"),
-                      onChanged: (val) {
-                        if (val != null) setState(() => _ownership = val);
-                      },
+                    _buildFlexibleField(
+                      label: "Ownership *",
+                      child: _buildDropdown(
+                        value: _ownership,
+                        items: _ownershipOptions,
+                        hasError: _validatedSteps.contains(0) &&
+                            (_ownership.trim().isEmpty ||
+                                _ownership == "Select"),
+                        onChanged: (val) {
+                          if (val != null) setState(() => _ownership = val);
+                        },
+                      ),
                     ),
-                  ),
+                  ],
                   _buildFlexibleField(
                     label: "Make year *",
                     child: _buildTextField(
@@ -2614,36 +3008,38 @@ class _AddCarScreenState extends State<AddCarScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              _buildResponsiveRow(
-                children: [
-                  _buildFlexibleField(
-                    label: "Fuel type *",
-                    child: _buildDropdown(
-                      value: _fuelType,
-                      items: _fuelOptions,
-                      hasError: _validatedSteps.contains(0) &&
-                          (_fuelType.trim().isEmpty || _fuelType == "Select"),
-                      onChanged: (val) {
-                        if (val != null) setState(() => _fuelType = val);
-                      },
+              if (!_isNewCar) ...[
+                const SizedBox(height: 14),
+                _buildResponsiveRow(
+                  children: [
+                    _buildFlexibleField(
+                      label: "Fuel type *",
+                      child: _buildDropdown(
+                        value: _fuelType,
+                        items: _fuelOptions,
+                        hasError: _validatedSteps.contains(0) &&
+                            (_fuelType.trim().isEmpty || _fuelType == "Select"),
+                        onChanged: (val) {
+                          if (val != null) setState(() => _fuelType = val);
+                        },
+                      ),
                     ),
-                  ),
-                  _buildFlexibleField(
-                    label: "Transmission *",
-                    child: _buildDropdown(
-                      value: _transmission,
-                      items: _transmissionOptions,
-                      hasError: _validatedSteps.contains(0) &&
-                          (_transmission.trim().isEmpty ||
-                              _transmission == "Select"),
-                      onChanged: (val) {
-                        if (val != null) setState(() => _transmission = val);
-                      },
+                    _buildFlexibleField(
+                      label: "Transmission *",
+                      child: _buildDropdown(
+                        value: _transmission,
+                        items: _transmissionOptions,
+                        hasError: _validatedSteps.contains(0) &&
+                            (_transmission.trim().isEmpty ||
+                                _transmission == "Select"),
+                        onChanged: (val) {
+                          if (val != null) setState(() => _transmission = val);
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -2653,6 +3049,16 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
   // ================= STEP 2: TECHNICAL, RTO & INSURANCE (FROM IMAGE) =================
   Widget _buildStep2TechnicalAndDocs() {
+    if (_isNewCar) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildNewCarFuelVariantsCard(),
+          _buildNewCarTechSpecsCard(),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2868,77 +3274,81 @@ class _AddCarScreenState extends State<AddCarScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 1. Pricing Card
-        _buildStepCard(
-          title: "Pricing & Discounts",
-          subtitle: "Set asking selling price and customer discounts",
-          icon: Icons.currency_rupee_rounded,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildResponsiveRow(
-                children: [
-                  _buildFlexibleField(
-                    label: "Asking price (â‚¹) *",
-                    child: _buildTextField(
-                      controller: _askingPriceCtrl,
-                      hintText: "Enter asking price",
-                      keyboardType: TextInputType.number,
-                      hasError: _validatedSteps.contains(2) &&
-                          _askingPriceCtrl.text.trim().isEmpty,
-                      onChanged: (_) {
-                        if (_validatedSteps.contains(2)) setState(() {});
-                      },
+        if (_isNewCar)
+          _buildNewCarVariantsSummaryCard()
+        else ...[
+          // 1. Pricing Card
+          _buildStepCard(
+            title: "Pricing & Discounts",
+            subtitle: "Set asking selling price and customer discounts",
+            icon: Icons.currency_rupee_rounded,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildResponsiveRow(
+                  children: [
+                    _buildFlexibleField(
+                      label: "Asking price (â‚¹) *",
+                      child: _buildTextField(
+                        controller: _askingPriceCtrl,
+                        hintText: "Enter asking price",
+                        keyboardType: TextInputType.number,
+                        hasError: _validatedSteps.contains(2) &&
+                            _askingPriceCtrl.text.trim().isEmpty,
+                        onChanged: (_) {
+                          if (_validatedSteps.contains(2)) setState(() {});
+                        },
+                      ),
                     ),
-                  ),
-                  _buildFlexibleField(
-                    label: "Discount (%)",
-                    child: _buildTextField(
-                      controller: _discountCtrl,
-                      hintText: "e.g. 10",
-                      suffixText: "%",
-                      keyboardType: TextInputType.number,
+                    _buildFlexibleField(
+                      label: "Discount (%)",
+                      child: _buildTextField(
+                        controller: _discountCtrl,
+                        hintText: "e.g. 10",
+                        suffixText: "%",
+                        keyboardType: TextInputType.number,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
 
-        // 2. Odometer & Mileage Card
-        _buildStepCard(
-          title: "Odometer & Mileage",
-          subtitle: "Distance driven and fuel efficiency",
-          icon: Icons.av_timer_rounded,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildResponsiveRow(
-                children: [
-                  _buildFlexibleField(
-                    label: "KM driven",
-                    child: _buildTextField(
-                      controller: _kmDrivenCtrl,
-                      hintText: "e.g. 45,000",
-                      suffixText: "km",
-                      keyboardType: TextInputType.number,
+          // 2. Odometer & Mileage Card
+          _buildStepCard(
+            title: "Odometer & Mileage",
+            subtitle: "Distance driven and fuel efficiency",
+            icon: Icons.av_timer_rounded,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildResponsiveRow(
+                  children: [
+                    _buildFlexibleField(
+                      label: "KM driven",
+                      child: _buildTextField(
+                        controller: _kmDrivenCtrl,
+                        hintText: "e.g. 45,000",
+                        suffixText: "km",
+                        keyboardType: TextInputType.number,
+                      ),
                     ),
-                  ),
-                  _buildFlexibleField(
-                    label: "Mileage",
-                    child: _buildTextField(
-                      controller: _mileageCtrl,
-                      hintText: "e.g. 18",
-                      suffixText: "km/l",
-                      keyboardType: TextInputType.number,
+                    _buildFlexibleField(
+                      label: "Mileage",
+                      child: _buildTextField(
+                        controller: _mileageCtrl,
+                        hintText: "e.g. 18",
+                        suffixText: "km/l",
+                        keyboardType: TextInputType.number,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
 
         // 3. Vehicle Description Card
         _buildStepCard(
@@ -3021,8 +3431,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
         // 2. Model Card
         _buildModelCard(),
 
-        // 3. Body Type Card
-        _buildBodyTypeCard(),
+        // 3. Body Type Card (Used Car only — hidden for New Car matching Website)
+        if (!_isNewCar) _buildBodyTypeCard(),
 
         // 4. Exterior Color Card
         _buildExteriorColorCard(),

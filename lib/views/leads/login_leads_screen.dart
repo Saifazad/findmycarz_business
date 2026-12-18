@@ -766,7 +766,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                                   ElevatedButton(
                                     onPressed: () => vm.fetchLeads(
                                         type: _apiTypeParam(widget.loanType),
-                                        month: widget.month),
+                                        month: widget.month,
+                                        forceRefresh: true),
                                     child: const Text("Retry"),
                                   ),
                                 ],
@@ -775,7 +776,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                           : RefreshIndicator(
                               onRefresh: () => vm.fetchLeads(
                                   type: _apiTypeParam(widget.loanType),
-                                  month: widget.month),
+                                  month: widget.month,
+                                  forceRefresh: true),
                               child: leads.isEmpty
                                   ? ListView(
                                       children: [

@@ -50,7 +50,25 @@ class CrmDrawer extends StatelessWidget {
     );
   }
 
-  Future<List<int>> _fetchPayoutCounts() async {
+  static List<int>? _cachedPayoutCounts;
+  static DateTime? _lastPayoutCountsFetch;
+  static Future<List<int>>? _inFlightPayoutCounts;
+
+  Future<List<int>> _fetchPayoutCounts() {
+    if (_cachedPayoutCounts != null &&
+        _lastPayoutCountsFetch != null &&
+        DateTime.now().difference(_lastPayoutCountsFetch!) <
+            const Duration(seconds: 60)) {
+      return Future.value(_cachedPayoutCounts!);
+    }
+    if (_inFlightPayoutCounts != null) {
+      return _inFlightPayoutCounts!;
+    }
+    _inFlightPayoutCounts = _loadPayoutCountsFromApi();
+    return _inFlightPayoutCounts!;
+  }
+
+  Future<List<int>> _loadPayoutCountsFromApi() async {
     final dio = DioClient();
     int extractCount(dynamic body) {
       if (body is Map) {
@@ -91,7 +109,11 @@ class CrmDrawer extends StatelessWidget {
       final res = await dio.get(ApiConfig.outwardPayouts, queryParameters: {'page': 1});
       outward = extractCount(res.data);
     } catch (_) {}
-    return [inward, outward];
+    final counts = [inward, outward];
+    _cachedPayoutCounts = counts;
+    _lastPayoutCountsFetch = DateTime.now();
+    _inFlightPayoutCounts = null;
+    return counts;
   }
 
   Widget? _buildCountBadge(int count, Color color) {

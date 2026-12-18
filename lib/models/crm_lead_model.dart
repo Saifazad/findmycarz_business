@@ -234,7 +234,10 @@ class CrmLeadModel {
             ? json['vehicle'] as Map<String, dynamic>
             : null);
     final carName = car?['car_name'] ??
+        _cleanNullable(uiMap?['vehicle_display_name']) ??
+        json['vehicle_display_name'] ??
         json['vehicle_display'] ??
+        json['custom_car_name'] ??
         json['car_name'] ??
         json['model_name'];
     final regNo = car?['registration_number'] ??
@@ -362,10 +365,14 @@ class CrmLeadModel {
         json['remarks'] ??
         json['note'];
     final lastCallDate = _cleanNullable(
-        json['last_call'] ?? (json['call_logs'] is Map ? json['call_logs']['last_call'] : null));
-    final nextCallDate = _cleanNullable(followup?['next_call_date'] ??
-        followup?['next_followup_date'] ??
-        json['next_call_date']);
+        json['last_call'] ??
+            (json['call_logs'] is Map ? json['call_logs']['last_call'] : null) ??
+            followup?['last_call_date']);
+    final nextCallDate = _cleanNullable(
+        json['next_call_date'] ??
+            (json['call_logs'] is Map ? json['call_logs']['next_call_date'] : null) ??
+            followup?['next_call_date'] ??
+            followup?['next_followup_date']);
     final followupCreatedAt = _cleanNullable(followup?['created_at']);
     final updatedAt = _cleanNullable(json['updated_human'] ??
         json['updated_at_human'] ??
@@ -538,7 +545,8 @@ class CrmLeadModel {
     }
 
     final bool? isPhoneVerified = _parseNullableBool(
-          customer?['applicant_otp_verified'] ??
+          uiMap?['applicant_otp_verified'] ??
+              customer?['applicant_otp_verified'] ??
               customer?['is_phone_verified'] ??
               customer?['phone_verified'] ??
               customer?['is_mobile_verified'] ??
