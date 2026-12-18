@@ -34,9 +34,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final dashVM = context.read<AdminDashboardViewModel>();
-      dashVM.resetForNewSession();
-      dashVM.fetchDashboardStats();
+      context.read<AdminDashboardViewModel>().fetchDashboardStats();
     });
   }
 
