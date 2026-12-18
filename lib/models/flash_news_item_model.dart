@@ -1,3 +1,5 @@
+import '../core/constants/api_config.dart';
+
 class FlashNewsItem {
   final String id;
   String text;
@@ -21,7 +23,25 @@ class FlashNewsItem {
     final rawOrder = json['order'] ?? json['sort_order'] ?? json['priority'] ?? 0;
     final parsedOrder =
         rawOrder is int ? rawOrder : int.tryParse(rawOrder.toString()) ?? 0;
-    final url = _pickNullable(json, ['url', 'link', 'redirect_url']);
+    final rawUrl = _pickNullable(json, [
+      'file_path',
+      'url',
+      'link',
+      'redirect_url',
+      'pdf_url',
+      'file_url',
+      'document_url',
+      'attachment',
+      'file',
+      'pdf',
+      'document',
+      'media_url',
+    ]);
+    final url = rawUrl == null
+        ? null
+        : (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))
+            ? rawUrl
+            : '${ApiConfig.siteUrl}/${rawUrl.startsWith('/') ? rawUrl.substring(1) : rawUrl}';
     final rawType = _pick(json, ['type', 'display_type'], fallback: '');
 
     return FlashNewsItem(
@@ -36,9 +56,23 @@ class FlashNewsItem {
           ? rawType
           : (url != null ? 'With Link' : 'Text Only'),
       isActive: _resolveActive(json['status'] ?? json['is_active']),
-      linkTarget: _pick(json, ['link_target', 'target'], fallback: 'New Tab'),
+      linkTarget: _resolveLinkTarget(
+        json['link_target'] ?? json['target'] ?? json['open_in_new_tab'],
+      ),
       url: url,
     );
+  }
+
+  static String _resolveLinkTarget(dynamic raw) {
+    if (raw == null) return 'New Tab';
+    if (raw is bool) return raw ? 'New Tab' : 'Same Tab';
+    if (raw is num) return raw == 1 ? 'New Tab' : 'Same Tab';
+    final s = raw.toString().trim().toLowerCase();
+    if (s.isEmpty) return 'New Tab';
+    if (s == 'same tab' || s == 'same_tab' || s == '_self' || s == 'false' || s == '0') {
+      return 'Same Tab';
+    }
+    return 'New Tab';
   }
 
   static String _pick(

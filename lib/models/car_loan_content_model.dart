@@ -49,7 +49,9 @@ class CarLoanContentItem {
                 '')
             .toString(),
       ),
-      isActive: _resolveActive(json['status'] ?? json['is_active']),
+      isActive: _resolveActive(
+        json['status'] ?? json['is_active'] ?? json['is_published'],
+      ),
       description: _pick(
         json,
         ['description', 'short_description', 'content', 'body'],
@@ -75,7 +77,12 @@ class CarLoanContentItem {
     if (raw == null) return true;
     if (raw is bool) return raw;
     final s = raw.toString().trim().toLowerCase();
-    if (s == '0' || s == 'false' || s == 'inactive' || s == 'draft') {
+    if (s == '0' ||
+        s == 'false' ||
+        s == 'inactive' ||
+        s == 'draft' ||
+        s == 'unpublished' ||
+        s == 'disabled') {
       return false;
     }
     return true;

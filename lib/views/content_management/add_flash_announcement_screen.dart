@@ -1,6 +1,8 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../viewmodels/cms_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -30,6 +32,8 @@ class _AddFlashAnnouncementScreenState
   String _status = "Active (Show on Website)";
   bool _openInNewTab = true;
   bool _isSaving = false;
+  String? _pickedFilePath;
+  String? _pickedFileName;
 
   final List<String> _contentTypes = [
     "Plain Text (No link)",
@@ -64,7 +68,9 @@ class _AddFlashAnnouncementScreenState
       }
 
       _status = item.isActive ? "Active (Show on Website)" : "Inactive (Draft)";
-      _openInNewTab = item.linkTarget == "New Tab";
+      _openInNewTab = item.linkTarget.trim().toLowerCase() == "new tab" ||
+          item.linkTarget.trim() == "_blank" ||
+          item.linkTarget.trim().toLowerCase() == "new_tab";
     }
   }
 
@@ -74,6 +80,38 @@ class _AddFlashAnnouncementScreenState
     _urlController.dispose();
     _orderController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDocumentFile({required bool isPdf}) async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: isPdf ? ['pdf'] : ['jpg', 'jpeg', 'png', 'webp'],
+      );
+      if (result != null && result.isNotEmpty) {
+        final file = result.first;
+        setState(() {
+          _pickedFilePath = file.path;
+          _pickedFileName = file.name;
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Could not pick file"),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
+  Future<void> _viewExistingDocument(String rawUrl) async {
+    final clean = rawUrl.trim();
+    if (clean.isEmpty) return;
+    final uri = Uri.tryParse(clean);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _save() async {
@@ -435,6 +473,122 @@ class _AddFlashAnnouncementScreenState
                     ),
                   ],
                   const SizedBox(height: 16),
+
+                  // Upload PDF Document / Upload Image (shown for PDF or Image type)
+                  if (_contentType == "PDF (Shows PDF Icon)" ||
+                      _contentType == "Image (Shows Image Icon)") ...[
+                    Builder(
+                      builder: (context) {
+                        final isPdf = _contentType == "PDF (Shows PDF Icon)";
+                        final isEdit = widget.existingItem != null;
+                        final existingUrl = widget.existingItem?.url?.trim() ?? "";
+                        final label = isPdf
+                            ? (isEdit
+                                ? "Upload PDF Document (Replace)"
+                                : "Upload PDF Document")
+                            : (isEdit
+                                ? "Upload Image (Replace)"
+                                : "Upload Image");
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildFieldLabel(label),
+                            const SizedBox(height: 6),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: _isDarkMode
+                                    ? const Color(0xFF0F172A)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: _isDarkMode
+                                      ? Colors.white24
+                                      : const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  InkWell(
+                                    onTap: () => _pickDocumentFile(isPdf: isPdf),
+                                    borderRadius: const BorderRadius.horizontal(
+                                      left: Radius.circular(10),
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _isDarkMode
+                                            ? const Color(0xFF1E293B)
+                                            : const Color(0xFFF1F5F9),
+                                        borderRadius:
+                                            const BorderRadius.horizontal(
+                                          left: Radius.circular(9),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        "Choose File",
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: _isDarkMode
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      child: Text(
+                                        _pickedFileName ?? "No file chosen",
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12.5,
+                                          color: _pickedFileName != null
+                                              ? (_isDarkMode
+                                                  ? Colors.white
+                                                  : const Color(0xFF0F172A))
+                                              : (_isDarkMode
+                                                  ? Colors.white54
+                                                  : const Color(0xFF64748B)),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isEdit && existingUrl.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _viewExistingDocument(existingUrl),
+                                icon: Icon(
+                                  isPdf
+                                      ? Icons.picture_as_pdf_outlined
+                                      : Icons.image_outlined,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  "View Document",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 16),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
 
                   // Display Order (Sort Order)
                   _buildFieldLabel("Display Order (Sort Order)"),

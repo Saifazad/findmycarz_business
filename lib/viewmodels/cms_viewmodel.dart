@@ -738,12 +738,17 @@ class CmsViewModel extends ChangeNotifier {
     required String linkTarget,
     String? url,
   }) async {
+    final isNewTab = linkTarget.trim().toLowerCase() == 'new tab' ||
+        linkTarget.trim() == '_blank' ||
+        linkTarget.trim().toLowerCase() == 'new_tab';
     final payload = <String, dynamic>{
       'title': text.trim(),
       'type': type,
       'order': order,
       'status': isActive ? '1' : '0',
       'link_target': linkTarget,
+      'target': isNewTab ? '_blank' : '_self',
+      'open_in_new_tab': isNewTab ? 1 : 0,
       if (url != null && url.trim().isNotEmpty) 'url': url.trim(),
     };
 
