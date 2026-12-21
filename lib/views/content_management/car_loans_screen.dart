@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/car_loan_content_model.dart';
 import '../../viewmodels/cms_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -477,19 +478,23 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFF003366),
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: Text(
-          "Add new loan content",
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-            color: Colors.white,
-          ),
-        ),
-        onPressed: _openAddLoanScreen,
-      ),
+      floatingActionButton: RbacHelper.hasActionAccess(
+              context, 'Car Loans Content', 'add',
+              listen: true)
+          ? FloatingActionButton.extended(
+              backgroundColor: const Color(0xFF003366),
+              icon: const Icon(Icons.add, color: Colors.white),
+              label: Text(
+                "Add new loan content",
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: Colors.white,
+                ),
+              ),
+              onPressed: _openAddLoanScreen,
+            )
+          : null,
     );
   }
 
@@ -599,7 +604,10 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
 
               // Active / Inactive Badge
               InkWell(
-                onTap: () => _toggleLoanStatus(item),
+                onTap: RbacHelper.hasActionAccess(
+                        context, 'Car Loans Content', 'status')
+                    ? () => _toggleLoanStatus(item)
+                    : null,
                 borderRadius: BorderRadius.circular(4),
                 child: Container(
                   padding:
@@ -662,45 +670,53 @@ class _CarLoansScreenState extends State<CarLoansScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  InkWell(
-                    onTap: () async {
-                      final updated = await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              EditCarLoanScreen(loanItem: item),
+                  if (RbacHelper.hasActionAccess(
+                      context, 'Car Loans Content', 'edit'))
+                    InkWell(
+                      onTap: () async {
+                        final updated = await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                EditCarLoanScreen(loanItem: item),
+                          ),
+                        );
+                        if (updated == true) {
+                          setState(() {});
+                          _pagingController.refresh();
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(4),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.edit_outlined,
+                          size: 18,
+                          color: _isDarkMode
+                              ? Colors.grey.shade400
+                              : const Color(0xFF64748B),
                         ),
-                      );
-                      if (updated == true) {
-                        setState(() {});
-                        _pagingController.refresh();
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(4),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.edit_outlined,
-                        size: 18,
-                        color: _isDarkMode
-                            ? Colors.grey.shade400
-                            : const Color(0xFF64748B),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  InkWell(
-                    onTap: () => _deleteLoanContent(item),
-                    borderRadius: BorderRadius.circular(4),
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.delete_outline,
-                        size: 18,
-                        color: Color(0xFFDC2626),
+                  if (RbacHelper.hasActionAccess(
+                          context, 'Car Loans Content', 'edit') &&
+                      RbacHelper.hasActionAccess(
+                          context, 'Car Loans Content', 'delete'))
+                    const SizedBox(width: 10),
+                  if (RbacHelper.hasActionAccess(
+                      context, 'Car Loans Content', 'delete'))
+                    InkWell(
+                      onTap: () => _deleteLoanContent(item),
+                      borderRadius: BorderRadius.circular(4),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.delete_outline,
+                          size: 18,
+                          color: Color(0xFFDC2626),
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ],

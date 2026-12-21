@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/api_config.dart';
 import '../../core/network/dio_client.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../administrators/modals/document_viewer_modal.dart';
 import '../../models/crm_lead_model.dart';
 import '../../viewmodels/auth_viewmodel.dart';
@@ -805,27 +806,31 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
               ],
             ),
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const CreateLoanLeadScreen(),
-                ),
-              );
-            },
-            backgroundColor: const Color(0xFF0284C7),
-            elevation: 3,
-            icon: const Icon(Icons.add, color: Colors.white, size: 18),
-            label: Text(
-              "Create Lead",
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          ),
+          floatingActionButton: RbacHelper.hasActionAccess(
+                  context, 'leads', 'create',
+                  listen: true)
+              ? FloatingActionButton.extended(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CreateLoanLeadScreen(),
+                      ),
+                    );
+                  },
+                  backgroundColor: const Color(0xFF0284C7),
+                  elevation: 3,
+                  icon: const Icon(Icons.add, color: Colors.white, size: 18),
+                  label: Text(
+                    "Create Lead",
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                )
+              : null,
         );
       },
     );
@@ -1721,7 +1726,7 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                 ),
               ),
               const Spacer(),
-              if (context.read<AuthViewModel>().hasActionAccess('leads', 'view')) ...[
+              if (RbacHelper.hasModuleAccess(context, 'leads')) ...[
                 _buildActionCircle(
                   icon: Icons.call_outlined,
                   bgColor: const Color(0xFFF0F9FF),
@@ -1737,7 +1742,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   iconColor: Colors.white,
                   onTap: () => _showRemarksDialog(lead),
                 ),
-                if (lead.canViewDocuments ?? true) ...[
+                if (RbacHelper.canLeadAction(context,
+                    leadFlag: lead.canViewDocuments, action: 'view')) ...[
                   const SizedBox(width: 8),
                   _buildActionCircle(
                     icon: Icons.description_outlined,
@@ -1766,7 +1772,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   ),
                 ),
               ],
-              if (context.read<AuthViewModel>().hasActionAccess('leads', 'edit') && (lead.canEdit == true)) ...[
+              if (RbacHelper.canLeadAction(context,
+                  leadFlag: lead.canEdit, action: 'edit')) ...[
                 const SizedBox(width: 8),
                 _buildActionCircle(
                   icon: Icons.edit_outlined,
@@ -1788,7 +1795,8 @@ class _LoginLeadsScreenState extends State<LoginLeadsScreen> {
                   },
                 ),
               ],
-              if (context.read<AuthViewModel>().hasActionAccess('leads', 'delete') && (lead.canDelete == true)) ...[
+              if (RbacHelper.canLeadAction(context,
+                  leadFlag: lead.canDelete, action: 'delete')) ...[
                 const SizedBox(width: 8),
                 _buildActionCircle(
                   icon: Icons.delete_outline,

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/registered_user_model.dart';
 import '../../viewmodels/users_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -859,6 +860,31 @@ class _UsersScreenState extends State<UsersScreen> {
                       color: mutedColor,
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  InkWell(
+                    onTap: RbacHelper.hasActionAccess(context, 'users', 'status')
+                        ? () => _toggleUserStatus(user)
+                        : null,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: user.status == "Active"
+                            ? const Color(0xFF0F766E)
+                            : const Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        user.status,
+                        style: GoogleFonts.poppins(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -933,32 +959,33 @@ class _UsersScreenState extends State<UsersScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-
               // Delete Action Button
-              InkWell(
-                onTap: () => _deleteUser(user),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: _isDarkMode
-                        ? const Color(0xFF3E1D24)
-                        : const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
+              if (RbacHelper.hasActionAccess(context, 'users', 'delete')) ...[
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () => _deleteUser(user),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
                       color: _isDarkMode
-                          ? const Color(0xFF7F1D1D)
-                          : const Color(0xFFFEE2E2),
+                          ? const Color(0xFF3E1D24)
+                          : const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _isDarkMode
+                            ? const Color(0xFF7F1D1D)
+                            : const Color(0xFFFEE2E2),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: Color(0xFFDC2626),
                     ),
                   ),
-                  child: const Icon(
-                    Icons.delete_outline_rounded,
-                    size: 18,
-                    color: Color(0xFFDC2626),
-                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ],

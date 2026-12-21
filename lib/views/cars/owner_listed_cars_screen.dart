@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/inventory_vehicle_model.dart';
 import '../../viewmodels/inventory_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -610,42 +611,47 @@ class _OwnerListedCarsScreenState extends State<OwnerListedCarsScreen> {
                 const SizedBox(width: 8),
 
                 // Action Icons: Edit & Delete
-                InkWell(
-                  onTap: () => _editCar(car),
-                  borderRadius: BorderRadius.circular(7),
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: _isDarkMode
-                          ? const Color(0xFF334155).withValues(alpha: 0.6)
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: Icon(
-                      Icons.edit_outlined,
-                      size: 15,
-                      color: mutedColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: () => _deleteCar(car),
-                  borderRadius: BorderRadius.circular(7),
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppColors.danger
-                          .withValues(alpha: _isDarkMode ? 0.16 : 0.08),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: const Icon(
-                      Icons.delete_outline,
-                      size: 15,
-                      color: AppColors.danger,
+                if (RbacHelper.hasActionAccess(
+                    context, 'owner_listed_cars', 'edit')) ...[
+                  InkWell(
+                    onTap: () => _editCar(car),
+                    borderRadius: BorderRadius.circular(7),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: _isDarkMode
+                            ? const Color(0xFF334155).withValues(alpha: 0.6)
+                            : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        size: 15,
+                        color: mutedColor,
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                ],
+                if (RbacHelper.hasActionAccess(
+                    context, 'owner_listed_cars', 'delete'))
+                  InkWell(
+                    onTap: () => _deleteCar(car),
+                    borderRadius: BorderRadius.circular(7),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger
+                            .withValues(alpha: _isDarkMode ? 0.16 : 0.08),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: const Icon(
+                        Icons.delete_outline,
+                        size: 15,
+                        color: AppColors.danger,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

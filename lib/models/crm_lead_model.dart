@@ -21,6 +21,11 @@ class CrmLeadModel {
   final bool? canViewDocuments;
   final bool? canEdit;
   final bool? canDelete;
+  final bool? canStatus;
+  final bool? canMove;
+  final bool? canAssign;
+  final bool? canAssignRto;
+  final bool? canApproveLimitException;
   final bool? showRecoveredRemaining;
   final bool? showRcFop;
   final String? disbursedDate;
@@ -73,6 +78,11 @@ class CrmLeadModel {
     this.canViewDocuments,
     this.canEdit,
     this.canDelete,
+    this.canStatus,
+    this.canMove,
+    this.canAssign,
+    this.canAssignRto,
+    this.canApproveLimitException,
     this.showRecoveredRemaining,
     this.showRcFop,
     this.disbursedDate,
@@ -205,6 +215,8 @@ class CrmLeadModel {
             ?.toString() ??
         '0');
     final uiMap = json['ui'] is Map ? json['ui'] as Map : null;
+    final permsMap =
+        json['permissions'] is Map ? json['permissions'] as Map : null;
     final uiDisbursed = double.tryParse(
             (uiMap?['display_disbursed'] ?? uiMap?['disbursed_amount'])
                 ?.toString() ??
@@ -645,9 +657,29 @@ class CrmLeadModel {
       remainingRecovery: double.tryParse(
           (uiMap?['remaining_recovery'] ?? json['remaining_recovery'] ?? '')
               .toString()),
-      canViewDocuments: _parseNullableBool(uiMap?['can_view_documents'] ?? json['can_view_documents']),
-      canEdit: _parseNullableBool(uiMap?['can_edit'] ?? json['can_edit']),
-      canDelete: _parseNullableBool(uiMap?['can_delete'] ?? json['can_delete']),
+      canViewDocuments: _parseNullableBool(
+          permsMap?['can_view_documents'] ??
+              uiMap?['can_view_documents'] ??
+              json['can_view_documents']),
+      canEdit: _parseNullableBool(
+          permsMap?['can_edit'] ?? uiMap?['can_edit'] ?? json['can_edit']),
+      canDelete: _parseNullableBool(
+          permsMap?['can_delete'] ?? uiMap?['can_delete'] ?? json['can_delete']),
+      canStatus: _parseNullableBool(
+          permsMap?['can_status'] ?? uiMap?['can_status'] ?? json['can_status']),
+      canMove: _parseNullableBool(
+          permsMap?['can_move'] ?? uiMap?['can_move'] ?? json['can_move']),
+      canAssign: _parseNullableBool(
+          permsMap?['can_assign'] ?? uiMap?['can_assign'] ?? json['can_assign']),
+      canAssignRto: _parseNullableBool(
+          permsMap?['can_assign_rto'] ??
+              permsMap?['can_assign_rto_agent'] ??
+              uiMap?['can_assign_rto'] ??
+              json['can_assign_rto']),
+      canApproveLimitException: _parseNullableBool(
+          permsMap?['can_approve_limit_exception'] ??
+              uiMap?['can_approve_limit_exception'] ??
+              json['can_approve_limit_exception']),
       showRecoveredRemaining: _parseNullableBool(uiMap?['show_recovered_remaining'] ?? json['show_recovered_remaining']),
       showRcFop: _parseNullableBool(uiMap?['show_rc_fop'] ?? json['show_rc_fop']),
       disbursedDate: disbursedDate,
@@ -764,6 +796,11 @@ class CrmLeadModel {
       canViewDocuments: canViewDocuments,
       canEdit: canEdit,
       canDelete: canDelete,
+      canStatus: canStatus,
+      canMove: canMove,
+      canAssign: canAssign,
+      canAssignRto: canAssignRto,
+      canApproveLimitException: canApproveLimitException,
       showRecoveredRemaining: showRecoveredRemaining,
       showRcFop: showRcFop,
       disbursedDate: disbursedDate,
