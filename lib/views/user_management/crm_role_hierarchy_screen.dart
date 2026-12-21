@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/crm_hierarchy_model.dart';
 import '../../models/crm_role_model.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
@@ -1226,57 +1227,67 @@ class _CrmRoleHierarchyScreenState extends State<CrmRoleHierarchyScreen> {
                   ),
                 ),
               if (!role.isPermanent) ...[
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: Icon(
-                    role.status == 1
-                        ? Icons.toggle_on_rounded
-                        : Icons.toggle_off_outlined,
-                    size: 22,
-                    color: role.status == 1
-                        ? const Color(0xFF10B981)
-                        : Colors.grey,
+                if (RbacHelper.hasActionAccess(
+                    context, 'administrator', 'edit')) ...[
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: Icon(
+                      role.status == 1
+                          ? Icons.toggle_on_rounded
+                          : Icons.toggle_off_outlined,
+                      size: 22,
+                      color: role.status == 1
+                          ? const Color(0xFF10B981)
+                          : Colors.grey,
+                    ),
+                    tooltip: role.status == 1
+                        ? "Deactivate Role"
+                        : "Activate Role",
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () async {
+                      final adminsVm =
+                          context.read<AdministratorsViewModel>();
+                      final usersVm = context.read<UsersViewModel>();
+                      final ok = await adminsVm.toggleRoleStatus(role.id);
+                      if (ok) {
+                        await usersVm.fetchCrmHierarchy();
+                      }
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(ok
+                              ? "Role status updated"
+                              : "Failed to toggle role status"),
+                          backgroundColor: ok
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFFEF4444),
+                        ),
+                      );
+                    },
                   ),
-                  tooltip:
-                      role.status == 1 ? "Deactivate Role" : "Activate Role",
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () async {
-                    final adminsVm = context.read<AdministratorsViewModel>();
-                    final usersVm = context.read<UsersViewModel>();
-                    final ok = await adminsVm.toggleRoleStatus(role.id);
-                    if (ok) {
-                      await usersVm.fetchCrmHierarchy();
-                    }
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(ok
-                            ? "Role status updated"
-                            : "Failed to toggle role status"),
-                        backgroundColor: ok
-                            ? const Color(0xFF10B981)
-                            : const Color(0xFFEF4444),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF10B981)),
-                  tooltip: "Edit Role",
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () => _openEditRoleDialog(context, role),
-                ),
-                const SizedBox(width: 10),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
-                  tooltip: "Delete Role",
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () => _openDeleteRoleDialog(context, role),
-                ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined,
+                        size: 18, color: Color(0xFF10B981)),
+                    tooltip: "Edit Role",
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () => _openEditRoleDialog(context, role),
+                  ),
+                ],
+                if (RbacHelper.hasActionAccess(
+                    context, 'administrator', 'delete')) ...[
+                  const SizedBox(width: 10),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline,
+                        size: 18, color: Color(0xFFEF4444)),
+                    tooltip: "Delete Role",
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () => _openDeleteRoleDialog(context, role),
+                  ),
+                ],
               ],
             ],
           ),

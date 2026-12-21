@@ -15,7 +15,15 @@ class AdminDashboardModel {
   final int rtoProcessCount;
   final int rtoDoneCount;
   final int pddPendingCount;
+  final bool canAddLead;
   final bool canEditLead;
+  final bool canAssignLeads;
+  final bool canAssignRtoAgent;
+  final bool isRto;
+  final bool isMd;
+  final bool isDealer;
+  final bool hasCarAccess;
+  final bool hasContactAccess;
 
   final LoanCategoryStats usedCarLoans;
   final LoanCategoryStats newCarLoans;
@@ -57,7 +65,15 @@ class AdminDashboardModel {
     this.rtoProcessCount = 0,
     this.rtoDoneCount = 0,
     this.pddPendingCount = 0,
+    this.canAddLead = false,
     this.canEditLead = false,
+    this.canAssignLeads = false,
+    this.canAssignRtoAgent = false,
+    this.isRto = false,
+    this.isMd = false,
+    this.isDealer = false,
+    this.hasCarAccess = false,
+    this.hasContactAccess = false,
     LoanCategoryStats? usedCarLoans,
     LoanCategoryStats? newCarLoans,
     LoanCategoryStats? btTopupLoans,
@@ -271,8 +287,24 @@ class AdminDashboardModel {
       rtoDoneCount: _parseInt(stats['rto_done_count'] ?? stats['rto_done'], 0),
       pddPendingCount: _parseInt(
           stats['pdd_pending_count'] ?? stats['pdd_pending'], 0),
+      canAddLead: (json['user_role_flags'] is Map &&
+          json['user_role_flags']['can_add_lead'] == true),
       canEditLead: (json['user_role_flags'] is Map &&
           json['user_role_flags']['can_edit_lead'] == true),
+      canAssignLeads: (json['user_role_flags'] is Map &&
+          json['user_role_flags']['can_assign_leads'] == true),
+      canAssignRtoAgent: (json['user_role_flags'] is Map &&
+          json['user_role_flags']['can_assign_rto_agent'] == true),
+      isRto: (json['user_role_flags'] is Map &&
+          json['user_role_flags']['is_rto'] == true),
+      isMd: (json['user_role_flags'] is Map &&
+          json['user_role_flags']['is_md'] == true),
+      isDealer: (json['user_role_flags'] is Map &&
+          json['user_role_flags']['is_dealer'] == true),
+      hasCarAccess: (json['user_role_flags'] is Map &&
+          json['user_role_flags']['has_car_access'] == true),
+      hasContactAccess: (json['user_role_flags'] is Map &&
+          json['user_role_flags']['has_contact_access'] == true),
       usedCarLoans: LoanCategoryStats.fromJson(loansData['USED_CAR_LOAN'] ?? loansData['used_car_loan']),
       newCarLoans: LoanCategoryStats.fromJson(loansData['NEW_CAR_LOAN'] ?? loansData['new_car_loan']),
       btTopupLoans: LoanCategoryStats.fromJson(loansData['BT_TOPUP_LOAN'] ?? loansData['bt_topup_loan']),

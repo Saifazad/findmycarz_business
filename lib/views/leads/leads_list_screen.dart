@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/crm_lead_model.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/leads_viewmodel.dart';
@@ -684,7 +685,50 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
   Widget build(BuildContext context) {
     return Consumer<LeadsViewModel>(
       builder: (context, vm, _) {
-        final categories = _categoryLabels.map((label) {
+        final effectiveRole = RbacHelper.effectiveRoleName(context, listen: true);
+        final isEffectiveSuperAdmin =
+            RbacHelper.isEffectiveSuperAdmin(context, listen: true);
+
+        bool canViewLoanCategory(String label) {
+          if (isEffectiveSuperAdmin || label == "All") return true;
+          switch (label) {
+            case "Used Car - Sale Purchase":
+              return RbacHelper.hasModuleAccess(context, "Sale Purchase Enquiries",
+                  listen: true);
+            case "New Car Loan":
+              return RbacHelper.hasModuleAccess(context, "New Car Loan Enquiries",
+                  listen: true);
+            case "Bt Topup Loan":
+              return RbacHelper.hasModuleAccess(context, "BT Topup Enquiries",
+                  listen: true);
+            case "Car Loan Refinance":
+              return RbacHelper.hasModuleAccess(context, "Refinance Enquiries",
+                  listen: true);
+            case "Business Loan":
+              return RbacHelper.hasModuleAccess(context, "Business Loan Enquiries",
+                  listen: true);
+            case "Home Loan":
+              return RbacHelper.hasModuleAccess(context, "Home Loan Enquiries",
+                  listen: true);
+            case "Loan Against Property":
+              return RbacHelper.hasModuleAccess(
+                  context, "Loan Against Property Enquiries",
+                  listen: true);
+            case "Personal Loan":
+              return RbacHelper.hasModuleAccess(context, "Personal Loan Enquiries",
+                  listen: true);
+            default:
+              return true;
+          }
+        }
+
+        final visibleCategoryLabels =
+            _categoryLabels.where(canViewLoanCategory).toList();
+        final filteredCategories = visibleCategoryLabels.length <= 1
+            ? _categoryLabels
+            : visibleCategoryLabels;
+
+        final categories = filteredCategories.map((label) {
           final code = _loanTypeCodeForCategory(label) ?? 'all';
           final count = vm.statsTypeCounts.containsKey(code)
               ? (vm.statsTypeCounts[code] ?? 0)
@@ -694,8 +738,7 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
           return LoanCategoryFilter(label: label, count: count);
         }).toList();
 
-        final authVm = context.watch<AuthViewModel>();
-        final isRtoAgent = (authVm.roleName ?? '').toLowerCase().contains('rto');
+        final isRtoAgent = effectiveRole.toLowerCase().contains('rto');
         final visibleStages = isRtoAgent
             ? _stages.where((stage) =>
                 stage.title == "Disbursed" ||
@@ -872,9 +915,9 @@ class _LeadsListScreenState extends State<LeadsListScreen> {
                                           ),
                                         ),
                                       ),
-                                      if (context
-                                          .read<AuthViewModel>()
-                                          .hasActionAccess('leads', 'create'))
+                                      if (RbacHelper.hasActionAccess(
+                                          context, 'leads', 'create',
+                                          listen: true))
                                         InkWell(
                                           onTap: () {
                                             Navigator.push(

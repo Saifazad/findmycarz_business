@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/admin_dashboard_model.dart';
 import '../../models/administrator_model.dart';
 import '../../models/crm_lead_model.dart';
@@ -2427,7 +2428,7 @@ class _AdministratorDashboardScreenState
                     ),
                   ),
                 const Spacer(),
-                if (context.read<AuthViewModel>().hasActionAccess('leads', 'view')) ...[
+                if (RbacHelper.hasModuleAccess(context, 'leads')) ...[
                 InkWell(
                   onTap: lead.phone.isNotEmpty
                       ? () => leadsVM.makePhoneCall(lead.phone)
@@ -2450,6 +2451,8 @@ class _AdministratorDashboardScreenState
                     ),
                   ),
                 ),
+                if (RbacHelper.canLeadAction(context,
+                    leadFlag: lead.canViewDocuments, action: 'view')) ...[
                 const SizedBox(width: 6),
                 InkWell(
                   onTap: () => Navigator.push(
@@ -2472,6 +2475,7 @@ class _AdministratorDashboardScreenState
                     ),
                   ),
                 ),
+                ],
                 const SizedBox(width: 6),
                 InkWell(
                   onTap: () => Navigator.push(
@@ -2499,9 +2503,10 @@ class _AdministratorDashboardScreenState
                   ),
                 ),
                 ],
-                if ((context.read<AuthViewModel>().hasActionAccess('leads', 'edit') ||
-                        context.read<AdminDashboardViewModel>().data.canEditLead) &&
-                    (lead.canEdit ?? true)) ...[
+                if (RbacHelper.canLeadAction(context,
+                        leadFlag: lead.canEdit, action: 'edit') ||
+                    context.read<AdminDashboardViewModel>().data.canEditLead &&
+                        lead.canEdit != false) ...[
                   const SizedBox(width: 8),
                   InkWell(
                     onTap: () {
@@ -2527,8 +2532,8 @@ class _AdministratorDashboardScreenState
                     ),
                   ),
                 ],
-                if (context.read<AuthViewModel>().hasActionAccess('leads', 'delete') &&
-                    (lead.canDelete ?? false)) ...[
+                if (RbacHelper.canLeadAction(context,
+                    leadFlag: lead.canDelete, action: 'delete')) ...[
                   const SizedBox(width: 8),
                   InkWell(
                     onTap: () {
@@ -2812,7 +2817,8 @@ class _AdministratorDashboardScreenState
     final bool canAccessAnyLead = canAccessLoans || canAccessLAP;
     final bool canAccessAnyCar = canAccessCars || canAccessOwnerCars;
     final bool isDealerRole =
-        activeStaffRole.toLowerCase().contains('dealer') ||
+        stats.isDealer ||
+            activeStaffRole.toLowerCase().contains('dealer') ||
             (stats.dashboardTitle?.toLowerCase().contains('dealer') ?? false);
     final bool hasLeadMetrics = canAccessAnyLead ||
         rawDashboardLeads.isNotEmpty ||
@@ -3197,6 +3203,7 @@ class _AdministratorDashboardScreenState
 
                     // Quick Action Buttons (Only if permitted)
                     if (canAccessAnyCar ||
+                        stats.isMd ||
                         (widget.impersonatedAdmin?.role?.name ?? '')
                                 .trim()
                                 .toUpperCase() ==
@@ -3204,10 +3211,11 @@ class _AdministratorDashboardScreenState
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          if ((widget.impersonatedAdmin?.role?.name ?? '')
-                                  .trim()
-                                  .toUpperCase() ==
-                              'MD')
+                          if (stats.isMd ||
+                              (widget.impersonatedAdmin?.role?.name ?? '')
+                                      .trim()
+                                      .toUpperCase() ==
+                                  'MD')
                             Expanded(child: _buildMdDepartmentViewBar())
                           else if (canAccessAnyCar)
                             Expanded(
