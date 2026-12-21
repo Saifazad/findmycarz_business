@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/rbac_helper.dart';
 import '../../models/flash_news_item_model.dart';
@@ -453,21 +454,41 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                                     final displayType = rawType.isEmpty
                                         ? "Text"
                                         : "${rawType[0].toUpperCase()}${rawType.substring(1)}";
-                                    final badgeBg = isLinkType
+                                    final isImageType =
+                                        rawType.toLowerCase().contains('image');
+                                    final isPdfType =
+                                        rawType.toLowerCase().contains('pdf');
+                                    final badgeBg = isImageType
                                         ? (_isDarkMode
-                                            ? const Color(0xFF1E3A8A)
-                                                .withValues(alpha: 0.35)
-                                            : const Color(0xFFEFF6FF))
-                                        : (_isDarkMode
-                                            ? const Color(0xFF334155)
-                                            : const Color(0xFFF1F5F9));
-                                    final badgeFg = isLinkType
+                                            ? const Color(0xFF064E3B)
+                                            : const Color(0xFFECFDF5))
+                                        : isPdfType
+                                            ? (_isDarkMode
+                                                ? const Color(0xFF7F1D1D)
+                                                : const Color(0xFFFEF2F2))
+                                            : isLinkType
+                                                ? (_isDarkMode
+                                                    ? const Color(0xFF1E3A8A)
+                                                        .withValues(alpha: 0.35)
+                                                    : const Color(0xFFEFF6FF))
+                                                : (_isDarkMode
+                                                    ? const Color(0xFF334155)
+                                                    : const Color(0xFFF1F5F9));
+                                    final badgeFg = isImageType
                                         ? (_isDarkMode
-                                            ? const Color(0xFF60A5FA)
-                                            : const Color(0xFF2563EB))
-                                        : (_isDarkMode
-                                            ? Colors.white70
-                                            : const Color(0xFF475569));
+                                            ? const Color(0xFF6EE7B7)
+                                            : const Color(0xFF059669))
+                                        : isPdfType
+                                            ? (_isDarkMode
+                                                ? const Color(0xFFFCA5A5)
+                                                : const Color(0xFFDC2626))
+                                            : isLinkType
+                                                ? (_isDarkMode
+                                                    ? const Color(0xFF60A5FA)
+                                                    : const Color(0xFF2563EB))
+                                                : (_isDarkMode
+                                                    ? Colors.white70
+                                                    : const Color(0xFF475569));
                                     return Container(
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8, vertical: 2.5),
@@ -479,9 +500,15 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
-                                            isLinkType
-                                                ? Icons.link_rounded
-                                                : Icons.text_fields_rounded,
+                                            isImageType
+                                                ? Icons.image_outlined
+                                                : isPdfType
+                                                    ? Icons
+                                                        .picture_as_pdf_outlined
+                                                    : isLinkType
+                                                        ? Icons.link_rounded
+                                                        : Icons
+                                                            .text_fields_rounded,
                                             size: 13,
                                             color: badgeFg,
                                           ),
@@ -589,6 +616,72 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                                 height: 1.35,
                               ),
                             ),
+                            if (item.type.toLowerCase().contains('pdf')) ...[
+                              const SizedBox(height: 6),
+                              InkWell(
+                                onTap: () async {
+                                  final rawUrl = item.url?.trim() ?? '';
+                                  if (rawUrl.isEmpty) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text("PDF URL not available"),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  final uri = Uri.tryParse(rawUrl);
+                                  if (uri != null) {
+                                    bool launched = false;
+                                    try {
+                                      launched = await launchUrl(
+                                        uri,
+                                        mode: LaunchMode.externalApplication,
+                                      );
+                                    } catch (_) {}
+                                    if (!launched) {
+                                      try {
+                                        launched = await launchUrl(
+                                          uri,
+                                          mode: LaunchMode.platformDefault,
+                                        );
+                                      } catch (_) {}
+                                    }
+                                    if (!launched && context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text("Could not open PDF"),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                                borderRadius: BorderRadius.circular(4),
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 2),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.picture_as_pdf_outlined,
+                                        size: 14,
+                                        color: Color(0xFFEF4444),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        "View / Download PDF File",
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                          color: const Color(0xFFEF4444),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 10),
 
                             // Divider
