@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/api_config.dart';
 import '../../core/network/dio_client.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/crm_lead_model.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/leads_viewmodel.dart';
@@ -228,7 +229,12 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
     final lastCallCtrl = TextEditingController();
     final nextFollowUpCtrl = TextEditingController();
     final vm = context.read<LeadsViewModel>();
+    final bool allowStatusMove =
+        RbacHelper.isEffectiveSuperAdmin(context) || (lead.canMove ?? true);
     List<String> buildStatusOptions() {
+      if (!allowStatusMove && lead.status.trim().isNotEmpty) {
+        return [lead.status.trim()];
+      }
       return <String>{
         if (lead.status.trim().isNotEmpty) lead.status.trim(),
         ...vm.metaLeadStatuses
@@ -343,12 +349,24 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                             .map((s) =>
                                 DropdownMenuItem(value: s, child: Text(s)))
                             .toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setModalState(() => selectedStatus = val);
-                          }
-                        },
+                        onChanged: allowStatusMove
+                            ? (val) {
+                                if (val != null) {
+                                  setModalState(() => selectedStatus = val);
+                                }
+                              }
+                            : null,
                       ),
+                      if (!allowStatusMove) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Status move is restricted for this stage; you can log follow-up remarks.',
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            color: const Color(0xFFD97706),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       Row(
                         children: [
@@ -1095,7 +1113,7 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
 
                     if (_stageFilter == "RTO Process (RTO Person)" ||
                         _stageFilter == "RTO Done" ||
-                        (context.watch<AuthViewModel>().roleName ?? '')
+                        RbacHelper.effectiveRoleName(context, listen: true)
                             .toLowerCase()
                             .contains('rto')) ...[
                       const SizedBox(height: 10),
@@ -1415,26 +1433,30 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            backgroundColor: const Color(0xFF003366),
-            icon: const Icon(Icons.add, color: Colors.white),
-            label: Text(
-              "Create Lead",
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-                color: Colors.white,
-              ),
-            ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const CreateLoanLeadScreen(),
-                ),
-              );
-            },
-          ),
+          floatingActionButton: RbacHelper.hasActionAccess(
+                  context, 'leads', 'create',
+                  listen: true)
+              ? FloatingActionButton.extended(
+                  backgroundColor: const Color(0xFF003366),
+                  icon: const Icon(Icons.add, color: Colors.white),
+                  label: Text(
+                    "Create Lead",
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: Colors.white,
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CreateLoanLeadScreen(),
+                      ),
+                    );
+                  },
+                )
+              : null,
         );
       },
     );
@@ -2283,38 +2305,45 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
             // 6. Action Buttons matching Website (Call/Status, Documents, History, Edit, Delete)
             Row(
               children: [
-                Expanded(
-                  child: _buildActionBtn(
-                    icon: Icons.call_outlined,
-                    tooltip: 'Call / Status',
-                    bg: context.isDark
-                        ? AppColors.primary.withValues(alpha: 0.22)
-                        : const Color(0xFFEFF6FF),
-                    fg: AppColors.primary,
-                    borderColor: context.isDark
-                        ? AppColors.primary.withValues(alpha: 0.45)
-                        : const Color(0xFFBFDBFE),
-                    onTap: () => _showUpdateStatusDialog(lead),
+                if (RbacHelper.canLeadAction(context,
+                        leadFlag: lead.canStatus, action: 'status') ||
+                    lead.canMove == true) ...[
+                  Expanded(
+                    child: _buildActionBtn(
+                      icon: Icons.call_outlined,
+                      tooltip: 'Call / Status',
+                      bg: context.isDark
+                          ? AppColors.primary.withValues(alpha: 0.22)
+                          : const Color(0xFFEFF6FF),
+                      fg: AppColors.primary,
+                      borderColor: context.isDark
+                          ? AppColors.primary.withValues(alpha: 0.45)
+                          : const Color(0xFFBFDBFE),
+                      onTap: () => _showUpdateStatusDialog(lead),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _buildActionBtn(
-                    icon: Icons.folder_open_outlined,
-                    tooltip: 'View Lead Documents',
-                    bg: const Color(0xFF0284C7),
-                    fg: Colors.white,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => LeadDocumentsScreen(lead: lead),
-                        ),
-                      );
-                    },
+                  const SizedBox(width: 6),
+                ],
+                if (RbacHelper.canLeadAction(context,
+                    leadFlag: lead.canViewDocuments, action: 'view')) ...[
+                  Expanded(
+                    child: _buildActionBtn(
+                      icon: Icons.folder_open_outlined,
+                      tooltip: 'View Lead Documents',
+                      bg: const Color(0xFF0284C7),
+                      fg: Colors.white,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => LeadDocumentsScreen(lead: lead),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
+                  const SizedBox(width: 6),
+                ],
                 Expanded(
                   child: _buildActionBtn(
                     icon: Icons.history_rounded,
@@ -2332,10 +2361,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                     },
                   ),
                 ),
-                if (context
-                        .read<AuthViewModel>()
-                        .hasActionAccess('leads', 'edit') &&
-                    (lead.canEdit == true)) ...[
+                if (RbacHelper.canLeadAction(context,
+                    leadFlag: lead.canEdit, action: 'edit')) ...[
                   const SizedBox(width: 6),
                   Expanded(
                     child: _buildActionBtn(
@@ -2357,10 +2384,8 @@ class _LoanLeadsCardsScreenState extends State<LoanLeadsCardsScreen> {
                     ),
                   ),
                 ],
-                if (context
-                        .read<AuthViewModel>()
-                        .hasActionAccess('leads', 'delete') &&
-                    (lead.canDelete == true)) ...[
+                if (RbacHelper.canLeadAction(context,
+                    leadFlag: lead.canDelete, action: 'delete')) ...[
                   const SizedBox(width: 6),
                   Expanded(
                     child: _buildActionBtn(

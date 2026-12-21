@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/api_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../administrators/modals/document_viewer_modal.dart';
 import '../../models/inventory_vehicle_model.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
@@ -603,6 +604,8 @@ class _CarsScreenState extends State<CarsScreen> {
                   Row(
                     children: [
                       const SizedBox(width: 16),
+                      if (RbacHelper.hasActionAccess(context, 'cars', 'add',
+                          listen: true)) ...[
                       SizedBox(
                         width: 135,
                         height: 42,
@@ -641,6 +644,7 @@ class _CarsScreenState extends State<CarsScreen> {
                         ),
                       ),
                       const SizedBox(width: 24),
+                      ],
                       SizedBox(
                         width: 135,
                         height: 42,
@@ -1306,6 +1310,8 @@ class _CarsScreenState extends State<CarsScreen> {
                 // Status 1: Inactive or Published (toggles via POST /cars/{id}/toggle-field)
                 Builder(
                   builder: (_) {
+                    final canToggleCarStatus = RbacHelper.hasActionAccess(
+                        context, 'cars', 'car_status');
                     final targetId = _resolveTargetCarId(vehicle);
                     final isToggling =
                         _togglingFieldKeys.contains('status:$targetId');
@@ -1313,7 +1319,7 @@ class _CarsScreenState extends State<CarsScreen> {
                         ? AppColors.chipInactiveText
                         : AppColors.chipPublishedText;
                     return InkWell(
-                      onTap: isToggling
+                      onTap: (isToggling || !canToggleCarStatus)
                           ? null
                           : () => _toggleVehicleField(vehicle, field: 'status'),
                       borderRadius: BorderRadius.circular(5),
@@ -1352,6 +1358,8 @@ class _CarsScreenState extends State<CarsScreen> {
                 // Status 2: Public / Private (toggles via POST /cars/{id}/toggle-field)
                 Builder(
                   builder: (_) {
+                    final canToggleCarStatus = RbacHelper.hasActionAccess(
+                        context, 'cars', 'car_status');
                     final targetId = _resolveTargetCarId(vehicle);
                     final isToggling =
                         _togglingFieldKeys.contains('visibility:$targetId');
@@ -1368,7 +1376,7 @@ class _CarsScreenState extends State<CarsScreen> {
                             : const Color(0xFF475569))
                         : AppColors.chipPublicText;
                     return InkWell(
-                      onTap: isToggling
+                      onTap: (isToggling || !canToggleCarStatus)
                           ? null
                           : () => _toggleVehicleField(
                                 vehicle,
@@ -1422,11 +1430,13 @@ class _CarsScreenState extends State<CarsScreen> {
                   // Status 3: Availability (Sold / Upcoming / Available via POST /cars/{id}/toggle-field)
                   Builder(
                     builder: (_) {
+                      final canToggleCarStatus = RbacHelper.hasActionAccess(
+                          context, 'cars', 'car_status');
                       final targetId = _resolveTargetCarId(vehicle);
                       final isToggling =
                           _togglingFieldKeys.contains('car_status:$targetId');
                       return InkWell(
-                        onTap: isToggling
+                        onTap: (isToggling || !canToggleCarStatus)
                             ? null
                             : () => _toggleVehicleField(
                                   vehicle,
@@ -1470,14 +1480,33 @@ class _CarsScreenState extends State<CarsScreen> {
                 const SizedBox(width: 8),
 
                 // Action Icons: Assign, Edit, Delete, History
-                InkWell(
-                  onTap: () => _assignVehicle(vehicle),
-                  child: Tooltip(
-                    message: "Assign Staff / Dealer",
+                if (RbacHelper.hasActionAccess(
+                    context, 'cars', 'assigned_to')) ...[
+                  InkWell(
+                    onTap: () => _assignVehicle(vehicle),
+                    child: Tooltip(
+                      message: "Assign Staff / Dealer",
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.person_add_alt_1_outlined,
+                          size: 17,
+                          color: _isDarkMode
+                              ? Colors.grey.shade400
+                              : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                if (RbacHelper.hasActionAccess(context, 'cars', 'edit')) ...[
+                  InkWell(
+                    onTap: () => _editVehicle(vehicle),
                     child: Padding(
                       padding: const EdgeInsets.all(4),
                       child: Icon(
-                        Icons.person_add_alt_1_outlined,
+                        Icons.edit_outlined,
                         size: 17,
                         color: _isDarkMode
                             ? Colors.grey.shade400
@@ -1485,36 +1514,24 @@ class _CarsScreenState extends State<CarsScreen> {
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: () => _editVehicle(vehicle),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      Icons.edit_outlined,
-                      size: 17,
-                      color: _isDarkMode
-                          ? Colors.grey.shade400
-                          : const Color(0xFF64748B),
+                  const SizedBox(width: 10),
+                ],
+                if (RbacHelper.hasActionAccess(context, 'cars', 'delete')) ...[
+                  InkWell(
+                    onTap: () => _deleteVehicle(vehicle),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.delete_outline,
+                        size: 17,
+                        color: _isDarkMode
+                            ? Colors.grey.shade400
+                            : const Color(0xFF64748B),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                InkWell(
-                  onTap: () => _deleteVehicle(vehicle),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      Icons.delete_outline,
-                      size: 17,
-                      color: _isDarkMode
-                          ? Colors.grey.shade400
-                          : const Color(0xFF64748B),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
+                  const SizedBox(width: 10),
+                ],
                 InkWell(
                   onTap: () => _viewVehicleLogs(vehicle),
                   child: Padding(

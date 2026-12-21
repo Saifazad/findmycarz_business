@@ -22,20 +22,78 @@ bool _isModuleMatch(String targetNorm, List<int> targetIds, dynamic key) {
         k == 'vehicle_fleet' ||
         k == 'vehicles';
   }
+  if (targetNorm == 'leads') {
+    return k == 'leads' ||
+        k == 'lead' ||
+        k == 'loan_leads' ||
+        k == 'car_loan_leads' ||
+        k == 'car_loans' ||
+        k == 'car_loan' ||
+        k == 'used_car_loan' ||
+        k == 'new_car_loan' ||
+        k == 'new_car_loan_enquiries' ||
+        k == 'sale_purchase_enquiries' ||
+        k == 'refinance_enquiries' ||
+        k == 'bt_topup_enquiries' ||
+        k == 'request_callback_enquiries' ||
+        k == 'personal_loan_enquiries' ||
+        k == 'business_loan_enquiries' ||
+        k == 'home_loan_enquiries' ||
+        k == 'loan_against_property' ||
+        k == 'loan_against_property_enquiries' ||
+        k == 'loans' ||
+        k == 'loan' ||
+        k == 'lap' ||
+        k == 'property_loan';
+  }
   if (targetNorm == 'car_loans') {
     return k == 'car_loans' ||
         k == 'car_loan' ||
         k == 'used_car_loan' ||
         k == 'new_car_loan' ||
+        k == 'new_car_loan_enquiries' ||
+        k == 'sale_purchase_enquiries' ||
+        k == 'refinance_enquiries' ||
+        k == 'bt_topup_enquiries' ||
+        k == 'request_callback_enquiries' ||
+        k == 'personal_loan_enquiries' ||
+        k == 'business_loan_enquiries' ||
+        k == 'home_loan_enquiries' ||
         k == 'loan_leads' ||
         k == 'car_loan_leads' ||
         k == 'loans' ||
-        k == 'loan' ||
-        k == 'bt_topup_enquiries' ||
-        k == 'refinance_enquiries' ||
-        k == 'sale_purchase_enquiries';
+        k == 'loan';
   }
-  if (targetNorm == 'loan_against_property') {
+  if (targetNorm == 'new_car_loan_enquiries') {
+    return k == 'new_car_loan_enquiries' ||
+        k == 'new_car_loan' ||
+        k == 'car_loans';
+  }
+  if (targetNorm == 'sale_purchase_enquiries') {
+    return k == 'sale_purchase_enquiries' ||
+        k == 'used_car_loan' ||
+        k == 'car_loans';
+  }
+  if (targetNorm == 'refinance_enquiries') {
+    return k == 'refinance_enquiries' || k == 'car_loans';
+  }
+  if (targetNorm == 'bt_topup_enquiries') {
+    return k == 'bt_topup_enquiries' || k == 'car_loans';
+  }
+  if (targetNorm == 'request_callback_enquiries') {
+    return k == 'request_callback_enquiries' || k == 'car_loans';
+  }
+  if (targetNorm == 'personal_loan_enquiries') {
+    return k == 'personal_loan_enquiries' || k == 'car_loans';
+  }
+  if (targetNorm == 'business_loan_enquiries') {
+    return k == 'business_loan_enquiries' || k == 'car_loans';
+  }
+  if (targetNorm == 'home_loan_enquiries') {
+    return k == 'home_loan_enquiries' || k == 'car_loans';
+  }
+  if (targetNorm == 'loan_against_property' ||
+      targetNorm == 'loan_against_property_enquiries') {
     return k == 'loan_against_property' ||
         k == 'loan_against_property_enquiries' ||
         k == 'lap' ||
@@ -54,7 +112,10 @@ bool _isModuleMatch(String targetNorm, List<int> targetIds, dynamic key) {
         k == 'customer_contact';
   }
   if (targetNorm == 'insurance') {
-    return k == 'insurance' || k == 'insurances' || k == 'insurance_leads';
+    return k == 'insurance' ||
+        k == 'insurances' ||
+        k == 'insurance_leads' ||
+        k == 'insurance_enquiries';
   }
   if (targetNorm == 'blogs') {
     return k == 'blogs' || k == 'blog';
@@ -62,7 +123,16 @@ bool _isModuleMatch(String targetNorm, List<int> targetIds, dynamic key) {
   if (targetNorm == 'car_loans_content') {
     return k == 'car_loans_content' ||
         k == 'car_loan_content' ||
-    k == 'car_loan_cms' || k == 'car_loans' || k == 'car_loan';
+        k == 'car_loan_cms' ||
+        k == 'car_loans_ct' ||
+        k == 'car_loans' ||
+        k == 'car_loan';
+  }
+  if (targetNorm == 'flash_news') {
+    return k == 'flash_news' ||
+        k == 'flash_news_marquee' ||
+        k == 'marquee' ||
+        k == 'announcements';
   }
   if (targetNorm == 'outward_payout') {
     return k == 'outward_payout' ||
@@ -75,6 +145,13 @@ bool _isModuleMatch(String targetNorm, List<int> targetIds, dynamic key) {
   }
   if (targetNorm == 'users') {
     return k == 'users' || k == 'user' || k == 'customers';
+  }
+  if (targetNorm == 'dealers') {
+    return k == 'dealers' ||
+        k == 'dealer' ||
+        k == 'dealers_&_limits' ||
+        k == 'administrator' ||
+        k == 'administrators';
   }
   if (targetNorm == 'administrator') {
     return k == 'administrator' ||
@@ -132,6 +209,7 @@ bool checkStaffPermission(dynamic rawAccess, String moduleKey) {
     'administrator': [1],
     'blogs': [2],
     'car_loans': [3, 10, 12, 13, 14],
+    'leads': [3, 7, 10, 11, 12, 13, 14],
     'cars': [4],
     'contact': [5],
     'owner_listed_cars': [6, 8],
@@ -146,7 +224,7 @@ bool checkStaffPermission(dynamic rawAccess, String moduleKey) {
   if (data is Map) {
     for (var entry in data.entries) {
       if (_isModuleMatch(targetNorm, targetIds, entry.key)) {
-        return _hasViewPermission(entry.value);
+        if (_hasViewPermission(entry.value)) return true;
       }
     }
   } else if (data is List) {
@@ -156,10 +234,159 @@ bool checkStaffPermission(dynamic rawAccess, String moduleKey) {
         final name = item['name'] ?? item['module_name'] ?? item['slug'];
         if ((id != null && _isModuleMatch(targetNorm, targetIds, id)) ||
             (name != null && _isModuleMatch(targetNorm, targetIds, name))) {
-          return _hasViewPermission(item);
+          if (_hasViewPermission(item)) return true;
         }
       } else if (item is int || item is String) {
         if (_isModuleMatch(targetNorm, targetIds, item)) {
+          return true;
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+bool _parseBoolFlag(dynamic v) {
+  if (v == null) return false;
+  if (v is bool) return v;
+  if (v is num) return v == 1;
+  final s = v.toString().trim().toLowerCase();
+  return s == '1' || s == 'true' || s == 'active';
+}
+
+bool _hasActionFlag(dynamic val, String action) {
+  if (val == null) return false;
+  final act = action.trim().toLowerCase();
+
+  if (val is bool || val is num || val is String) {
+    // Flat boolean/string access grants view-only when action flags are absent
+    return (act == 'view' || act == 'read') && _parseBoolFlag(val);
+  }
+
+  if (val is Map) {
+    if (act == 'view' || act == 'read') {
+      return _hasViewPermission(val);
+    }
+
+    List<String> keysToCheck;
+    bool fallbackToEdit = false;
+    switch (act) {
+      case 'add':
+      case 'create':
+        keysToCheck = const [
+          'can_add',
+          'add',
+          'has_add',
+          'can_create',
+          'create',
+          'has_create'
+        ];
+        break;
+      case 'edit':
+      case 'update':
+        keysToCheck = const ['can_edit', 'edit', 'has_edit', 'update', 'can_update'];
+        break;
+      case 'delete':
+      case 'remove':
+        keysToCheck = const ['can_delete', 'delete', 'has_delete', 'remove', 'can_remove'];
+        break;
+      case 'status':
+      case 'car_status':
+        keysToCheck = const [
+          'can_status',
+          'status',
+          'has_status',
+          'can_car_status',
+          'car_status',
+          'has_car_status'
+        ];
+        // /api/admin/profile modules_access omits can_status; fall back to can_edit only if explicit status key is absent
+        fallbackToEdit = true;
+        break;
+      case 'assigned_to':
+      case 'assign':
+        keysToCheck = const [
+          'can_assigned_to',
+          'assigned_to',
+          'has_assigned_to',
+          'can_assign',
+          'assign'
+        ];
+        fallbackToEdit = true;
+        break;
+      default:
+        keysToCheck = [act, 'can_$act', 'has_$act'];
+    }
+
+    bool foundExplicitKey = false;
+    for (final k in keysToCheck) {
+      if (val.containsKey(k) && val[k] != null) {
+        foundExplicitKey = true;
+        if (_parseBoolFlag(val[k])) return true;
+      }
+    }
+    if (foundExplicitKey) return false;
+
+    if (fallbackToEdit) {
+      for (final k in const ['can_edit', 'edit', 'has_edit']) {
+        if (val.containsKey(k) && val[k] != null) {
+          return _parseBoolFlag(val[k]);
+        }
+      }
+    }
+  }
+  return false;
+}
+
+bool checkStaffActionPermission(
+    dynamic rawAccess, String moduleKey, String action) {
+  if (rawAccess == null) return false;
+
+  dynamic data = rawAccess;
+  if (data is String) {
+    final t = data.trim();
+    if (t.startsWith('{') || t.startsWith('[')) {
+      try {
+        data = jsonDecode(t);
+      } catch (_) {}
+    }
+  }
+
+  const Map<String, List<int>> moduleNameToIds = {
+    'administrator': [1],
+    'blogs': [2],
+    'car_loans': [3, 10, 12, 13, 14],
+    'leads': [3, 7, 10, 11, 12, 13, 14],
+    'cars': [4],
+    'contact': [5],
+    'owner_listed_cars': [6, 8],
+    'loan_against_property': [7, 11],
+    'car_loans_content': [9],
+  };
+
+  final targetNorm =
+      moduleKey.toLowerCase().replaceAll(' ', '_').replaceAll('-', '_');
+  final targetIds = moduleNameToIds[targetNorm] ?? [];
+
+  if (data is Map) {
+    for (final entry in data.entries) {
+      if (_isModuleMatch(targetNorm, targetIds, entry.key)) {
+        if (_hasActionFlag(entry.value, action)) return true;
+      }
+    }
+  } else if (data is List) {
+    for (final item in data) {
+      if (item is Map) {
+        final id = item['module_id'] ?? item['id'];
+        final name = item['name'] ?? item['module_name'] ?? item['slug'];
+        if ((id != null && _isModuleMatch(targetNorm, targetIds, id)) ||
+            (name != null && _isModuleMatch(targetNorm, targetIds, name))) {
+          if (_hasActionFlag(item, action)) return true;
+        }
+      } else if (item is int || item is String) {
+        if (_isModuleMatch(targetNorm, targetIds, item) &&
+            (action.toLowerCase() == 'view' || action.toLowerCase() == 'read')) {
           return true;
         }
       }
@@ -207,6 +434,14 @@ class AuthViewModel extends ChangeNotifier {
 
   bool get isSuperAdmin => _role == UserRole.superAdmin;
   bool get isAdministrator => _role == UserRole.administrator;
+  bool get canAssignLeads =>
+      isSuperAdmin ||
+      _capabilities['can_assign_leads'] == true ||
+      _capabilities['can_assign_leads'] == 1;
+  bool get canViewUnassignedLeads =>
+      isSuperAdmin ||
+      _capabilities['can_view_unassigned_leads'] == true ||
+      _capabilities['can_view_unassigned_leads'] == 1;
 
   bool hasModuleAccess(String moduleKey) {
     if (isSuperAdmin) return true;
@@ -215,22 +450,13 @@ class AuthViewModel extends ChangeNotifier {
 
   bool hasActionAccess(String moduleKey, String action) {
     if (isSuperAdmin) return true;
-    if (!hasModuleAccess(moduleKey)) return false;
-    final raw = _modularAccess;
-    if (raw is Map) {
-      final entry = raw[moduleKey] ?? raw[moduleKey.toLowerCase()];
-      if (entry is Map) {
-        final v = entry[action] ?? entry['can_$action'] ?? entry['has_$action'];
-        if (v != null) {
-          if (v is bool) return v;
-          if (v is num) return v == 1;
-          final s = v.toString().trim().toLowerCase();
-          return s == '1' || s == 'true' || s == 'active';
-        }
-        return false;
+    if ((action == 'assign' || action == 'assigned_to') && canAssignLeads) {
+      if (moduleKey.toLowerCase().contains('lead') ||
+          moduleKey.toLowerCase().contains('loan')) {
+        return true;
       }
     }
-    return true;
+    return checkStaffActionPermission(_modularAccess, moduleKey, action);
   }
 
   static const String _kToken = "business_auth_token";
@@ -625,7 +851,7 @@ class AuthViewModel extends ChangeNotifier {
   }
 
   UserRole _parseRole(String? roleStr) {
-    if (roleStr == null) return UserRole.superAdmin;
+    if (roleStr == null) return UserRole.administrator;
     final r = roleStr.toLowerCase().trim();
     if (r == 'super admin' ||
         r == 'super_admin' ||

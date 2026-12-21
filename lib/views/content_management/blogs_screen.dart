@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/blog_item_model.dart';
 import '../../viewmodels/cms_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -423,32 +424,35 @@ class _BlogsScreenState extends State<BlogsScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      height: 38,
-                      child: ElevatedButton.icon(
-                        onPressed: _openAddBlogScreen,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                    if (RbacHelper.hasActionAccess(context, 'blogs', 'add',
+                        listen: true)) ...[
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        height: 38,
+                        child: ElevatedButton.icon(
+                          onPressed: _openAddBlogScreen,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                           ),
-                        ),
-                        icon: const Icon(Icons.add,
-                            size: 16, color: Colors.white),
-                        label: Text(
-                          "Add New",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                          icon: const Icon(Icons.add,
+                              size: 16, color: Colors.white),
+                          label: Text(
+                            "Add New",
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ],
@@ -675,8 +679,10 @@ class _BlogsScreenState extends State<BlogsScreen> {
                                         ? const Color(0xFFFBBF24)
                                         : const Color(0xFFB45309))
                                     : AppColors.chipInactiveText);
+                            final canBlogStatus = RbacHelper.hasActionAccess(
+                                context, 'blogs', 'status');
                             return InkWell(
-                              onTap: isToggling
+                              onTap: (isToggling || !canBlogStatus)
                                   ? null
                                   : () => _toggleBlogStatus(blog),
                               borderRadius: BorderRadius.circular(6),
@@ -788,55 +794,61 @@ class _BlogsScreenState extends State<BlogsScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  InkWell(
-                    onTap: () => _showEditBlogDialog(blog),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: _isDarkMode
-                            ? const Color(0xFF0284C7).withValues(alpha: 0.18)
-                            : const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
+                  if (RbacHelper.hasActionAccess(context, 'blogs', 'edit'))
+                    InkWell(
+                      onTap: () => _showEditBlogDialog(blog),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
                           color: _isDarkMode
-                              ? const Color(0xFF0284C7).withValues(alpha: 0.45)
-                              : const Color(0xFFBFDBFE),
+                              ? const Color(0xFF0284C7).withValues(alpha: 0.18)
+                              : const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: _isDarkMode
+                                ? const Color(0xFF0284C7)
+                                    .withValues(alpha: 0.45)
+                                : const Color(0xFFBFDBFE),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.edit_outlined,
+                          size: 17,
+                          color: _isDarkMode
+                              ? const Color(0xFF38BDF8)
+                              : const Color(0xFF0284C7),
                         ),
                       ),
-                      child: Icon(
-                        Icons.edit_outlined,
-                        size: 17,
-                        color: _isDarkMode
-                            ? const Color(0xFF38BDF8)
-                            : const Color(0xFF0284C7),
-                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () => _deleteBlog(blog),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: _isDarkMode
-                            ? const Color(0xFFDC2626).withValues(alpha: 0.18)
-                            : const Color(0xFFFEF2F2),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
+                  if (RbacHelper.hasActionAccess(context, 'blogs', 'edit') &&
+                      RbacHelper.hasActionAccess(context, 'blogs', 'delete'))
+                    const SizedBox(width: 8),
+                  if (RbacHelper.hasActionAccess(context, 'blogs', 'delete'))
+                    InkWell(
+                      onTap: () => _deleteBlog(blog),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
                           color: _isDarkMode
-                              ? const Color(0xFFDC2626).withValues(alpha: 0.45)
-                              : const Color(0xFFFECACA),
+                              ? const Color(0xFFDC2626).withValues(alpha: 0.18)
+                              : const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: _isDarkMode
+                                ? const Color(0xFFDC2626)
+                                    .withValues(alpha: 0.45)
+                                : const Color(0xFFFECACA),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.delete_outline,
+                          size: 17,
+                          color: Color(0xFFDC2626),
                         ),
                       ),
-                      child: const Icon(
-                        Icons.delete_outline,
-                        size: 17,
-                        color: Color(0xFFDC2626),
-                      ),
                     ),
-                  ),
                 ],
               ),
             ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/flash_news_item_model.dart';
 import '../../viewmodels/cms_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -278,31 +279,34 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  height: 38,
-                  child: ElevatedButton.icon(
-                    onPressed: _navigateToAdd,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                if (RbacHelper.hasActionAccess(context, 'flash_news', 'add',
+                    listen: true)) ...[
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    height: 38,
+                    child: ElevatedButton.icon(
+                      onPressed: _navigateToAdd,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
-                    ),
-                    icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                    label: Text(
-                      "Add New",
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                      icon: const Icon(Icons.add, size: 16, color: Colors.white),
+                      label: Text(
+                        "Add New",
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -500,7 +504,9 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                                 // Active / Inactive Badge with Bullet Dot (Tappable Toggle)
                                 InkWell(
                                   borderRadius: BorderRadius.circular(12),
-                                  onTap: () async {
+                                  onTap: RbacHelper.hasActionAccess(
+                                          context, 'flash_news', 'status')
+                                      ? () async {
                                     final vm = context.read<CmsViewModel>();
                                     final newStatus =
                                         await vm.toggleFlashNewsStatus(item);
@@ -528,7 +534,8 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                                         ),
                                       );
                                     }
-                                  },
+                                  }
+                                      : null,
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 9, vertical: 3),
@@ -639,33 +646,41 @@ class _FlashNewsScreenState extends State<FlashNewsScreen> {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    InkWell(
-                                      onTap: () => _navigateToEdit(item),
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(4),
-                                        child: Icon(
-                                          Icons.edit_outlined,
-                                          size: 18,
-                                          color: _isDarkMode
-                                              ? Colors.grey.shade400
-                                              : const Color(0xFF64748B),
+                                    if (RbacHelper.hasActionAccess(
+                                        context, 'flash_news', 'edit'))
+                                      InkWell(
+                                        onTap: () => _navigateToEdit(item),
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(4),
+                                          child: Icon(
+                                            Icons.edit_outlined,
+                                            size: 18,
+                                            color: _isDarkMode
+                                                ? Colors.grey.shade400
+                                                : const Color(0xFF64748B),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    InkWell(
-                                      onTap: () => _deleteItem(item),
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(4),
-                                        child: Icon(
-                                          Icons.delete_outline,
-                                          size: 18,
-                                          color: AppColors.danger,
+                                    if (RbacHelper.hasActionAccess(
+                                            context, 'flash_news', 'edit') &&
+                                        RbacHelper.hasActionAccess(
+                                            context, 'flash_news', 'delete'))
+                                      const SizedBox(width: 10),
+                                    if (RbacHelper.hasActionAccess(
+                                        context, 'flash_news', 'delete'))
+                                      InkWell(
+                                        onTap: () => _deleteItem(item),
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(4),
+                                          child: Icon(
+                                            Icons.delete_outline,
+                                            size: 18,
+                                            color: AppColors.danger,
+                                          ),
                                         ),
                                       ),
-                                    ),
                                   ],
                                 ),
                               ],

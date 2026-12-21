@@ -656,34 +656,42 @@ class CrmDrawer extends StatelessWidget {
                   ],
 
                   // USER MANAGEMENT
-                  _buildSectionTitle("-- USER MANAGEMENT", isDark),
-                  if (canAccessUsers)
-                    _buildDrawerTile(
-                      icon: Icons.groups_outlined,
-                      title: "Users",
-                      isDark: isDark,
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const UsersScreen()),
-                        );
-                      },
-                    ),
-                  _buildDrawerTile(
-                    icon: Icons.account_tree_outlined,
-                    title: "CRM Role Hierarchy",
-                    isDark: isDark,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const CrmRoleHierarchyScreen()),
-                      );
-                    },
-                  ),
+                  if (canAccessUsers ||
+                      canAccessAdmin ||
+                      !isImpersonating && authVM.isSuperAdmin ||
+                      roleLabel.isNotEmpty) ...[
+                    _buildSectionTitle("-- USER MANAGEMENT", isDark),
+                    if (canAccessUsers)
+                      _buildDrawerTile(
+                        icon: Icons.groups_outlined,
+                        title: "Users",
+                        isDark: isDark,
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const UsersScreen()),
+                          );
+                        },
+                      ),
+                    if ((!isImpersonating && authVM.isSuperAdmin) ||
+                        canAccessAdmin ||
+                        roleLabel.isNotEmpty)
+                      _buildDrawerTile(
+                        icon: Icons.account_tree_outlined,
+                        title: "CRM Role Hierarchy",
+                        isDark: isDark,
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const CrmRoleHierarchyScreen()),
+                          );
+                        },
+                      ),
+                  ],
                   if (canAccessPayout)
                     FutureBuilder<List<int>>(
                       future: _fetchPayoutCounts(),

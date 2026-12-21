@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/testimonial_item_model.dart';
 import '../../viewmodels/cms_viewmodel.dart';
 import '../../viewmodels/theme_viewmodel.dart';
@@ -348,32 +349,36 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      height: 38,
-                      child: ElevatedButton.icon(
-                        onPressed: _openAddTestimonialScreen,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                    if (RbacHelper.hasActionAccess(
+                        context, 'testimonials', 'add',
+                        listen: true)) ...[
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        height: 38,
+                        child: ElevatedButton.icon(
+                          onPressed: _openAddTestimonialScreen,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                           ),
-                        ),
-                        icon: const Icon(Icons.add,
-                            size: 16, color: Colors.white),
-                        label: Text(
-                          "Add New",
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                          icon: const Icon(Icons.add,
+                              size: 16, color: Colors.white),
+                          label: Text(
+                            "Add New",
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ],
@@ -561,8 +566,13 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                                               final chipColor = item.isActive
                                                   ? AppColors.chipActiveText
                                                   : AppColors.chipInactiveText;
+                                              final canStatus =
+                                                  RbacHelper.hasActionAccess(
+                                                      context,
+                                                      'testimonials',
+                                                      'status');
                                               return InkWell(
-                                                onTap: isToggling
+                                                onTap: (isToggling || !canStatus)
                                                     ? null
                                                     : () =>
                                                         _toggleTestimonialStatus(
@@ -701,81 +711,89 @@ class _TestimonialsScreenState extends State<TestimonialsScreen> {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    InkWell(
-                                      onTap: () async {
-                                        TestimonialItem? detail;
-                                        try {
-                                          detail = await context
-                                              .read<CmsViewModel>()
-                                              .fetchTestimonialDetail(item.id);
-                                        } catch (_) {}
-                                        if (!context.mounted) return;
-                                        final updated = await Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                EditTestimonialScreen(
-                                                    testimonial:
-                                                        detail ?? item),
-                                          ),
-                                        );
-                                        if (updated == true) {
-                                          setState(() {});
-                                        }
-                                      },
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(7),
-                                        decoration: BoxDecoration(
-                                          color: _isDarkMode
-                                              ? const Color(0xFF0284C7)
-                                                  .withValues(alpha: 0.18)
-                                              : const Color(0xFFEFF6FF),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                          border: Border.all(
+                                    if (RbacHelper.hasActionAccess(
+                                        context, 'testimonials', 'edit'))
+                                      InkWell(
+                                        onTap: () async {
+                                          TestimonialItem? detail;
+                                          try {
+                                            detail = await context
+                                                .read<CmsViewModel>()
+                                                .fetchTestimonialDetail(item.id);
+                                          } catch (_) {}
+                                          if (!context.mounted) return;
+                                          final updated = await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) =>
+                                                  EditTestimonialScreen(
+                                                      testimonial:
+                                                          detail ?? item),
+                                            ),
+                                          );
+                                          if (updated == true) {
+                                            setState(() {});
+                                          }
+                                        },
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(7),
+                                          decoration: BoxDecoration(
                                             color: _isDarkMode
                                                 ? const Color(0xFF0284C7)
-                                                    .withValues(alpha: 0.45)
-                                                : const Color(0xFFBFDBFE),
+                                                    .withValues(alpha: 0.18)
+                                                : const Color(0xFFEFF6FF),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: _isDarkMode
+                                                  ? const Color(0xFF0284C7)
+                                                      .withValues(alpha: 0.45)
+                                                  : const Color(0xFFBFDBFE),
+                                            ),
+                                          ),
+                                          child: Icon(
+                                            Icons.edit_outlined,
+                                            size: 17,
+                                            color: _isDarkMode
+                                                ? const Color(0xFF38BDF8)
+                                                : const Color(0xFF0284C7),
                                           ),
                                         ),
-                                        child: Icon(
-                                          Icons.edit_outlined,
-                                          size: 17,
-                                          color: _isDarkMode
-                                              ? const Color(0xFF38BDF8)
-                                              : const Color(0xFF0284C7),
-                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    InkWell(
-                                      onTap: () => _deleteTestimonial(item),
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(7),
-                                        decoration: BoxDecoration(
-                                          color: _isDarkMode
-                                              ? const Color(0xFFDC2626)
-                                                  .withValues(alpha: 0.18)
-                                              : const Color(0xFFFEF2F2),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                          border: Border.all(
+                                    if (RbacHelper.hasActionAccess(
+                                            context, 'testimonials', 'edit') &&
+                                        RbacHelper.hasActionAccess(
+                                            context, 'testimonials', 'delete'))
+                                      const SizedBox(width: 8),
+                                    if (RbacHelper.hasActionAccess(
+                                        context, 'testimonials', 'delete'))
+                                      InkWell(
+                                        onTap: () => _deleteTestimonial(item),
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(7),
+                                          decoration: BoxDecoration(
                                             color: _isDarkMode
                                                 ? const Color(0xFFDC2626)
-                                                    .withValues(alpha: 0.45)
-                                                : const Color(0xFFFECACA),
+                                                    .withValues(alpha: 0.18)
+                                                : const Color(0xFFFEF2F2),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: _isDarkMode
+                                                  ? const Color(0xFFDC2626)
+                                                      .withValues(alpha: 0.45)
+                                                  : const Color(0xFFFECACA),
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.delete_outline,
+                                            size: 17,
+                                            color: Color(0xFFDC2626),
                                           ),
                                         ),
-                                        child: const Icon(
-                                          Icons.delete_outline,
-                                          size: 17,
-                                          color: Color(0xFFDC2626),
-                                        ),
                                       ),
-                                    ),
                                   ],
                                 ),
                               ],

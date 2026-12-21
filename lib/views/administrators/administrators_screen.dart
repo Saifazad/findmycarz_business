@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/rbac_helper.dart';
 import '../../models/administrator_model.dart';
 import '../../viewmodels/admin_dashboard_viewmodel.dart';
 import '../../viewmodels/administrators_viewmodel.dart';
@@ -470,29 +471,36 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFF003366),
-        icon: const Icon(Icons.person_add_alt_1_rounded, color: Colors.white),
-        label: Text(
-          "Add Administrator",
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-            color: Colors.white,
-          ),
-        ),
-        onPressed: () async {
-          final res = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const AddAdministratorScreen(),
-            ),
-          );
-          if (res == true && context.mounted) {
-            context.read<AdministratorsViewModel>().fetchAdministrators();
-          }
-        },
-      ),
+      floatingActionButton: RbacHelper.hasActionAccess(
+              context, 'administrator', 'add',
+              listen: true)
+          ? FloatingActionButton.extended(
+              backgroundColor: const Color(0xFF003366),
+              icon: const Icon(Icons.person_add_alt_1_rounded,
+                  color: Colors.white),
+              label: Text(
+                "Add Administrator",
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: Colors.white,
+                ),
+              ),
+              onPressed: () async {
+                final res = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AddAdministratorScreen(),
+                  ),
+                );
+                if (res == true && context.mounted) {
+                  context
+                      .read<AdministratorsViewModel>()
+                      .fetchAdministrators();
+                }
+              },
+            )
+          : null,
     );
   }
 
@@ -681,50 +689,52 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              // ✏️ Edit Action Button (inline with Role)
-              InkWell(
-                onTap: () async {
-                  final res = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          AddAdministratorScreen(initialAdmin: admin),
-                    ),
-                  );
-                  if (res == true && context.mounted) {
-                    context
-                        .read<AdministratorsViewModel>()
-                        .fetchAdministrators();
-                  }
-                },
-                borderRadius: BorderRadius.circular(6),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: context.surfaceBg,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: context.borderColor),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.edit_outlined,
-                          size: 13.5, color: context.textPrimary),
-                      const SizedBox(width: 4),
-                      Text(
-                        "Edit",
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: context.textPrimary,
-                        ),
+              if (RbacHelper.hasActionAccess(context, 'administrator', 'edit')) ...[
+                const SizedBox(width: 8),
+                // ✏️ Edit Action Button (inline with Role)
+                InkWell(
+                  onTap: () async {
+                    final res = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            AddAdministratorScreen(initialAdmin: admin),
                       ),
-                    ],
+                    );
+                    if (res == true && context.mounted) {
+                      context
+                          .read<AdministratorsViewModel>()
+                          .fetchAdministrators();
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: context.surfaceBg,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: context.borderColor),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.edit_outlined,
+                            size: 13.5, color: context.textPrimary),
+                        const SizedBox(width: 4),
+                        Text(
+                          "Edit",
+                          style: GoogleFonts.poppins(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: context.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
 
@@ -779,9 +789,14 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
           const SizedBox(height: 10),
 
           // Action Strip (Web CRM: Delete, Auto Login / Approve)
+          if (RbacHelper.hasActionAccess(context, 'administrator', 'delete') ||
+              RbacHelper.hasActionAccess(context, 'administrator', 'edit') ||
+              RbacHelper.isEffectiveSuperAdmin(context))
           Row(
             children: [
               // 🗑️ Delete Action Button
+              if (RbacHelper.hasActionAccess(
+                  context, 'administrator', 'delete'))
               Expanded(
                 child: InkWell(
                   onTap: () => _showDeleteConfirmation(context, admin),
@@ -828,7 +843,9 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                   ),
                 ),
               ),
-              if (isUnapproved) ...[
+              if (isUnapproved &&
+                  RbacHelper.hasActionAccess(
+                      context, 'administrator', 'edit')) ...[
                 const SizedBox(width: 8),
                 Expanded(
                   child: SizedBox(
@@ -866,7 +883,9 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                     ),
                   ),
                 ),
-              ] else ...[
+              ] else if (!isUnapproved &&
+                  RbacHelper.hasActionAccess(
+                      context, 'administrator', 'status')) ...[
                 const SizedBox(width: 8),
                 Expanded(
                   child: InkWell(
@@ -976,6 +995,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                   ),
                 ),
               ],
+              if (RbacHelper.isEffectiveSuperAdmin(context)) ...[
               const SizedBox(width: 8),
               Expanded(
                 child: SizedBox(
@@ -1013,6 +1033,7 @@ class _AdministratorsScreenState extends State<AdministratorsScreen> {
                   ),
                 ),
               ),
+              ],
             ],
           ),
         ],
